@@ -25,8 +25,8 @@ func newXABarrierRequest(
 }
 
 func xaBarrierCount(
-	t *testing.T,
 	ctx context.Context,
+	t *testing.T,
 	query string,
 	args ...any,
 ) int {
@@ -62,7 +62,7 @@ func TestIdentityXARollbackBeforePrepare(t *testing.T) {
 	_, err := client.RollbackRegistration(ctx, txRequest)
 	require.NoError(t, err)
 
-	barriers := xaBarrierCount(t, ctx, `
+	barriers := xaBarrierCount(ctx, t, `
 SELECT COUNT(*)
 FROM xa_abort_barriers
 WHERE transaction_id = ? AND branch = 'identity'
@@ -75,7 +75,7 @@ WHERE transaction_id = ? AND branch = 'identity'
 	)
 	require.Error(t, err)
 
-	users := xaBarrierCount(t, ctx, `
+	users := xaBarrierCount(ctx, t, `
 SELECT COUNT(*) FROM users WHERE id = ?
 `, userID.String())
 	require.Zero(t, users)
@@ -103,7 +103,7 @@ func TestIdentityXARepeatedRollback(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	users := xaBarrierCount(t, ctx, `
+	users := xaBarrierCount(ctx, t, `
 SELECT COUNT(*) FROM users WHERE id = ?
 `, userID.String())
 	require.Zero(t, users)
@@ -114,19 +114,19 @@ SELECT COUNT(*) FROM users WHERE id = ?
 	_, err = client.RollbackRegistration(ctx, txRequest)
 	require.NoError(t, err)
 
-	users = xaBarrierCount(t, ctx, `
+	users = xaBarrierCount(ctx, t, `
 SELECT COUNT(*) FROM users WHERE id = ?
 `, userID.String())
 	require.Zero(t, users)
 
-	receipts := xaBarrierCount(t, ctx, `
+	receipts := xaBarrierCount(ctx, t, `
 SELECT COUNT(*)
 FROM xa_branch_receipts
 WHERE transaction_id = ? AND branch = 'identity'
 `, transactionID.String())
 	require.Zero(t, receipts)
 
-	barriers := xaBarrierCount(t, ctx, `
+	barriers := xaBarrierCount(ctx, t, `
 SELECT COUNT(*)
 FROM xa_abort_barriers
 WHERE transaction_id = ? AND branch = 'identity'
@@ -165,12 +165,12 @@ func TestIdentityXARollbackAfterCommit(t *testing.T) {
 	_, err = client.CommitRegistration(ctx, txRequest)
 	require.NoError(t, err)
 
-	users := xaBarrierCount(t, ctx, `
+	users := xaBarrierCount(ctx, t, `
 SELECT COUNT(*) FROM users WHERE id = ?
 `, userID.String())
 	require.Equal(t, 1, users)
 
-	receipts := xaBarrierCount(t, ctx, `
+	receipts := xaBarrierCount(ctx, t, `
 SELECT COUNT(*)
 FROM xa_branch_receipts
 WHERE transaction_id = ? AND branch = 'identity'
@@ -180,12 +180,12 @@ WHERE transaction_id = ? AND branch = 'identity'
 	_, err = client.RollbackRegistration(ctx, txRequest)
 	require.Error(t, err)
 
-	users = xaBarrierCount(t, ctx, `
+	users = xaBarrierCount(ctx, t, `
 SELECT COUNT(*) FROM users WHERE id = ?
 `, userID.String())
 	require.Equal(t, 1, users)
 
-	barriers := xaBarrierCount(t, ctx, `
+	barriers := xaBarrierCount(ctx, t, `
 SELECT COUNT(*)
 FROM xa_abort_barriers
 WHERE transaction_id = ? AND branch = 'identity'

@@ -90,6 +90,33 @@ func (h *handler) FindUserByLogin(
 	}, nil
 }
 
+func (h *handler) GetUserByID(
+	ctx context.Context,
+	req *identityinternalapi.GetUserByIDRequest,
+) (*identityinternalapi.GetUserByIDResponse, error) {
+	userID, err := parseID(req.GetUserId(), "user_id")
+	if err != nil {
+		return nil, err
+	}
+	user, err := h.svc.FindByID(ctx, userID)
+	if errors.Is(err, domain.ErrUserNotFound) {
+		return nil, status.Error(codes.NotFound, "user not found")
+	}
+	if err != nil {
+		h.logger.ErrorContext(ctx, "find user by ID failed", logging.Error(err))
+		return nil, status.Error(codes.Internal, "find user by ID failed")
+	}
+	data := user.Data()
+	return &identityinternalapi.GetUserByIDResponse{
+		UserId:     data.ID.String(),
+		FirstName:  data.FirstName,
+		LastName:   data.LastName,
+		MiddleName: data.MiddleName,
+		Login:      data.LoginSnapshot,
+		Email:      data.Email.String(),
+	}, nil
+}
+
 func (h *handler) PrepareRegistration(
 	ctx context.Context,
 	req *identityinternalapi.PrepareRegistrationRequest,
@@ -162,7 +189,7 @@ func (h *handler) RollbackRegistration(
 	return &identityinternalapi.RegistrationTransactionResponse{}, nil
 }
 
-func parseID(value string, field string) (uuid.UUID, error) {
+func parseID(value, field string) (uuid.UUID, error) {
 	id, err := uuid.Parse(value)
 	if err != nil || id == uuid.Nil() {
 		return uuid.Nil(), status.Errorf(

@@ -16,7 +16,7 @@ import (
 	identityapi "identity/api/server/internalapi"
 )
 
-func countXAUser(t *testing.T, ctx context.Context, userID uuid.UUID) int {
+func countXAUser(ctx context.Context, t *testing.T, userID uuid.UUID) int {
 	t.Helper()
 
 	var count int
@@ -33,7 +33,7 @@ func countXAUser(t *testing.T, ctx context.Context, userID uuid.UUID) int {
 	return count
 }
 
-func assertNoPreparedBranch(t *testing.T, ctx context.Context, transactionID uuid.UUID) {
+func assertNoPreparedBranch(ctx context.Context, t *testing.T, transactionID uuid.UUID) {
 	t.Helper()
 	conf := testEnv.conf.MySQL
 	dsn := mysqldriver.NewConfig()
@@ -72,14 +72,14 @@ func TestXARegistration(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		require.Zero(t, countXAUser(t, ctx, userID))
+		require.Zero(t, countXAUser(ctx, t, userID))
 
 		_, err = client.CommitRegistration(ctx, &identityapi.RegistrationTransactionRequest{
 			TransactionId: transactionID.String(),
 		})
 		require.NoError(t, err)
-		require.Equal(t, 1, countXAUser(t, ctx, userID))
-		assertNoPreparedBranch(t, ctx, transactionID)
+		require.Equal(t, 1, countXAUser(ctx, t, userID))
+		assertNoPreparedBranch(ctx, t, transactionID)
 
 		_, err = client.CommitRegistration(
 			ctx,
@@ -88,7 +88,7 @@ func TestXARegistration(t *testing.T) {
 			},
 		)
 		require.NoError(t, err)
-		require.Equal(t, 1, countXAUser(t, ctx, userID))
+		require.Equal(t, 1, countXAUser(ctx, t, userID))
 	})
 
 	t.Run("prepare and rollback", func(t *testing.T) {
@@ -108,15 +108,15 @@ func TestXARegistration(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		require.Zero(t, countXAUser(t, ctx, userID))
+		require.Zero(t, countXAUser(ctx, t, userID))
 
 		_, err = client.RollbackRegistration(ctx, &identityapi.RegistrationTransactionRequest{
 			TransactionId: transactionID.String(),
 		})
 		require.NoError(t, err)
 
-		require.Zero(t, countXAUser(t, ctx, userID))
-		assertNoPreparedBranch(t, ctx, transactionID)
+		require.Zero(t, countXAUser(ctx, t, userID))
+		assertNoPreparedBranch(ctx, t, transactionID)
 	})
 
 	t.Run("invalid transaction ID", func(t *testing.T) {

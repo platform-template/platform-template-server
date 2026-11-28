@@ -13,19 +13,19 @@ import (
 	"identity/internal/identity/infra/mysql/repository"
 )
 
-var _ app.RegistrationParticipant = (*RegistrationService)(nil)
+var _ app.RegistrationParticipant = (*Service)(nil)
 
 const registrationBranch = "identity"
 
-type RegistrationService struct {
+type Service struct {
 	resource xa.Resource
 }
 
-func NewRegistrationService(resource xa.Resource) *RegistrationService {
-	return &RegistrationService{resource: resource}
+func NewService(resource xa.Resource) *Service {
+	return &Service{resource: resource}
 }
 
-func (s *RegistrationService) Prepare(
+func (s *Service) Prepare(
 	ctx context.Context,
 	transactionID uuid.UUID,
 	userID uuid.UUID,
@@ -65,7 +65,7 @@ func (s *RegistrationService) Prepare(
 	return nil
 }
 
-func (s *RegistrationService) Commit(ctx context.Context, transactionID uuid.UUID) error {
+func (s *Service) Commit(ctx context.Context, transactionID uuid.UUID) error {
 	xid := xa.XID{
 		TransactionID: transactionID,
 		Branch:        registrationBranch,
@@ -78,7 +78,7 @@ func (s *RegistrationService) Commit(ctx context.Context, transactionID uuid.UUI
 	return nil
 }
 
-func (s *RegistrationService) Rollback(ctx context.Context, transactionID uuid.UUID) error {
+func (s *Service) Rollback(ctx context.Context, transactionID uuid.UUID) error {
 	xid := xa.XID{
 		TransactionID: transactionID,
 		Branch:        registrationBranch,

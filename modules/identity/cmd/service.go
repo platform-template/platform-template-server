@@ -54,7 +54,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	}
 
 	svc := app.NewService(db.unit)
-	registrationParticipant := registration.NewRegistrationService(xaResource)
+	registrationParticipant := registration.NewService(xaResource)
 
 	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {

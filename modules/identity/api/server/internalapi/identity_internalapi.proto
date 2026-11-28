@@ -6,6 +6,7 @@ option go_package = "/.;identityinternalapi";
 service IdentityService {
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
   rpc FindUserByLogin(FindUserByLoginRequest) returns (FindUserByLoginResponse);
+  rpc GetUserByID(GetUserByIDRequest) returns (GetUserByIDResponse);
 
     rpc PrepareRegistration(PrepareRegistrationRequest) returns (RegistrationTransactionResponse);
     rpc CommitRegistration(RegistrationTransactionRequest) returns (RegistrationTransactionResponse);
@@ -47,3 +48,16 @@ message RegistrationTransactionRequest {
 }
 
 message RegistrationTransactionResponse {}
+
+message GetUserByIDRequest {
+  string user_id = 1;
+}
+
+message GetUserByIDResponse {
+  string user_id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  optional string middle_name = 4;
+  string login = 5;
+  string email = 6;
+}
