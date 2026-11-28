@@ -100,10 +100,18 @@ func (r *grantRepository) CountOwners(resource domain.Resource) (int64, error) {
 }
 
 func (r *grantRepository) ListByResource(resource domain.Resource) ([]*domain.Grant, error) {
+	return r.listByResource(resource, "")
+}
+
+func (r *grantRepository) LockByResource(resource domain.Resource) ([]*domain.Grant, error) {
+	return r.listByResource(resource, " FOR UPDATE")
+}
+
+func (r *grantRepository) listByResource(resource domain.Resource, lock string) ([]*domain.Grant, error) {
 	rows, err := r.client.QueryContext(
 		r.ctx,
 		"access.grant.list_resource",
-		`SELECT user_id, role, granted_by, granted_at FROM resource_grants WHERE resource_type = ? AND resource_id = ? ORDER BY user_id`,
+		`SELECT user_id, role, granted_by, granted_at FROM resource_grants WHERE resource_type = ? AND resource_id = ? ORDER BY user_id`+lock,
 		string(resource.Type),
 		resource.ID[:],
 	)

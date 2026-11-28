@@ -156,6 +156,7 @@ type GrantRepository interface {
 	Update(*Grant) error
 	Delete(Resource, uuid.UUID) error
 	CountOwners(Resource) (int64, error)
+	LockByResource(Resource) ([]*Grant, error)
 	ListByResource(Resource) ([]*Grant, error)
 	ListByUser(uuid.UUID, ResourceType) ([]*Grant, error)
 }
