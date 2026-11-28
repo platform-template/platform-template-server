@@ -1,6 +1,4 @@
-//go:build integration
-
-package migrations_test
+package persistence_tests
 
 import (
 	"context"

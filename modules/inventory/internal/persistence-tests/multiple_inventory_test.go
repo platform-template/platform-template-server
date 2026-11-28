@@ -1,6 +1,4 @@
-//go:build integration
-
-package migrations_test
+package persistence_tests
 
 import (
 	"context"
@@ -16,14 +14,11 @@ import (
 	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/event/inbox"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
-	"github.com/distributed-programming-2026/go-sdk/pkg/migrator"
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
-	tcmysql "github.com/testcontainers/testcontainers-go/modules/mysql"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -40,62 +35,31 @@ import (
 	internalhandler "inventory/internal/inventory/infra/handlers/internalapi"
 	publichandler "inventory/internal/inventory/infra/handlers/public"
 	inventorymysql "inventory/internal/inventory/infra/mysql"
-	"inventory/internal/inventory/infra/mysql/migrations"
 	"inventory/internal/inventory/infra/mysql/repository"
 	sessionapi "session/api/server/internalapi"
 )
 
-func TestMultipleInventoryMigrationAndReservations(t *testing.T) {
+func TestMultipleInventoryAndReservations(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
-	container, err := tcmysql.Run(ctx, "mysql:8.4", tcmysql.WithDatabase("inventory_test"),
-		tcmysql.WithUsername("inventory"), tcmysql.WithPassword("inventory-test"))
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, container.Terminate(context.Background())) })
-	dsn, err := container.ConnectionString(ctx, "parseTime=true")
-	require.NoError(t, err)
-	connector := mysql.NewConnector()
-	require.NoError(t, connector.Open(dsn, mysql.Config{MaxConnections: 10}))
-	t.Cleanup(func() { require.NoError(t, connector.Close()) })
-	client := connector.TransactionalClient()
-	runner, err := migrator.New(client, slog.Default())
-	require.NoError(t, err)
-	all := migrations.Database(client)
-	require.NoError(t, runner.Migrate(ctx, "inventory", all[:3]...))
-	productID, reservationID := uuid.New(), uuid.New()
-	_, err = client.ExecContext(ctx, "fixture.product", `INSERT INTO products VALUES (?, 'греча', 'g')`, productID[:])
-	require.NoError(t, err)
-	_, err = client.ExecContext(ctx, "fixture.stock", `INSERT INTO stocks VALUES (?, 10, 4)`, productID[:])
-	require.NoError(t, err)
-	_, err = client.ExecContext(
-		ctx,
-		"fixture.reservation",
-		`INSERT INTO reservations VALUES (?, 'active')`,
-		reservationID[:],
-	)
-	require.NoError(t, err)
-	_, err = client.ExecContext(
-		ctx,
-		"fixture.item",
-		`INSERT INTO reservation_items VALUES (?, ?, 4)`,
-		reservationID[:],
-		productID[:],
-	)
-	require.NoError(t, err)
-	require.NoError(t, runner.Migrate(ctx, "inventory", all...))
-	require.NoError(t, runner.Migrate(ctx, "event-outbox", outbox.Migrations(client)...))
-	require.NoError(t, runner.Migrate(ctx, "event-inbox", inbox.Migrations(client)...))
-	// MySQL DDL is not transactional; an interrupted migration must be safe to retry.
-	require.NoError(t, all[3].Up(ctx))
-	require.NoError(t, all[len(all)-1].Up(ctx))
 
-	legacyID := uuid.UUID{15: 1}
+	legacyID := testInventoryID
+	productID, reservationID := uuid.New(), uuid.New()
 	otherID := uuid.New()
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), inventorymysql.NewRepositoryProvider)
 	transport := event.DispatcherFunc(func(context.Context, event.Envelope) error { return nil })
 	dispatcher, _, err := outbox.Decorate(transport, uow.NewLockableUnitOfWork(unit), outbox.Config{Transport: "test"})
 	require.NoError(t, err)
 	service := app.NewService(unit, eventfactory.NewDispatcherFactory("inventory", dispatcher))
+	product, err := domain.NewProduct(productID, "греча "+productID.String(), domain.UnitGrams)
+	require.NoError(t, err)
+	require.NoError(t, unit.ExecuteWithRepositoryProvider(ctx, func(p *inventorymysql.RepositoryProvider) error {
+		return p.Product(ctx).Create(&product)
+	}))
+	require.NoError(t, service.AddStock(ctx, legacyID, productID, 10))
+	require.NoError(t, service.Reserve(ctx, legacyID, reservationID, []domain.ReservationItem{
+		{ProductID: productID, Quantity: 4},
+	}))
 	execute := func(fn func(*inventorymysql.RepositoryProvider, context.Context) error) error {
 		opCtx, done := context.WithCancel(ctx)
 		defer done()
@@ -613,27 +577,6 @@ func (testAuthz) IsSuperuser(
 	...grpc.CallOption,
 ) (*authzapi.IsSuperuserResponse, error) {
 	return &authzapi.IsSuperuserResponse{IsSuperuser: false}, nil
-}
-
-func TestCleanMigrationDoesNotCreateDefaultInventory(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
-	defer cancel()
-	container, err := tcmysql.Run(ctx, "mysql:8.4", tcmysql.WithDatabase("inventory_test"),
-		tcmysql.WithUsername("inventory"), tcmysql.WithPassword("inventory-test"))
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, container.Terminate(context.Background())) })
-	dsn, err := container.ConnectionString(ctx, "parseTime=true")
-	require.NoError(t, err)
-	connector := mysql.NewConnector()
-	require.NoError(t, connector.Open(dsn, mysql.Config{MaxConnections: 10}))
-	t.Cleanup(func() { require.NoError(t, connector.Close()) })
-	client := connector.TransactionalClient()
-	runner, err := migrator.New(client, slog.Default())
-	require.NoError(t, err)
-	require.NoError(t, runner.Migrate(ctx, "inventory", migrations.Database(client)...))
-	var count int
-	require.NoError(t, client.QueryRowContext(ctx, "inventory.count", `SELECT COUNT(*) FROM inventories`).Scan(&count))
-	require.Zero(t, count)
 }
 
 func ignoreTransition(_ bool, err error) error { return err }

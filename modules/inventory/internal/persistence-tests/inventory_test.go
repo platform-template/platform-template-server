@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
+	"github.com/distributed-programming-2026/go-sdk/pkg/event/inbox"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
 	"github.com/distributed-programming-2026/go-sdk/pkg/migrator"
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
@@ -106,6 +107,10 @@ func runTests(m *testing.M) (exitCode int) {
 		return 1
 	}
 	if err := runner.Migrate(ctx, "event-outbox", outbox.Migrations(client)...); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if err := runner.Migrate(ctx, "event-inbox", inbox.Migrations(client)...); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
