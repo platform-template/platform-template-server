@@ -16,9 +16,19 @@ type DispatcherFactory interface {
 	NewDispatcher(ctx context.Context) domainevent.Dispatcher
 }
 
+type ProductChecker interface {
+	ProductExists(context.Context, uuid.UUID) (bool, error)
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
+	products          ProductChecker
+}
+
+func NewProductCheckingService(svc *Service, products ProductChecker) *Service {
+	svc.products = products
+	return svc
 }
 
 func NewService(

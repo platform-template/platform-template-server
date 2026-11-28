@@ -18,6 +18,16 @@ func (s *Service) CreateManualDemand(
 	owner, listID, productID uuid.UUID,
 	quantity int64,
 ) (*domain.Demand, error) {
+	if s.products == nil {
+		return nil, errors.New("inventory product checker is not configured")
+	}
+	exists, err := s.products.ProductExists(ctx, productID)
+	if err != nil {
+		return nil, fmt.Errorf("check product: %w", err)
+	}
+	if !exists {
+		return nil, domain.ErrInvalidDemand
+	}
 	demand, err := domain.NewDemand(
 		domain.DemandData{ID: uuid.New(), ListID: listID, ProductID: productID, Required: quantity},
 	)

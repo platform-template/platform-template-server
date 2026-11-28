@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	inventoryapi "inventory/api/server/internalapi"
 	"log/slog"
 	sessionapi "session/api/server/internalapi"
 
@@ -16,6 +17,7 @@ import (
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/config"
 	eventinfra "shopping/internal/shopping/infra/event"
+	inventoryclient "shopping/internal/shopping/infra/grpc/inventory"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -53,6 +55,18 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
+	inventoryConn, err := grpc.NewClient(
+		conf.Inventory.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("create inventory client: %w", err)
+	}
+	defer func() { err = errors.Join(err, inventoryConn.Close()) }()
+	svc = app.NewProductCheckingService(
+		svc,
+		inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
+	)
 	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return fmt.Errorf("create session client: %w", err)
