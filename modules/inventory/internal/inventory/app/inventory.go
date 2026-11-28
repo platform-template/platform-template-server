@@ -387,6 +387,11 @@ func (s *Service) CreateOwnedInventory(ctx context.Context, userID uuid.UUID, na
 	if err != nil {
 		return nil, err
 	}
+	if s.owners != nil {
+		if err := s.owners.RegisterOwner(ctx, inventory.ID(), userID); err != nil {
+			return nil, fmt.Errorf("register inventory owner: %w", err)
+		}
+	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		if err := p.Inventory(ctx).Create(inventory); err != nil {
 			return err

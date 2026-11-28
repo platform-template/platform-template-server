@@ -1,6 +1,7 @@
 package main
 
 import (
+	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/config"
 	eventinfra "inventory/internal/inventory/infra/event"
+	accessclient "inventory/internal/inventory/infra/grpc/access"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -62,6 +64,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	if authzAddress == "" {
 		authzAddress = "authz-service:8081"
 	}
+	accessAddress := conf.Access.Address
+	if accessAddress == "" {
+		accessAddress = "access-service:8081"
+	}
 	sessionConn, err := grpcclient.NewClient(
 		sessionAddress,
 		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
@@ -78,6 +84,18 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("create authz client: %w", err)
 	}
 	defer func() { err = errors.Join(err, authzConn.Close()) }()
+	accessConn, err := grpcclient.NewClient(
+		accessAddress,
+		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("create access client: %w", err)
+	}
+	defer func() { err = errors.Join(err, accessConn.Close()) }()
+	svc = app.NewAccessRegisteringService(
+		svc,
+		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
+	)
 	httpServer, err := newHTTPServer(logger, conf, svc,
 		sessionapi.NewSessionServiceClient(sessionConn), authzapi.NewAuthzServiceClient(authzConn))
 	if err != nil {

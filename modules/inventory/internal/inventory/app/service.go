@@ -18,9 +18,19 @@ type DispatcherFactory interface {
 	NewDispatcher(ctx context.Context) domainevent.Dispatcher
 }
 
+type ResourceOwnerRegistrar interface {
+	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
+	owners            ResourceOwnerRegistrar
+}
+
+func NewAccessRegisteringService(svc *Service, owners ResourceOwnerRegistrar) *Service {
+	svc.owners = owners
+	return svc
 }
 
 type actorKey struct{}

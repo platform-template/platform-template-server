@@ -3,6 +3,7 @@ module inventory
 go 1.27.1
 
 require (
+	access v0.0.0
 	audit v0.0.0
 	authz v0.0.0
 	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.5
@@ -92,6 +93,8 @@ require (
 )
 
 replace github.com/distributed-programming-2026/lib => ../../lib
+
+replace access => ../access
 
 replace authz => ../authz
 

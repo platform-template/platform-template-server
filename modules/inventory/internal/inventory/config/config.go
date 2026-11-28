@@ -14,6 +14,7 @@ type Env struct {
 	Relay   Relay         `envconfig:"relay"`
 	Session RemoteService `envconfig:"session"`
 	Authz   RemoteService `envconfig:"authz"`
+	Access  RemoteService `envconfig:"access"`
 }
 
 type RemoteService struct {
