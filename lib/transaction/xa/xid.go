@@ -19,15 +19,16 @@ func (x XID) validate() error {
 		return errors.New("xa: transaction ID must not be nil")
 	}
 
-	if len(x.Branch) == 0 || len(x.Branch) > 64 {
+	if x.Branch == "" || len(x.Branch) > 64 {
 		return errors.New("xa: branch length must be between 1 and 64 bytes")
 	}
 
 	for _, ch := range x.Branch {
-		if !((ch >= 'a' && ch <= 'z') ||
+		valid := (ch >= 'a' && ch <= 'z') ||
 			(ch >= 'A' && ch <= 'Z') ||
 			(ch >= '0' && ch <= '9') ||
-			ch == '-' || ch == '_') {
+			ch == '-' || ch == '_'
+		if !valid {
 			return errors.New("xa: branch contains invalid characters")
 		}
 	}

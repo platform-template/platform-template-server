@@ -64,57 +64,6 @@ func (j *RegistrationJournal) MarkAborted(
 	)
 }
 
-func (j *RegistrationJournal) transition(
-	ctx context.Context,
-	transactionID uuid.UUID,
-	from, to app.RegistrationState,
-) error {
-	result, err := j.db.ExecContext(ctx, `
-UPDATE registration_transactions
-SET state = ?
-WHERE transaction_id = ? AND state = ?
-`, string(to), transactionID.String(), string(from))
-	if err != nil {
-		return fmt.Errorf("registration journal: transition: %w", err)
-	}
-
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("registration journal: rows affected: %w", err)
-	}
-
-	if affected == 1 {
-		return nil
-	}
-
-	current, err := j.Get(ctx, transactionID)
-	if err != nil {
-		return err
-	}
-
-	if current.State == to {
-		return nil
-	}
-
-	if to == app.RegistrationCommitDecided &&
-		current.State == app.RegistrationCommitted {
-		return nil
-	}
-	if to == app.RegistrationAbortDecided &&
-		current.State == app.RegistrationAborted {
-		return nil
-	}
-
-	return fmt.Errorf(
-		"%w: transaction %s, current=%s, expected=%s, next=%s",
-		app.ErrRegistrationStateConflict,
-		transactionID,
-		current.State,
-		from,
-		to,
-	)
-}
-
 func (j *RegistrationJournal) Get(
 	ctx context.Context,
 	transactionID uuid.UUID,

@@ -79,6 +79,14 @@ func (m *MySQL) Prepare(
 		return ErrBranchAborted
 	}
 
+	committed, err := isBranchCommitted(ctx, conn, xid)
+	if err != nil {
+		return fmt.Errorf("xa: check commit receipt: %w", err)
+	}
+	if committed {
+		return ErrBranchCommitted
+	}
+
 	sqlXID := xid.sqlLiteral()
 
 	if _, err := conn.ExecContext(ctx, "XA START "+sqlXID); err != nil {

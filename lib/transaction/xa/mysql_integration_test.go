@@ -86,6 +86,13 @@ var testEnv = integrationtests.New(integrationtests.Config{
 			return err
 		}
 
+		if _, err := db.ExecContext(ctx, AbortBarrierMigrationSQL); err != nil {
+			return err
+		}
+		if _, err := db.ExecContext(ctx, ReceiptMigrationSQL); err != nil {
+			return err
+		}
+
 		testDB = db
 		return nil
 	},
@@ -96,8 +103,6 @@ func TestMain(m *testing.M) {
 }
 
 func TestMySQLXA(t *testing.T) {
-	ctx := testEnv.Bind(t)
-
 	resource, err := NewMySQL(testDB)
 	require.NoError(t, err)
 
@@ -128,7 +133,7 @@ func TestMySQLXA(t *testing.T) {
 		ctx := testEnv.Bind(t)
 		xid := XID{
 			TransactionID: uuid.New(),
-			Branch:        "auth"
+			Branch:        "auth",
 		}
 
 		err := resource.Prepare(ctx, xid, insertRecord(xid.TransactionID))
@@ -148,11 +153,36 @@ func TestMySQLXA(t *testing.T) {
 		assert.NotContains(t, recovered, xid)
 	})
 
+	t.Run("committed branch cannot be prepared again", func(t *testing.T) {
+		ctx := testEnv.Bind(t)
+		xid := XID{
+			TransactionID: uuid.New(),
+			Branch:        "committed",
+		}
+		require.NoError(t, resource.Prepare(ctx, xid, func(ctx context.Context, executor Executor) error {
+			return RecordCommitReceipt(ctx, executor, xid)
+		}))
+		require.NoError(t, resource.Commit(ctx, xid))
+
+		called := false
+		err := resource.Prepare(ctx, xid, func(context.Context, Executor) error {
+			called = true
+			return nil
+		})
+
+		require.ErrorIs(t, err, ErrBranchCommitted)
+		assert.False(t, called)
+		recovered, err := resource.Recover(ctx)
+		require.NoError(t, err)
+		assert.NotContains(t, recovered, xid)
+		require.NoError(t, resource.Commit(ctx, xid))
+	})
+
 	t.Run("prepare and rollback", func(t *testing.T) {
 		ctx := testEnv.Bind(t)
 		xid := XID{
-			TransactionID: uuid.New(), 
-			Branch: "identity"
+			TransactionID: uuid.New(),
+			Branch:        "identity",
 		}
 
 		err := resource.Prepare(ctx, xid, insertRecord(xid.TransactionID))
@@ -175,8 +205,8 @@ func TestMySQLXA(t *testing.T) {
 	t.Run("operation failure rolls back", func(t *testing.T) {
 		ctx := testEnv.Bind(t)
 		xid := XID{
-			TransactionID: uuid.New(), 
-			Branch: "auth"
+			TransactionID: uuid.New(),
+			Branch:        "auth",
 		}
 		operationErr := errors.New("operation failed")
 

@@ -144,6 +144,7 @@ func (s *LeaseStore) Renew(
 		return false, err
 	}
 
+	// Ownership remains valid until Release, even if settlement has just finished.
 	result, err := s.db.ExecContext(ctx, `
 UPDATE registration_transactions
 SET lease_until = DATE_ADD(
@@ -154,11 +155,6 @@ WHERE transaction_id = ?
   AND lease_owner = ?
   AND lease_epoch = ?
   AND lease_until > UTC_TIMESTAMP(6)
-  AND state IN (
-      'PREPARING',
-      'COMMIT_DECIDED',
-      'ABORT_DECIDED'
-  )
 `,
 		microseconds,
 		lease.TransactionID.String(),
