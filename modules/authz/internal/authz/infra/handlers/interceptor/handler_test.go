@@ -25,8 +25,9 @@ func (s sessions) Resolve(
 }
 
 type access struct {
-	allow bool
-	err   error
+	allow     bool
+	superuser bool
+	err       error
 }
 
 func (a access) CheckAccess(
@@ -37,14 +38,18 @@ func (a access) CheckAccess(
 	return a.allow, a.err
 }
 
+func (a access) IsSuperuser(context.Context, uuid.UUID) (bool, error) {
+	return a.superuser, a.err
+}
+
 func TestInterceptor(t *testing.T) {
 	const inventory = "inventory"
 	const validCookie = "session=valid"
 	for _, tc := range []struct {
-		name, cookie, key string
-		sessions          sessions
-		access            access
-		status            int32
+		name, cookie, key, superuser string
+		sessions                     sessions
+		access                       access
+		status                       int32
 	}{
 		{name: "allow", cookie: validCookie, key: inventory, sessions: sessions{id: uuid.New()}, access: access{allow: true}},
 		{name: "forbid", cookie: validCookie, key: inventory, sessions: sessions{id: uuid.New()}, status: 403},
@@ -53,11 +58,17 @@ func TestInterceptor(t *testing.T) {
 		{name: "session unavailable", cookie: validCookie, key: inventory, sessions: sessions{err: errors.New("unavailable")}, status: 503},
 		{name: "storage unavailable", cookie: validCookie, key: inventory, sessions: sessions{id: uuid.New()}, access: access{err: errors.New("unavailable")}, status: 503},
 		{name: "missing module", cookie: validCookie, status: 503},
+		{name: "module grant is not admin", cookie: validCookie, key: inventory, superuser: "true", sessions: sessions{id: uuid.New()}, access: access{allow: true}, status: 403},
+		{name: "superuser", cookie: validCookie, key: inventory, superuser: "true", sessions: sessions{id: uuid.New()}, access: access{superuser: true}},
+		{name: "invalid policy", cookie: validCookie, key: inventory, superuser: "yes", sessions: sessions{id: uuid.New()}, access: access{allow: true}, status: 503},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			request := &interceptorgrpc.InterceptRequest{
 				Context: &interceptorgrpc.ProcessingContext{
-					Parameters: map[string]string{"module_key": tc.key},
+					Parameters: map[string]string{
+						"module_key": tc.key,
+						"superuser":  tc.superuser,
+					},
 					Request: &interceptorgrpc.HttpRequest{
 						Headers: []*interceptorgrpc.Header{
 							{Key: "Cookie", Value: tc.cookie},

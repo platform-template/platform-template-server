@@ -2,11 +2,25 @@ kind: gateway/service/v1
 name: recipes
 weight: 100
 routes:
+  - pattern: '^/recipes/api/public/v1/recipes/[^/]+(?:/ingredients)?$'
+    rewrite:
+      old: '^/recipes/(.*)$'
+      new: '/$1'
+    target: recipes-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: recipes}
+      - id: access-interceptor
+        pathParametersPattern: '^/api/public/v1/recipes/{resource_id}(?:/ingredients)?$'
+        parameters: {policy: resource, resource_type: recipe, required_role: by_method}
   - pattern: '^/recipes/api/.*$'
     rewrite:
       old: '^/recipes/(.*)$'
       new: '/$1'
     target: recipes-service:8082
+    disableHostRewrite: true
     interceptors:
       - id: session
       - id: authz

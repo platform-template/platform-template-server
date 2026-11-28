@@ -10,4 +10,4 @@ routes:
     interceptors:
       - id: session
       - id: authz
-        parameters: {module_key: audit}
+        parameters: {module_key: audit, superuser: "true"}

@@ -2,11 +2,25 @@ kind: gateway/service/v1
 name: shopping
 weight: 100
 routes:
+  - pattern: '^/shopping/api/public/v1/shopping-lists/[^/]+(?:/demands(?:/[^/]+(?:/purchases)?)?)?$'
+    rewrite:
+      old: '^/shopping/(.*)$'
+      new: '/$1'
+    target: shopping-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: shopping}
+      - id: access-interceptor
+        pathParametersPattern: '^/api/public/v1/shopping-lists/{resource_id}(?:/demands(?:/[^/]+(?:/purchases)?)?)?$'
+        parameters: {policy: resource, resource_type: shopping_list, required_role: by_method}
   - pattern: '^/shopping/api/.*$'
     rewrite:
       old: '^/shopping/(.*)$'
       new: '/$1'
     target: shopping-service:8082
+    disableHostRewrite: true
     interceptors:
       - id: session
       - id: authz

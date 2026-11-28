@@ -11,17 +11,25 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func NewHandler() api.InterceptorServer {
-	return &handler{}
+func NewHandler(access resourceChecker) api.InterceptorServer {
+	return &handler{access: access}
 }
 
 type handler struct {
 	api.UnimplementedInterceptorServer
+	access resourceChecker
 }
 
-func (h *handler) Intercept(_ context.Context, req *api.InterceptRequest) (*api.InterceptResponse, error) {
+func (h *handler) Intercept(ctx context.Context, req *api.InterceptRequest) (*api.InterceptResponse, error) {
 	if req.GetContext().GetRequest() == nil {
 		return nil, status.Error(codes.InvalidArgument, "request context required")
+	}
+
+	if req.GetContext().GetParameters()["policy"] == "resource" {
+		return h.authorizeResource(ctx, req), nil
+	}
+	if len(req.GetContext().GetParameters()) != 0 {
+		return deny(http.StatusServiceUnavailable), nil
 	}
 
 	var mutation *api.HeaderMutation

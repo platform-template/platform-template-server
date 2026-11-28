@@ -19,6 +19,7 @@ type sessionResolver interface {
 
 type accessChecker interface {
 	CheckAccess(context.Context, uuid.UUID, string) (bool, error)
+	IsSuperuser(context.Context, uuid.UUID) (bool, error)
 }
 
 type handler struct {
@@ -64,7 +65,15 @@ func (h *handler) Intercept(
 	if err != nil || userID == uuid.Nil() {
 		return deny(http.StatusServiceUnavailable), nil
 	}
-	allowed, err := h.access.CheckAccess(ctx, userID, key.String())
+	policy := req.GetContext().GetParameters()["superuser"]
+	if policy == "write" {
+		if req.GetContext().GetRequest().GetMethod() == http.MethodGet {
+			policy = "false"
+		} else {
+			policy = "true"
+		}
+	}
+	allowed, err := h.checkPolicy(ctx, userID, key.String(), policy)
 	if err != nil {
 		return deny(http.StatusServiceUnavailable), nil
 	}
@@ -85,5 +94,20 @@ func deny(code int32) *interceptorgrpc.InterceptResponse {
 				StatusCode: code,
 			},
 		},
+	}
+}
+
+func (h *handler) checkPolicy(
+	ctx context.Context,
+	userID uuid.UUID,
+	moduleKey, superuser string,
+) (bool, error) {
+	switch superuser {
+	case "true":
+		return h.access.IsSuperuser(ctx, userID)
+	case "", "false":
+		return h.access.CheckAccess(ctx, userID, moduleKey)
+	default:
+		return false, errors.New("invalid superuser policy")
 	}
 }

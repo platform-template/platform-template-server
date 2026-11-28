@@ -7,6 +7,7 @@ routes:
       old: '^/access/(.*)$'
       new: '/$1'
     target: access-service:8082
+    disableHostRewrite: true
     interceptors:
       - id: session
       - id: authz

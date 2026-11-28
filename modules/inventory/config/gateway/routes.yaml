@@ -2,11 +2,35 @@ kind: gateway/service/v1
 name: inventory
 weight: 100
 routes:
+  - pattern: '^/inventory/api/public/v1/inventories/[^/]+(?:/stocks(?:/[^/]+(?:/(?:add|remove))?)?)?$'
+    rewrite:
+      old: '^/inventory/(.*)$'
+      new: '/$1'
+    target: inventory-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: inventory}
+      - id: access-interceptor
+        pathParametersPattern: '^/api/public/v1/inventories/{resource_id}(?:/stocks(?:/[^/]+(?:/(?:add|remove))?)?)?$'
+        parameters: {policy: resource, resource_type: inventory, required_role: by_method}
+  - pattern: '^/inventory/api/public/v1/products(?:/[^/]+)?$'
+    rewrite:
+      old: '^/inventory/(.*)$'
+      new: '/$1'
+    target: inventory-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: inventory, superuser: write}
   - pattern: '^/inventory/api/.*$'
     rewrite:
       old: '^/inventory/(.*)$'
       new: '/$1'
     target: inventory-service:8082
+    disableHostRewrite: true
     interceptors:
       - id: session
       - id: authz

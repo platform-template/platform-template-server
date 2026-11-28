@@ -42,7 +42,7 @@ func newGRPCServer(logger *slog.Logger, conf config.Env, svc *app.Service) (*grp
 		GraceTimeout: conf.App.GraceTimeout,
 	}, func(server *grpcserver.Server) error {
 		internalapi.RegisterAccessServiceServer(server, internalhandler.NewHandler(svc, logger))
-		gatewayapi.RegisterInterceptorServer(server, gatewayhandler.NewHandler())
+		gatewayapi.RegisterInterceptorServer(server, gatewayhandler.NewHandler(svc))
 		reflection.Register(server)
 		return nil
 	})

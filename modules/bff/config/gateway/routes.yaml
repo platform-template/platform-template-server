@@ -7,5 +7,6 @@ routes:
       old: '^/bff/(.*)$'
       new: '/$1'
     target: bff-service:8082
+    disableHostRewrite: true
     interceptors:
       - id: session

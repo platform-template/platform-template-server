@@ -6,7 +6,15 @@ routes:
     allowedMethods: [POST]
     target: authz-service:8082
     disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: authz, superuser: "true"}
   - pattern: '^/api/v1/authz/grants/[^/]+/[^/]+$'
     allowedMethods: [DELETE]
     target: authz-service:8082
     disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: authz, superuser: "true"}
