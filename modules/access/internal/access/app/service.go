@@ -138,6 +138,46 @@ func (s *Service) Check(
 	return allowed, err
 }
 
+func (s *Service) ListResources(
+	ctx context.Context,
+	userID uuid.UUID,
+	resourceType domain.ResourceType,
+) ([]*domain.Grant, error) {
+	if userID == uuid.Nil() {
+		return nil, domain.ErrInvalidGrant
+	}
+	if _, err := domain.NewResourceType(string(resourceType)); err != nil {
+		return nil, err
+	}
+	var grants []*domain.Grant
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		var err error
+		grants, err = provider.Grant(ctx).ListByUser(userID, resourceType)
+		return err
+	})
+	return grants, err
+}
+
+func (s *Service) ListMembers(
+	ctx context.Context,
+	actorID uuid.UUID,
+	resource domain.Resource,
+) ([]*domain.Grant, error) {
+	var grants []*domain.Grant
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		actor, err := provider.Grant(ctx).Get(resource, actorID)
+		if err != nil {
+			return err
+		}
+		if actor == nil || !actor.Role().Allows(domain.Viewer) {
+			return domain.ErrAccessDenied
+		}
+		grants, err = provider.Grant(ctx).ListByResource(resource)
+		return err
+	})
+	return grants, err
+}
+
 func findGrants(grants []*domain.Grant, actorID, targetID uuid.UUID) (actor, target *domain.Grant, owners int64) {
 	for _, grant := range grants {
 		if grant.UserID() == actorID {

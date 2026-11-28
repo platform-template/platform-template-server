@@ -3,6 +3,7 @@ package internalapi
 import (
 	"context"
 	"log/slog"
+	"time"
 	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/logging"
@@ -60,6 +61,39 @@ func (h handler) Check(
 	return &accessinternalapi.CheckResponse{Allowed: allowed}, nil
 }
 
+func (h handler) ListResources(
+	ctx context.Context,
+	req *accessinternalapi.ListResourcesRequest,
+) (*accessinternalapi.ListResourcesResponse, error) {
+	userID, err := parseUserID(req.GetUserId())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid user ID")
+	}
+	resourceType, err := domain.NewResourceType(req.GetResourceType())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid resource type")
+	}
+	grants, err := h.svc.ListResources(ctx, userID, resourceType)
+	if err != nil {
+		return nil, applicationError(err)
+	}
+	response := &accessinternalapi.ListResourcesResponse{
+		Grants: make([]*accessinternalapi.ResourceGrant, 0, len(grants)),
+	}
+	for _, grant := range grants {
+		resource := grant.Resource()
+		response.Grants = append(response.Grants, &accessinternalapi.ResourceGrant{
+			ResourceType: string(resource.Type),
+			ResourceId:   resource.ID.String(),
+			UserId:       grant.UserID().String(),
+			Role:         string(grant.Role()),
+			GrantedBy:    grant.GrantedBy().String(),
+			GrantedAt:    grant.GrantedAt().Format(time.RFC3339Nano),
+		})
+	}
+	return response, nil
+}
+
 func parseResource(rawType, rawResourceID, rawUserID string) (domain.Resource, uuid.UUID, error) {
 	resourceType, err := domain.NewResourceType(rawType)
 	if err != nil {
@@ -73,11 +107,19 @@ func parseResource(rawType, rawResourceID, rawUserID string) (domain.Resource, u
 	if err != nil {
 		return domain.Resource{}, uuid.Nil(), err
 	}
-	userID, err := uuid.Parse(rawUserID)
-	if err != nil || userID == uuid.Nil() {
-		return domain.Resource{}, uuid.Nil(), domain.ErrInvalidGrant
+	userID, err := parseUserID(rawUserID)
+	if err != nil {
+		return domain.Resource{}, uuid.Nil(), err
 	}
 	return resource, userID, nil
+}
+
+func parseUserID(raw string) (uuid.UUID, error) {
+	userID, err := uuid.Parse(raw)
+	if err != nil || userID == uuid.Nil() {
+		return uuid.Nil(), domain.ErrInvalidGrant
+	}
+	return userID, nil
 }
 
 func applicationError(err error) error {

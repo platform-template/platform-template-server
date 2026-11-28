@@ -22,6 +22,8 @@ type service interface {
 	Echo(context.Context, string) (uuid.UUID, error)
 	Grant(context.Context, uuid.UUID, app.ResourceAccess) error
 	Revoke(context.Context, uuid.UUID, domain.Resource, uuid.UUID) error
+	ListResources(context.Context, uuid.UUID, domain.ResourceType) ([]*domain.Grant, error)
+	ListMembers(context.Context, uuid.UUID, domain.Resource) ([]*domain.Grant, error)
 }
 
 func NewHandler(svc service, sessions sessionResolver) publicapi.StrictServerInterface {
@@ -34,6 +36,59 @@ func NewHandler(svc service, sessions sessionResolver) publicapi.StrictServerInt
 type handler struct {
 	svc      service
 	sessions sessionResolver
+}
+
+func (h handler) ListResources(
+	ctx context.Context,
+	req publicapi.ListResourcesRequestObject,
+) (publicapi.ListResourcesResponseObject, error) {
+	actorID, err := h.actor(ctx)
+	if err != nil {
+		return listResourcesAuthenticationError(err), nil
+	}
+	resourceType, err := domain.NewResourceType(req.ResourceType)
+	if err != nil {
+		return publicapi.ListResources400Response{}, nil
+	}
+	grants, err := h.svc.ListResources(ctx, actorID, resourceType)
+	if err != nil {
+		return publicapi.ListResources500Response{}, nil
+	}
+	response := publicapi.ListResources200JSONResponse{
+		Resources: make([]publicapi.Resource, 0, len(grants)),
+	}
+	for _, grant := range grants {
+		response.Resources = append(response.Resources, resourceResponse(grant))
+	}
+	return response, nil
+}
+
+func (h handler) ListMembers(
+	ctx context.Context,
+	req publicapi.ListMembersRequestObject,
+) (publicapi.ListMembersResponseObject, error) {
+	actorID, err := h.actor(ctx)
+	if err != nil {
+		return listMembersAuthenticationError(err), nil
+	}
+	resource, err := parseResource(req.ResourceType, uuid.UUID(req.ResourceId))
+	if err != nil {
+		return publicapi.ListMembers400Response{}, nil
+	}
+	grants, err := h.svc.ListMembers(ctx, actorID, resource)
+	if errors.Is(err, domain.ErrAccessDenied) {
+		return publicapi.ListMembers403Response{}, nil
+	}
+	if err != nil {
+		return publicapi.ListMembers500Response{}, nil
+	}
+	response := publicapi.ListMembers200JSONResponse{
+		Members: make([]publicapi.Member, 0, len(grants)),
+	}
+	for _, grant := range grants {
+		response.Members = append(response.Members, memberResponse(grant))
+	}
+	return response, nil
 }
 
 func (h handler) GrantMember(
@@ -165,6 +220,20 @@ func revokeAuthenticationError(err error) publicapi.RevokeMemberResponseObject {
 	return publicapi.RevokeMember403Response{}
 }
 
+func listResourcesAuthenticationError(err error) publicapi.ListResourcesResponseObject {
+	if errors.Is(err, errAuthentication) {
+		return publicapi.ListResources401Response{}
+	}
+	return publicapi.ListResources500Response{}
+}
+
+func listMembersAuthenticationError(err error) publicapi.ListMembersResponseObject {
+	if errors.Is(err, errAuthentication) {
+		return publicapi.ListMembers401Response{}
+	}
+	return publicapi.ListMembers500Response{}
+}
+
 func grantOperationError(err error) publicapi.GrantMemberResponseObject {
 	if isAccessError(err) {
 		return publicapi.GrantMember403Response{}
@@ -206,6 +275,24 @@ func isValidationError(err error) bool {
 		errors.Is(err, domain.ErrInvalidResourceID) ||
 		errors.Is(err, domain.ErrInvalidResourceType) ||
 		errors.Is(err, domain.ErrInvalidRole)
+}
+
+func memberResponse(grant *domain.Grant) publicapi.Member {
+	return publicapi.Member{
+		UserId:    publicapi.UserId(grant.UserID()),
+		Role:      publicapi.MemberRole(grant.Role()),
+		GrantedBy: publicapi.UserId(grant.GrantedBy()),
+		GrantedAt: grant.GrantedAt(),
+	}
+}
+
+func resourceResponse(grant *domain.Grant) publicapi.Resource {
+	return publicapi.Resource{
+		ResourceId: publicapi.ResourceId(grant.Resource().ID),
+		Role:       publicapi.ResourceRole(grant.Role()),
+		GrantedBy:  publicapi.UserId(grant.GrantedBy()),
+		GrantedAt:  grant.GrantedAt(),
+	}
 }
 
 func (h handler) Echo(ctx context.Context, req publicapi.EchoRequestObject) (publicapi.EchoResponseObject, error) {

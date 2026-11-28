@@ -21,6 +21,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/echoResponseData"
   /api/public/v1/resources/{resourceType}/{resourceId}/members:
+    get:
+      operationId: listMembers
+      parameters:
+        - $ref: "#/components/parameters/resourceType"
+        - $ref: "#/components/parameters/resourceId"
+      responses:
+        "200":
+          description: Resource members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/memberList"
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
     post:
       operationId: grantMember
       parameters:
@@ -41,6 +61,24 @@ paths:
           description: Authentication required
         "403":
           description: Access denied
+        "500":
+          description: Internal server error
+  /api/public/v1/resources/{resourceType}:
+    get:
+      operationId: listResources
+      parameters:
+        - $ref: "#/components/parameters/resourceType"
+      responses:
+        "200":
+          description: Accessible resources
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/resourceList"
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
         "500":
           description: Internal server error
   /api/public/v1/resources/{resourceType}/{resourceId}/members/{userId}:
@@ -141,3 +179,51 @@ components:
         role:
           type: string
           enum: [owner, editor, viewer]
+    member:
+      type: object
+      required: [userId, role, grantedBy, grantedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+        grantedBy:
+          type: string
+          format: uuid
+        grantedAt:
+          type: string
+          format: date-time
+    memberList:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/member"
+    resource:
+      type: object
+      required: [resourceId, role, grantedBy, grantedAt]
+      properties:
+        resourceId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+        grantedBy:
+          type: string
+          format: uuid
+        grantedAt:
+          type: string
+          format: date-time
+    resourceList:
+      type: object
+      required: [resources]
+      properties:
+        resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/resource"
