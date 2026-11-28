@@ -6,6 +6,7 @@ import (
 	"testing"
 	"uuid"
 
+	accessevents "access/api/events"
 	auditevents "audit/api/events"
 	"mealplanner/internal/mealplanner/app"
 	"mealplanner/internal/mealplanner/domain"
@@ -44,11 +45,21 @@ func testPlanApplication(
 	rows, err := client.QueryContext(ctx, "test.outbox", `SELECT payload FROM event_outbox ORDER BY id`)
 	require.NoError(t, err)
 	var actions []string
+	registrations := 0
 	for rows.Next() {
 		var raw []byte
 		require.NoError(t, rows.Scan(&raw))
 		envelope, err := event.Unmarshal(raw)
 		require.NoError(t, err)
+		if envelope.Type() == "ResourceOwnerRegistrationRequested" {
+			var request accessevents.ResourceOwnerRegistrationRequested
+			require.NoError(t, envelope.UnmarshalPayload(&request))
+			require.Equal(t, "meal_plan", request.ResourceType)
+			require.Equal(t, owner.String(), request.OwnerId)
+			require.Equal(t, plan.ID().String(), request.ResourceId)
+			registrations++
+			continue
+		}
 		require.Equal(t, "AuditRecordRequested", envelope.Type())
 		var record auditevents.AuditRecordRequested
 		require.NoError(t, envelope.UnmarshalPayload(&record))
@@ -58,6 +69,7 @@ func testPlanApplication(
 	}
 	require.NoError(t, rows.Err())
 	require.NoError(t, rows.Close())
+	require.Equal(t, 1, registrations)
 	require.Equal(t, []string{"meal_plan.created", "meal_plan.renamed"}, actions)
 	rollback := errors.New("force rollback")
 	operationCtx, cancel := context.WithCancel(ctx)
@@ -79,7 +91,7 @@ func testPlanApplication(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&count),
 	)
-	require.Equal(t, 2, count)
+	require.Equal(t, 3, count)
 	failing := app.NewService(unit, nil)
 	_, err = failing.CreatePlan(ctx, owner, "No dispatcher")
 	require.Error(t, err)

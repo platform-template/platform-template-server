@@ -39,11 +39,6 @@ func (s *Service) CreateRecipe(ctx context.Context, ownerID uuid.UUID, data doma
 	if err := s.validateProducts(ctx, recipe.Data().Ingredients); err != nil {
 		return nil, err
 	}
-	if s.owners != nil {
-		if err := s.owners.RegisterOwner(ctx, data.ID, ownerID); err != nil {
-			return nil, fmt.Errorf("register recipe owner: %w", err)
-		}
-	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		if err := p.Recipe(ctx).Create(recipe); err != nil {
 			return err
@@ -53,6 +48,9 @@ func (s *Service) CreateRecipe(ctx context.Context, ownerID uuid.UUID, data doma
 		}
 		if s.dispatcherFactory == nil {
 			return errors.New("recipe event dispatcher is not configured")
+		}
+		if err := s.requestOwnerRegistration(ctx, data.ID, ownerID); err != nil {
+			return err
 		}
 		return s.dispatch(ctx, &recipesevents.RecipeCreated{
 			RecipeId: data.ID.String(), ActorId: ownerID.String(), Name: data.Name,
@@ -205,7 +203,18 @@ func (s *Service) checkRecipeAccess(ctx context.Context, userID, recipeID uuid.U
 		return domain.ErrRecipeNotFound
 	}
 	if s.access == nil {
-		return nil
+		// Local ownership is only used by services constructed without Access
+		// (legacy persistence tests). Runtime always configures Access.
+		return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+			allowed, err := p.RecipeOwnership(ctx).IsOwner(recipeID, userID)
+			if err != nil {
+				return err
+			}
+			if !allowed {
+				return domain.ErrRecipeNotFound
+			}
+			return nil
+		})
 	}
 	var (
 		allowed bool

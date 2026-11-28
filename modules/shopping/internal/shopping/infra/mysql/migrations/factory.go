@@ -23,4 +23,5 @@ var migrations = []mysqlMigration{
 	Version1795806589,
 	Version1795832511,
 	Version1795835301,
+	Version1795862749,
 }

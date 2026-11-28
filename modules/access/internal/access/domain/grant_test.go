@@ -12,6 +12,8 @@ func TestRoleAllowsRequiredCapability(t *testing.T) {
 	require.True(t, Owner.Allows(Editor))
 	require.True(t, Editor.Allows(Viewer))
 	require.False(t, Viewer.Allows(Editor))
+	require.False(t, Owner.Allows(Role("invalid")))
+	require.False(t, Role("").Allows(Role("")))
 }
 
 func TestGrantProtectsLastOwnerAndOwnRole(t *testing.T) {

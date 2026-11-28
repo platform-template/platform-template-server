@@ -65,7 +65,9 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	}
 	defer func() { err = errors.Join(err, accessConn.Close()) }()
 	accessClient := accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn))
-	svc = app.NewAccessRegisteringService(svc, accessClient)
+	if err := svc.BackfillOwnerRegistrations(ctx); err != nil {
+		return err
+	}
 	svc = app.NewAccessCheckingService(svc, accessClient)
 	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {

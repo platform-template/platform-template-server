@@ -3,6 +3,8 @@ package mysql
 import (
 	"context"
 
+	"github.com/distributed-programming-2026/lib/access"
+
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 
 	"recipes/internal/recipes/domain"
@@ -29,4 +31,8 @@ func (p *RepositoryProvider) Recipe(ctx context.Context) domain.RecipeRepository
 
 func (p *RepositoryProvider) RecipeOwnership(ctx context.Context) domain.RecipeOwnership {
 	return repository.NewOwnershipRepository(ctx, p.client)
+}
+
+func (p *RepositoryProvider) OwnerBackfill(ctx context.Context) *access.OwnerBackfillRepository {
+	return access.NewOwnerBackfillRepository(ctx, p.client)
 }

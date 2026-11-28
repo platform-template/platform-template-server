@@ -18,18 +18,6 @@ func NewClient(api accessapi.AccessServiceClient) *Client {
 	return &Client{api: api}
 }
 
-func (c *Client) RegisterOwner(ctx context.Context, inventoryID, ownerID uuid.UUID) error {
-	_, err := c.api.RegisterOwner(ctx, &accessapi.RegisterOwnerRequest{
-		ResourceType: inventoryResourceType,
-		ResourceId:   inventoryID.String(),
-		OwnerId:      ownerID.String(),
-	})
-	if err != nil {
-		return fmt.Errorf("register inventory owner: %w", err)
-	}
-	return nil
-}
-
 func (c *Client) CanEditInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
 	return c.check(ctx, userID, inventoryID, "editor")
 }

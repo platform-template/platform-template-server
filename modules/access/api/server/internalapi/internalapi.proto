@@ -5,13 +5,10 @@ option go_package = "/.;accessinternalapi";
 
 service AccessService {
   rpc Echo(EchoRequest) returns (EchoResponse);
-  rpc RegisterOwner(RegisterOwnerRequest) returns (RegisterOwnerResponse);
   rpc Check(CheckRequest) returns (CheckResponse);
   rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
 }
 
-message RegisterOwnerRequest { string resource_type = 1; string resource_id = 2; string owner_id = 3; }
-message RegisterOwnerResponse {}
 message CheckRequest { string resource_type = 1; string resource_id = 2; string user_id = 3; string required_role = 4; }
 message CheckResponse { bool allowed = 1; }
 message ListResourcesRequest { string user_id = 1; string resource_type = 2; }

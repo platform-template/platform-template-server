@@ -22,10 +22,6 @@ type DispatcherFactory interface {
 	NewDispatcher(ctx context.Context) domainevent.Dispatcher
 }
 
-type ResourceOwnerRegistrar interface {
-	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
-}
-
 type MealPlanAccessChecker interface {
 	CanViewMealPlan(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditMealPlan(context.Context, uuid.UUID, uuid.UUID) (bool, error)
@@ -36,17 +32,11 @@ type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	planning          *PlanningDependencies
-	owners            ResourceOwnerRegistrar
 	planAccess        MealPlanAccessChecker
 }
 
 func NewAccessCheckingService(svc *Service, access MealPlanAccessChecker) *Service {
 	svc.planAccess = access
-	return svc
-}
-
-func NewAccessRegisteringService(svc *Service, owners ResourceOwnerRegistrar) *Service {
-	svc.owners = owners
 	return svc
 }
 

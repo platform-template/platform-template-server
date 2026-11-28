@@ -81,10 +81,9 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		svc,
 		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	)
-	svc = app.NewAccessRegisteringService(
-		svc,
-		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
-	)
+	if err := svc.BackfillOwnerRegistrations(ctx); err != nil {
+		return err
+	}
 	svc = app.NewAccessCheckingService(
 		svc,
 		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),

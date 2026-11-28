@@ -18,10 +18,6 @@ type DispatcherFactory interface {
 	NewDispatcher(ctx context.Context) domainevent.Dispatcher
 }
 
-type ResourceOwnerRegistrar interface {
-	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
-}
-
 type InventoryAccessChecker interface {
 	CanViewInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
@@ -31,13 +27,7 @@ type InventoryAccessChecker interface {
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
-	owners            ResourceOwnerRegistrar
 	access            InventoryAccessChecker
-}
-
-func NewAccessRegisteringService(svc *Service, owners ResourceOwnerRegistrar) *Service {
-	svc.owners = owners
-	return svc
 }
 
 func NewAccessCheckingService(svc *Service, access InventoryAccessChecker) *Service {

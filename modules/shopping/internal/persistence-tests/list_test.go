@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	accessevents "access/api/events"
 	auditevents "audit/api/events"
 	shoppingapi "shopping/api/server/internalapi"
 	"shopping/internal/shopping/app"
@@ -81,11 +82,21 @@ func TestShoppingLists(t *testing.T) {
 	rows, err := client.QueryContext(ctx, "test.audit", `SELECT payload FROM event_outbox ORDER BY id`)
 	require.NoError(t, err)
 	var actions []string
+	registrations := 0
 	for rows.Next() {
 		var raw []byte
 		require.NoError(t, rows.Scan(&raw))
 		envelope, err := event.Unmarshal(raw)
 		require.NoError(t, err)
+		if envelope.Type() == "ResourceOwnerRegistrationRequested" {
+			var request accessevents.ResourceOwnerRegistrationRequested
+			require.NoError(t, envelope.UnmarshalPayload(&request))
+			require.Equal(t, "shopping_list", request.ResourceType)
+			require.Equal(t, owner.String(), request.OwnerId)
+			require.Equal(t, list.ID().String(), request.ResourceId)
+			registrations++
+			continue
+		}
 		var record auditevents.AuditRecordRequested
 		require.Equal(t, "AuditRecordRequested", envelope.Type())
 		require.NoError(t, envelope.UnmarshalPayload(&record))
@@ -94,6 +105,7 @@ func TestShoppingLists(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	require.NoError(t, rows.Close())
+	require.Equal(t, 1, registrations)
 	require.Equal(t, []string{"shopping_list.created", "shopping_list.renamed"}, actions)
 	failure := errors.New("rollback")
 	operationCtx, done := context.WithCancel(ctx)
@@ -115,7 +127,7 @@ func TestShoppingLists(t *testing.T) {
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&count),
 	)
-	require.Equal(t, 2, count)
+	require.Equal(t, 3, count)
 	testListOwnerGRPC(t, service, owner, stranger, list.ID())
 	testManualDemandAndPurchase(ctx, t, client, service, owner, list.ID())
 	t.Run("viewer reads but cannot modify shared list", func(t *testing.T) {

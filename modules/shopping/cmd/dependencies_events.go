@@ -25,6 +25,7 @@ func newDispatcher(
 	domainevent.DeclareSubscriber(connection, conf.AMQP.MealPlannerQueue, "shopping.ShortagesCancelled")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.InventoryQueue, "shopping.PurchaseConfirmed")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AuditQueue, "*.AuditRecordRequested")
+	domainevent.DeclareSubscriber(connection, conf.AMQP.AccessQueue, "*.ResourceOwnerRegistrationRequested")
 
 	producer := connection.Producer(domainevent.DomainExchange(), eventQueue(conf), eventBinding(conf))
 	transport, err := eventamqp.NewDispatcher(producer)

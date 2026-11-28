@@ -36,13 +36,11 @@ func (s *Service) CreateList(ctx context.Context, owner uuid.UUID, name string) 
 	if err != nil {
 		return nil, err
 	}
-	if s.resourceOwners != nil {
-		if err := s.resourceOwners.RegisterOwner(ctx, plan.ID(), owner); err != nil {
-			return nil, fmt.Errorf("register shopping list owner: %w", err)
-		}
-	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		if err := provider.List(ctx).Create(plan); err != nil {
+			return err
+		}
+		if err := s.requestOwnerRegistration(ctx, plan.ID(), owner); err != nil {
 			return err
 		}
 		return s.recordListAudit(ctx, owner, plan, "shopping_list.created")

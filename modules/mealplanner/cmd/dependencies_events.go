@@ -32,6 +32,8 @@ func newDispatcher(
 	)
 	domainevent.DeclareSubscriber(connection, conf.AMQP.ShoppingQueue, "mealplanner.MealCancellationRequested")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AuditQueue, "*.AuditRecordRequested")
+	domainevent.DeclareSubscriber(connection, conf.AMQP.NotificationsQueue, "*.NotificationRequested")
+	domainevent.DeclareSubscriber(connection, conf.AMQP.AccessQueue, "*.ResourceOwnerRegistrationRequested")
 
 	// Declare the durable queue before publishing, even if the consumer is offline.
 	producer := connection.Producer(domainevent.DomainExchange(), eventQueue(conf), eventBinding(conf))

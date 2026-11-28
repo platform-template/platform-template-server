@@ -56,6 +56,7 @@ type MySQL struct {
 }
 
 type AMQP struct {
+	AccessQueue      string        `envconfig:"access_queue"      default:"access.echo"`
 	MealPlannerQueue string        `envconfig:"mealplanner_queue" default:"mealplanner.echo"`
 	InventoryQueue   string        `envconfig:"inventory_queue"   default:"inventory.echo"`
 	AuditQueue       string        `envconfig:"audit_queue"       default:"audit.echo"`
@@ -73,6 +74,9 @@ type Relay struct {
 }
 
 func (c Env) Validate() error {
+	if c.AMQP.AccessQueue == "" {
+		return errors.New("access queue must not be empty")
+	}
 	if c.App.GraceTimeout <= 0 || c.AMQP.ConnectTimeout <= 0 || c.Relay.Interval <= 0 || c.Relay.PublishTimeout <= 0 ||
 		c.Relay.LockTimeout < 0 {
 		return errors.New("timeouts and relay interval must be positive; lock timeout must not be negative")

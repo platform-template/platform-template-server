@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -21,6 +22,40 @@ type grantRepository struct {
 
 func NewGrantRepository(ctx context.Context, client mysql.ClientContext) domain.GrantRepository {
 	return &grantRepository{ctx: ctx, client: client}
+}
+
+// RegisterInitialOwner records creation provenance independently of mutable grants.
+func (r *grantRepository) RegisterInitialOwner(resource domain.Resource, ownerID uuid.UUID) (bool, error) {
+	_, err := r.client.ExecContext(
+		r.ctx,
+		"access.register_initial_owner",
+		`INSERT INTO resource_owner_registrations (resource_type, resource_id, initial_owner_id) VALUES (?, ?, ?)`,
+		string(resource.Type),
+		resource.ID[:],
+		ownerID[:],
+	)
+	if err == nil {
+		return true, nil
+	}
+	var duplicate *driver.MySQLError
+	if !errors.As(err, &duplicate) || duplicate.Number != 1062 {
+		return false, fmt.Errorf("register initial owner: %w", err)
+	}
+	var stored []byte
+	err = r.client.QueryRowContext(
+		r.ctx,
+		"access.read_initial_owner",
+		`SELECT initial_owner_id FROM resource_owner_registrations WHERE resource_type = ? AND resource_id = ? FOR UPDATE`,
+		string(resource.Type),
+		resource.ID[:],
+	).Scan(&stored)
+	if err != nil {
+		return false, fmt.Errorf("read initial owner: %w", err)
+	}
+	if !bytes.Equal(stored, ownerID[:]) {
+		return false, domain.ErrInvalidGrant
+	}
+	return false, nil
 }
 
 func (r *grantRepository) Create(grant *domain.Grant) error {

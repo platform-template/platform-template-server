@@ -63,13 +63,15 @@ type MySQL struct {
 }
 
 type AMQP struct {
-	ShoppingQueue  string        `envconfig:"shopping_queue"  default:"shopping.echo"`
-	InventoryQueue string        `envconfig:"inventory_queue" default:"inventory.echo"`
-	AuditQueue     string        `envconfig:"audit_queue"     default:"audit.echo"`
-	URL            string        `envconfig:"url"             default:"amqp://local:local@localhost:5672/"`
-	Queue          string        `envconfig:"queue"           default:"mealplanner.echo"`
-	ConnectTimeout time.Duration `envconfig:"connect_timeout" default:"5s"`
-	PrefetchCount  int           `envconfig:"prefetch_count"  default:"10"`
+	NotificationsQueue string        `envconfig:"notifications_queue" default:"notifications.echo"`
+	AccessQueue        string        `envconfig:"access_queue"        default:"access.echo"`
+	ShoppingQueue      string        `envconfig:"shopping_queue"      default:"shopping.echo"`
+	InventoryQueue     string        `envconfig:"inventory_queue"     default:"inventory.echo"`
+	AuditQueue         string        `envconfig:"audit_queue"         default:"audit.echo"`
+	URL                string        `envconfig:"url"                 default:"amqp://local:local@localhost:5672/"`
+	Queue              string        `envconfig:"queue"               default:"mealplanner.echo"`
+	ConnectTimeout     time.Duration `envconfig:"connect_timeout"     default:"5s"`
+	PrefetchCount      int           `envconfig:"prefetch_count"      default:"10"`
 }
 
 type Relay struct {
@@ -80,6 +82,9 @@ type Relay struct {
 }
 
 func (c Env) Validate() error {
+	if err := c.AMQP.validateSubscriberQueues(); err != nil {
+		return err
+	}
 	if c.App.GraceTimeout <= 0 || c.AMQP.ConnectTimeout <= 0 || c.Relay.Interval <= 0 || c.Relay.PublishTimeout <= 0 ||
 		c.Relay.LockTimeout < 0 {
 		return errors.New("timeouts and relay interval must be positive; lock timeout must not be negative")
@@ -92,14 +97,20 @@ func (c Env) Validate() error {
 	if c.MySQL.MaxConnections <= 0 || c.AMQP.PrefetchCount <= 0 || c.Relay.BatchSize <= 0 {
 		return errors.New("connection, prefetch and batch counts must be positive")
 	}
-	if c.AMQP.InventoryQueue == "" || c.AMQP.AuditQueue == "" || c.AMQP.ShoppingQueue == "" {
-		return errors.New("subscriber queue names must not be empty")
-	}
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" ||
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
 		c.GRPC.Address == "" || c.Session.Address == "" || c.Inventory.Address == "" || c.Recipes.Address == "" || c.Shopping.Address == "" || c.Access.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
+	}
+	return nil
+}
+
+func (c AMQP) validateSubscriberQueues() error {
+	for _, queue := range []string{c.AccessQueue, c.NotificationsQueue, c.InventoryQueue, c.AuditQueue, c.ShoppingQueue} {
+		if queue == "" {
+			return errors.New("subscriber queue names must not be empty")
+		}
 	}
 	return nil
 }

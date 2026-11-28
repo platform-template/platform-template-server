@@ -32,11 +32,6 @@ func messageHandler(ctx context.Context, logger *slog.Logger, conf config.Env) (
 		err = errors.Join(err, db.connector.Close())
 	}()
 
-	handler, err := newMessageHandler(logger, conf, db)
-	if err != nil {
-		return err
-	}
-
 	consumerCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -44,6 +39,15 @@ func messageHandler(ctx context.Context, logger *slog.Logger, conf config.Env) (
 	defer func() {
 		err = errors.Join(err, connection.Stop())
 	}()
+
+	dispatcher, _, err := newDispatcher(logger, conf, db, connection)
+	if err != nil {
+		return err
+	}
+	handler, err := newMessageHandler(logger, conf, db, dispatcher)
+	if err != nil {
+		return err
+	}
 
 	consumer := connection.Consumer(
 		consumerCtx,

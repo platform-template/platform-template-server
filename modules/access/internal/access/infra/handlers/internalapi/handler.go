@@ -28,20 +28,6 @@ func NewHandler(svc *app.Service, logger *slog.Logger) accessinternalapi.AccessS
 	}
 }
 
-func (h handler) RegisterOwner(
-	ctx context.Context,
-	req *accessinternalapi.RegisterOwnerRequest,
-) (*accessinternalapi.RegisterOwnerResponse, error) {
-	resource, ownerID, err := parseResource(req.GetResourceType(), req.GetResourceId(), req.GetOwnerId())
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "invalid resource owner")
-	}
-	if err := h.svc.RegisterOwner(ctx, resource, ownerID); err != nil {
-		return nil, applicationError(err)
-	}
-	return &accessinternalapi.RegisterOwnerResponse{}, nil
-}
-
 func (h handler) Check(
 	ctx context.Context,
 	req *accessinternalapi.CheckRequest,

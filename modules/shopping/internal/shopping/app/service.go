@@ -24,10 +24,6 @@ type InventoryAccessChecker interface {
 	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 }
 
-type ResourceOwnerRegistrar interface {
-	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
-}
-
 type ShoppingListAccessChecker interface {
 	CanViewShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
@@ -39,17 +35,11 @@ type Service struct {
 	dispatcherFactory DispatcherFactory
 	products          ProductChecker
 	inventoryAccess   InventoryAccessChecker
-	resourceOwners    ResourceOwnerRegistrar
 	listAccess        ShoppingListAccessChecker
 }
 
 func NewInventoryAccessCheckingService(svc *Service, inventoryAccess InventoryAccessChecker) *Service {
 	svc.inventoryAccess = inventoryAccess
-	return svc
-}
-
-func NewAccessRegisteringService(svc *Service, resourceOwners ResourceOwnerRegistrar) *Service {
-	svc.resourceOwners = resourceOwners
 	return svc
 }
 

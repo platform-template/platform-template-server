@@ -7,3 +7,10 @@ message Echo {
   string ID = 1;
   string Body = 2;
 }
+
+// Published by a resource-owning module in the same transaction as creation.
+message ResourceOwnerRegistrationRequested {
+  string resource_type = 1;
+  string resource_id = 2;
+  string owner_id = 3;
+}

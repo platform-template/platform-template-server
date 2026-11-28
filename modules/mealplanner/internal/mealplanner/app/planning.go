@@ -34,7 +34,6 @@ func NewPlanningService(unitService *Service, deps PlanningDependencies) *Servic
 		unit:              unitService.unit,
 		dispatcherFactory: unitService.dispatcherFactory,
 		planning:          &deps,
-		owners:            unitService.owners,
 		planAccess:        unitService.planAccess,
 	}
 }

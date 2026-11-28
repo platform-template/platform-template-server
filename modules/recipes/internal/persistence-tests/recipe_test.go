@@ -194,7 +194,7 @@ func testRecipeApplication(ctx context.Context, t *testing.T, client mysql.Trans
 		t,
 		client.QueryRowContext(ctx, "test.events.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&count),
 	)
-	require.Equal(t, 8, count)
+	require.Equal(t, 9, count)
 	rollback := errors.New("rollback")
 	var rolledBackID uuid.UUID
 	opCtx, done := context.WithCancel(ctx)
@@ -214,6 +214,6 @@ func testRecipeApplication(ctx context.Context, t *testing.T, client mysql.Trans
 		t,
 		client.QueryRowContext(ctx, "test.events.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&count),
 	)
-	require.Equal(t, 8, count)
+	require.Equal(t, 9, count)
 	testRecipeHTTP(t, service, first)
 }

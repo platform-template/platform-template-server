@@ -15,6 +15,8 @@ import (
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
 )
 
+const inventoryProducer = "inventory"
+
 type shortageRecorder interface {
 	RecordShortages(context.Context, app.AllocationResult) error
 	CancelShortages(context.Context, uuid.UUID, uuid.UUID, domain.Source) error
@@ -47,7 +49,11 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	if envelope.Producer() == "mealplanner" && envelope.Type() == "MealCancellationRequested" {
 		return h.cancel(ctx, envelope)
 	}
-	if envelope.Producer() == "inventory" && envelope.Type() == "StockReplenished" {
+	if envelope.Producer() == inventoryProducer && envelope.Type() == "StockAdjusted" {
+		// Compatibility with queues that retain the obsolete durable binding.
+		return nil
+	}
+	if envelope.Producer() == inventoryProducer && envelope.Type() == "StockReplenished" {
 		var payload inventoryevents.StockReplenished
 		if err := envelope.UnmarshalPayload(&payload); err != nil {
 			return err
@@ -58,7 +64,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		}
 		return h.service.ConfirmReplenishment(ctx, purchaseID)
 	}
-	if envelope.Producer() != "inventory" || envelope.Type() != "AllocationCompleted" {
+	if envelope.Producer() != inventoryProducer || envelope.Type() != "AllocationCompleted" {
 		return fmt.Errorf("unsupported event %s.%s", envelope.Producer(), envelope.Type())
 	}
 	var payload inventoryevents.AllocationCompleted

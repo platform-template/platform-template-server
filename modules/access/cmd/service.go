@@ -11,9 +11,12 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	identityapi "identity/api/server/internalapi"
+
 	"access/internal/access/app"
 	"access/internal/access/config"
 	eventinfra "access/internal/access/infra/event"
+	identityclient "access/internal/access/infra/grpc/identity"
 	sessionclient "access/internal/access/infra/grpc/session"
 )
 
@@ -52,6 +55,12 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
+	identityConn, err := grpc.NewClient(conf.Identity.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("create identity client: %w", err)
+	}
+	defer func() { err = errors.Join(err, identityConn.Close()) }()
+	svc = app.NewUserCheckingService(svc, identityclient.NewClient(identityapi.NewIdentityServiceClient(identityConn)))
 	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return fmt.Errorf("create session client: %w", err)

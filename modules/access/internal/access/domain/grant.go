@@ -55,7 +55,7 @@ func NewRole(raw string) (Role, error) {
 }
 
 func (r Role) Allows(required Role) bool {
-	return rolePriority(r) >= rolePriority(required)
+	return rolePriority(required) > 0 && rolePriority(r) >= rolePriority(required)
 }
 
 func rolePriority(role Role) int {
@@ -151,6 +151,7 @@ func (g *Grant) Remove(actorID uuid.UUID, ownerCount int64) error {
 }
 
 type GrantRepository interface {
+	RegisterInitialOwner(Resource, uuid.UUID) (bool, error)
 	Create(*Grant) error
 	Get(Resource, uuid.UUID) (*Grant, error)
 	Update(*Grant) error

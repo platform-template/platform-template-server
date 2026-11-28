@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -22,9 +23,14 @@ type DispatcherFactory interface {
 	NewDispatcher(ctx context.Context) domainevent.Dispatcher
 }
 
+type UserDirectory interface {
+	UserExists(context.Context, uuid.UUID) (bool, error)
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
+	users             UserDirectory
 }
 
 func NewService(
@@ -35,6 +41,11 @@ func NewService(
 		unit:              unit,
 		dispatcherFactory: dispatcherFactory,
 	}
+}
+
+func NewUserCheckingService(svc *Service, users UserDirectory) *Service {
+	svc.users = users
+	return svc
 }
 
 func (s *Service) Echo(ctx context.Context, body string) (uuid.UUID, error) {
@@ -62,22 +73,27 @@ type ResourceAccess struct {
 }
 
 func (s *Service) RegisterOwner(ctx context.Context, resource domain.Resource, ownerID uuid.UUID) error {
+	grant, err := domain.NewGrant(resource, ownerID, domain.Owner, ownerID, time.Now())
+	if err != nil {
+		return err
+	}
+	resource = grant.Resource()
 	return s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		grants, err := provider.Grant(ctx).LockByResource(resource)
+		repository := provider.Grant(ctx)
+		registered, err := repository.RegisterInitialOwner(resource, ownerID)
+		if err != nil || !registered {
+			return err
+		}
+		grants, err := repository.LockByResource(resource)
 		if err != nil {
 			return err
 		}
+		// Existing grants predate the registration ledger. Preserve their current
+		// state, including revocation of the original owner's access.
 		if len(grants) != 0 {
-			if len(grants) == 1 && grants[0].UserID() == ownerID && grants[0].Role() == domain.Owner {
-				return nil
-			}
-			return domain.ErrInvalidGrant
+			return nil
 		}
-		grant, err := domain.NewGrant(resource, ownerID, domain.Owner, ownerID, time.Now())
-		if err != nil {
-			return err
-		}
-		if err := provider.Grant(ctx).Create(grant); err != nil {
+		if err := repository.Create(grant); err != nil {
 			return err
 		}
 		return s.recordAccessChange(ctx, ownerID, "access.owner_registered", resource, grant)
@@ -85,6 +101,34 @@ func (s *Service) RegisterOwner(ctx context.Context, resource domain.Resource, o
 }
 
 func (s *Service) Grant(ctx context.Context, actorID uuid.UUID, input ResourceAccess) error {
+	if actorID == uuid.Nil() || input.UserID == uuid.Nil() {
+		return domain.ErrInvalidGrant
+	}
+	if _, err := domain.NewResource(input.Resource.Type, input.Resource.ID); err != nil {
+		return err
+	}
+	if _, err := domain.NewRole(string(input.Role)); err != nil {
+		return err
+	}
+	// Check the caller first; otherwise a forbidden grant would reveal user existence.
+	allowed, err := s.Check(ctx, actorID, input.Resource, domain.Owner)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return domain.ErrAccessDenied
+	}
+	if s.users == nil {
+		return errors.New("user directory is not configured")
+	}
+	exists, err := s.users.UserExists(ctx, input.UserID)
+	if err != nil {
+		return fmt.Errorf("check grant recipient: %w", err)
+	}
+	if !exists {
+		return domain.ErrInvalidGrant
+	}
+	// Authorization is checked again under the resource lock.
 	return s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		grants, err := provider.Grant(ctx).LockByResource(input.Resource)
 		if err != nil {
@@ -244,7 +288,8 @@ func (s *Service) recordAccessChange(
 	if grant.UserID() == actorID {
 		return nil
 	}
-	idempotencyKey := action + ":" + resource.ID.String() + ":" + grant.UserID().String() + ":" + string(grant.Role())
+	// The outbox persists this key with the event; a later real change gets a new key.
+	idempotencyKey := uuid.New().String()
 	return dispatcher.Dispatch(&notificationsevents.NotificationRequested{
 		UserId:         grant.UserID().String(),
 		Kind:           action,

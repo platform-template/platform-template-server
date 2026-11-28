@@ -3,6 +3,8 @@ package mysql
 import (
 	"context"
 
+	"github.com/distributed-programming-2026/lib/access"
+
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 
 	"mealplanner/internal/mealplanner/domain"
@@ -29,4 +31,8 @@ func (p *RepositoryProvider) Plan(ctx context.Context) domain.PlanRepository {
 
 func (p *RepositoryProvider) Item(ctx context.Context) domain.ItemRepository {
 	return repository.NewItemRepository(ctx, p.client)
+}
+
+func (p *RepositoryProvider) OwnerBackfill(ctx context.Context) *access.OwnerBackfillRepository {
+	return access.NewOwnerBackfillRepository(ctx, p.client)
 }
