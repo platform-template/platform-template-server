@@ -9,6 +9,7 @@ type PurchaseData struct {
 	InventoryID uuid.UUID
 	Quantity    int64
 	Confirmed   bool
+	Replenished bool
 }
 
 type Purchase struct{ data PurchaseData }

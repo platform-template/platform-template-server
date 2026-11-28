@@ -60,3 +60,17 @@ func (r *purchaseRepository) Create(listID uuid.UUID, purchase *domain.Purchase)
 	}
 	return true, nil
 }
+
+func (r *purchaseRepository) MarkReplenished(purchaseID uuid.UUID) error {
+	result, err := r.client.ExecContext(
+		r.ctx,
+		"purchase.mark_replenished",
+		`UPDATE shopping_purchases SET replenished = TRUE WHERE id = ? AND replenished = FALSE`,
+		purchaseID[:],
+	)
+	if err != nil {
+		return fmt.Errorf("mark purchase replenished: %w", err)
+	}
+	_, err = result.RowsAffected()
+	return err
+}
