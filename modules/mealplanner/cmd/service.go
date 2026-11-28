@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	recipesapi "recipes/api/server/internalapi"
 	sessionapi "session/api/server/internalapi"
-	shoppingapi "shopping/api/server/internalapi"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -23,7 +22,6 @@ import (
 	accessclient "mealplanner/internal/mealplanner/infra/grpc/access"
 	inventoryclient "mealplanner/internal/mealplanner/infra/grpc/inventory"
 	recipesclient "mealplanner/internal/mealplanner/infra/grpc/recipes"
-	shoppingclient "mealplanner/internal/mealplanner/infra/grpc/shopping"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -88,15 +86,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("create recipes client: %w", err)
 	}
 	defer func() { err = errors.Join(err, recipesConn.Close()) }()
-	shoppingConn, err := grpc.NewClient(conf.Shopping.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return fmt.Errorf("create shopping client: %w", err)
-	}
-	defer func() { err = errors.Join(err, shoppingConn.Close()) }()
 	svc = app.NewPlanningService(svc, app.PlanningDependencies{
 		Inventory: inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 		Recipes:   recipesclient.NewClient(recipesapi.NewRecipesServiceClient(recipesConn)),
-		Shopping:  shoppingclient.NewClient(shoppingapi.NewShoppingServiceClient(shoppingConn)),
+		Access:    accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	})
 	httpServer, err := newHTTPServer(logger, conf, svc, sessionapi.NewSessionServiceClient(sessionConn))
 	if err != nil {

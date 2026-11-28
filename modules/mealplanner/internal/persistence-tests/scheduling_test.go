@@ -25,9 +25,11 @@ const testRecipeName = "Soup"
 func (f fakeInventory) CheckOwners(context.Context, uuid.UUID, []uuid.UUID) error { return f.err }
 func (f fakeInventory) ValidateProduct(context.Context, uuid.UUID) error          { return f.err }
 
-type fakeShopping struct{ err error }
+type fakeAccess struct{ err error }
 
-func (f fakeShopping) CheckOwner(context.Context, uuid.UUID, uuid.UUID) error { return f.err }
+func (f fakeAccess) CheckResources(context.Context, uuid.UUID, string, []uuid.UUID, string) error {
+	return f.err
+}
 
 type fakeRecipes struct {
 	snapshot domain.RecipeSnapshot
@@ -51,7 +53,7 @@ func testScheduling(
 	ingredients := []domain.Ingredient{{ProductID: product, Quantity: 5}}
 	deps := app.PlanningDependencies{
 		Inventory: fakeInventory{},
-		Shopping:  fakeShopping{},
+		Access:    fakeAccess{},
 		Recipes: fakeRecipes{
 			snapshot: domain.RecipeSnapshot{
 				RecipeID:    recipe,
@@ -130,7 +132,7 @@ func testScheduling(
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&countAfter),
 	)
 	require.Equal(t, countBefore, countAfter)
-	deps.Shopping = fakeShopping{err: errors.New("denied")}
+	deps.Access = fakeAccess{err: errors.New("denied")}
 	denied := app.NewPlanningService(base, deps)
 	_, err = denied.Schedule(ctx, owner, input)
 	require.Error(t, err)

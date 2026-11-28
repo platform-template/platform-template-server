@@ -48,7 +48,7 @@ func testPlanHTTP(t *testing.T, service *app.Service) {
 	sessions := fakeSessions{owner: uuid.New(), stranger: uuid.New()}
 	recipe, product := uuid.New(), uuid.New()
 	planning := app.NewPlanningService(service, app.PlanningDependencies{
-		Inventory: fakeInventory{}, Shopping: fakeShopping{},
+		Inventory: fakeInventory{}, Access: fakeAccess{},
 		Recipes: fakeRecipes{snapshot: domain.RecipeSnapshot{
 			RecipeID:    recipe,
 			Name:        testRecipeName,

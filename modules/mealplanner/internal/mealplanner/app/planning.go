@@ -15,18 +15,17 @@ import (
 )
 
 type InventoryAccess interface {
-	CheckOwners(context.Context, uuid.UUID, []uuid.UUID) error
 	ValidateProduct(context.Context, uuid.UUID) error
 }
-type ShoppingAccess interface {
-	CheckOwner(context.Context, uuid.UUID, uuid.UUID) error
+type ResourceAccess interface {
+	CheckResources(context.Context, uuid.UUID, string, []uuid.UUID, string) error
 }
 type RecipeSnapshots interface {
 	Snapshot(context.Context, uuid.UUID, uuid.UUID, int64) (domain.RecipeSnapshot, error)
 }
 type PlanningDependencies struct {
 	Inventory InventoryAccess
-	Shopping  ShoppingAccess
+	Access    ResourceAccess
 	Recipes   RecipeSnapshots
 }
 
@@ -52,7 +51,7 @@ type ScheduleInput struct {
 }
 
 func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleInput) (*domain.Item, error) {
-	if s.planning == nil || s.planning.Inventory == nil || s.planning.Shopping == nil || s.planning.Recipes == nil {
+	if s.planning == nil || s.planning.Inventory == nil || s.planning.Access == nil || s.planning.Recipes == nil {
 		return nil, errors.New("planning dependencies are not configured")
 	}
 	if _, err := s.GetPlan(ctx, owner, input.PlanID); err != nil {
@@ -60,10 +59,16 @@ func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleI
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := s.planning.Inventory.CheckOwners(checkCtx, owner, input.InventoryIDs); err != nil {
+	if err := s.planning.Access.CheckResources(checkCtx, owner, "inventory", input.InventoryIDs, "editor"); err != nil {
 		return nil, fmt.Errorf("check inventories: %w", err)
 	}
-	if err := s.planning.Shopping.CheckOwner(checkCtx, owner, input.ShoppingListID); err != nil {
+	if err := s.planning.Access.CheckResources(
+		checkCtx,
+		owner,
+		"shopping_list",
+		[]uuid.UUID{input.ShoppingListID},
+		"editor",
+	); err != nil {
 		return nil, fmt.Errorf("check shopping list: %w", err)
 	}
 	item, err := s.prepareItem(checkCtx, owner, input)
