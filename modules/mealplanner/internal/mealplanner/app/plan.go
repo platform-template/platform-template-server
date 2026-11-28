@@ -34,6 +34,11 @@ func (s *Service) CreatePlan(ctx context.Context, owner uuid.UUID, name string) 
 	if err != nil {
 		return nil, err
 	}
+	if s.owners != nil {
+		if err := s.owners.RegisterOwner(ctx, plan.ID(), owner); err != nil {
+			return nil, fmt.Errorf("register meal plan owner: %w", err)
+		}
+	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		if err := provider.Plan(ctx).Create(plan); err != nil {
 			return err

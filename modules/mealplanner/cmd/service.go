@@ -1,6 +1,7 @@
 package main
 
 import (
+	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"mealplanner/internal/mealplanner/app"
 	"mealplanner/internal/mealplanner/config"
 	eventinfra "mealplanner/internal/mealplanner/infra/event"
+	accessclient "mealplanner/internal/mealplanner/infra/grpc/access"
 	inventoryclient "mealplanner/internal/mealplanner/infra/grpc/inventory"
 	recipesclient "mealplanner/internal/mealplanner/infra/grpc/recipes"
 	shoppingclient "mealplanner/internal/mealplanner/infra/grpc/shopping"
@@ -59,6 +61,15 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
+	accessConn, err := grpc.NewClient(conf.Access.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("create access client: %w", err)
+	}
+	defer func() { err = errors.Join(err, accessConn.Close()) }()
+	svc = app.NewAccessRegisteringService(
+		svc,
+		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
+	)
 	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return fmt.Errorf("create session client: %w", err)

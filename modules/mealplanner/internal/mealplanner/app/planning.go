@@ -31,7 +31,12 @@ type PlanningDependencies struct {
 }
 
 func NewPlanningService(unitService *Service, deps PlanningDependencies) *Service {
-	return &Service{unit: unitService.unit, dispatcherFactory: unitService.dispatcherFactory, planning: &deps}
+	return &Service{
+		unit:              unitService.unit,
+		dispatcherFactory: unitService.dispatcherFactory,
+		planning:          &deps,
+		owners:            unitService.owners,
+	}
 }
 
 type ScheduleInput struct {
