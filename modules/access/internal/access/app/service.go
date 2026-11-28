@@ -2,8 +2,13 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"time"
 	"uuid"
+
+	auditevents "audit/api/events"
+	notificationsevents "notifications/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
@@ -72,7 +77,10 @@ func (s *Service) RegisterOwner(ctx context.Context, resource domain.Resource, o
 		if err != nil {
 			return err
 		}
-		return provider.Grant(ctx).Create(grant)
+		if err := provider.Grant(ctx).Create(grant); err != nil {
+			return err
+		}
+		return s.recordAccessChange(ctx, ownerID, "access.owner_registered", resource, grant)
 	})
 }
 
@@ -91,12 +99,21 @@ func (s *Service) Grant(ctx context.Context, actorID uuid.UUID, input ResourceAc
 			if err != nil {
 				return err
 			}
-			return provider.Grant(ctx).Create(grant)
+			if err := provider.Grant(ctx).Create(grant); err != nil {
+				return err
+			}
+			return s.recordAccessChange(ctx, actorID, "access.granted", input.Resource, grant)
+		}
+		if target.Role() == input.Role {
+			return nil
 		}
 		if err := target.ChangeRole(actorID, input.Role, owners); err != nil {
 			return err
 		}
-		return provider.Grant(ctx).Update(target)
+		if err := provider.Grant(ctx).Update(target); err != nil {
+			return err
+		}
+		return s.recordAccessChange(ctx, actorID, "access.role_changed", input.Resource, target)
 	})
 }
 
@@ -116,7 +133,10 @@ func (s *Service) Revoke(ctx context.Context, actorID uuid.UUID, resource domain
 		if err := target.Remove(actorID, owners); err != nil {
 			return err
 		}
-		return provider.Grant(ctx).Delete(resource, userID)
+		if err := provider.Grant(ctx).Delete(resource, userID); err != nil {
+			return err
+		}
+		return s.recordAccessChange(ctx, actorID, "access.revoked", resource, target)
 	})
 }
 
@@ -191,4 +211,58 @@ func findGrants(grants []*domain.Grant, actorID, targetID uuid.UUID) (actor, tar
 		}
 	}
 	return actor, target, owners
+}
+
+func (s *Service) recordAccessChange(
+	ctx context.Context,
+	actorID uuid.UUID,
+	action string,
+	resource domain.Resource,
+	grant *domain.Grant,
+) error {
+	if s.dispatcherFactory == nil {
+		return errors.New("access event dispatcher is not configured")
+	}
+	metadata, err := json.Marshal(map[string]string{
+		"resourceType": string(resource.Type),
+		"memberId":     grant.UserID().String(),
+		"role":         string(grant.Role()),
+	})
+	if err != nil {
+		return err
+	}
+	dispatcher := s.dispatcherFactory.NewDispatcher(ctx)
+	if err := dispatcher.Dispatch(&auditevents.AuditRecordRequested{
+		ActorId:      actorID.String(),
+		Action:       action,
+		TargetType:   "resource_access",
+		TargetId:     resource.ID.String(),
+		MetadataJson: metadata,
+	}); err != nil {
+		return err
+	}
+	if grant.UserID() == actorID {
+		return nil
+	}
+	idempotencyKey := action + ":" + resource.ID.String() + ":" + grant.UserID().String() + ":" + string(grant.Role())
+	return dispatcher.Dispatch(&notificationsevents.NotificationRequested{
+		UserId:         grant.UserID().String(),
+		Kind:           action,
+		Title:          accessNotificationTitle(action),
+		Body:           "Resource: " + resource.ID.String(),
+		IdempotencyKey: idempotencyKey,
+	})
+}
+
+func accessNotificationTitle(action string) string {
+	switch action {
+	case "access.granted":
+		return "Access granted"
+	case "access.role_changed":
+		return "Access role changed"
+	case "access.revoked":
+		return "Access revoked"
+	default:
+		return "Access updated"
+	}
 }
