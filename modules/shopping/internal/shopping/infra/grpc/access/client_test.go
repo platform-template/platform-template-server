@@ -97,3 +97,17 @@ func TestListShoppingListsParsesAccessibleResourceIDs(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []uuid.UUID{listID}, listIDs)
 }
+
+func TestCanViewShoppingListRequestsViewerAccess(t *testing.T) {
+	api := &fakeAPI{response: &accessapi.CheckResponse{Allowed: true}}
+	userID, listID := uuid.New(), uuid.New()
+
+	allowed, err := NewClient(api).CanViewShoppingList(t.Context(), userID, listID)
+
+	require.NoError(t, err)
+	require.True(t, allowed)
+	require.Equal(t, "shopping_list", api.request.GetResourceType())
+	require.Equal(t, "viewer", api.request.GetRequiredRole())
+	require.Equal(t, userID.String(), api.request.GetUserId())
+	require.Equal(t, listID.String(), api.request.GetResourceId())
+}

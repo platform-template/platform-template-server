@@ -40,6 +40,10 @@ func (c *shoppingListAccessChecker) CanEditShoppingList(_ context.Context, userI
 	return c.allowed, c.err
 }
 
+func (c *shoppingListAccessChecker) CanViewShoppingList(ctx context.Context, userID, listID uuid.UUID) (bool, error) {
+	return c.CanEditShoppingList(ctx, userID, listID)
+}
+
 func (*shoppingListAccessChecker) ListShoppingLists(context.Context, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, nil
 }

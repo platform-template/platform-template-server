@@ -44,11 +44,19 @@ func (c *Client) RegisterOwner(ctx context.Context, listID, ownerID uuid.UUID) e
 }
 
 func (c *Client) CanEditShoppingList(ctx context.Context, userID, listID uuid.UUID) (bool, error) {
+	return c.checkShoppingList(ctx, userID, listID, "editor")
+}
+
+func (c *Client) CanViewShoppingList(ctx context.Context, userID, listID uuid.UUID) (bool, error) {
+	return c.checkShoppingList(ctx, userID, listID, "viewer")
+}
+
+func (c *Client) checkShoppingList(ctx context.Context, userID, listID uuid.UUID, role string) (bool, error) {
 	response, err := c.api.Check(ctx, &accessapi.CheckRequest{
 		ResourceType: shoppingListResourceType,
 		ResourceId:   listID.String(),
 		UserId:       userID.String(),
-		RequiredRole: "editor",
+		RequiredRole: role,
 	})
 	if err != nil {
 		return false, fmt.Errorf("check shopping list access: %w", err)

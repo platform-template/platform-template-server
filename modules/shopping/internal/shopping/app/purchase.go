@@ -57,7 +57,7 @@ func (s *Service) CreateManualDemand(
 }
 
 func (s *Service) ListDemands(ctx context.Context, owner, listID uuid.UUID) ([]*domain.Demand, error) {
-	if err := s.checkShoppingListEditor(ctx, owner, listID); err != nil {
+	if err := s.checkShoppingListViewer(ctx, owner, listID); err != nil {
 		return nil, err
 	}
 	var demands []*domain.Demand

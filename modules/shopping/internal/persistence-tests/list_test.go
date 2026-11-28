@@ -64,6 +64,8 @@ func TestShoppingLists(t *testing.T) {
 	)
 	require.NoError(t, err)
 	service := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
+	app.NewProductCheckingService(service, existingProduct{})
+	app.NewInventoryAccessCheckingService(service, allowedInventory{})
 	owner, stranger := uuid.New(), uuid.New()
 	list, err := service.CreateList(ctx, owner, "Week")
 	require.NoError(t, err)
@@ -116,7 +118,52 @@ func TestShoppingLists(t *testing.T) {
 	require.Equal(t, 2, count)
 	testListOwnerGRPC(t, service, owner, stranger, list.ID())
 	testManualDemandAndPurchase(ctx, t, client, service, owner, list.ID())
-	testShortageInbox(ctx, t, client, unit, service, owner, list.ID())
+	t.Run("viewer reads but cannot modify shared list", func(t *testing.T) {
+		sharedService := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
+		app.NewAccessCheckingService(sharedService, viewerAccess{userID: stranger, listID: list.ID()})
+		shared, err := sharedService.GetList(ctx, stranger, list.ID())
+		require.NoError(t, err)
+		require.Equal(t, list.ID(), shared.ID())
+		demands, err := sharedService.ListDemands(ctx, stranger, list.ID())
+		require.NoError(t, err)
+		require.NotEmpty(t, demands)
+		require.ErrorIs(t, sharedService.RenameList(ctx, stranger, list.ID(), "Forbidden"), domain.ErrListNotFound)
+	})
+	t.Run("shortage inbox", func(t *testing.T) {
+		testShortageInbox(ctx, t, client, unit, service, owner, list.ID())
+	})
+}
+
+type existingProduct struct{}
+
+func (existingProduct) ProductExists(context.Context, uuid.UUID) (bool, error) {
+	return true, nil
+}
+
+type allowedInventory struct{}
+
+func (allowedInventory) CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}
+
+type viewerAccess struct {
+	userID uuid.UUID
+	listID uuid.UUID
+}
+
+func (v viewerAccess) CanViewShoppingList(_ context.Context, userID, listID uuid.UUID) (bool, error) {
+	return userID == v.userID && listID == v.listID, nil
+}
+
+func (viewerAccess) CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
+func (v viewerAccess) ListShoppingLists(_ context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	if userID == v.userID {
+		return []uuid.UUID{v.listID}, nil
+	}
+	return nil, nil
 }
 
 func testManualDemandAndPurchase(

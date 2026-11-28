@@ -85,7 +85,7 @@ func (s *Service) GetList(ctx context.Context, owner, planID uuid.UUID) (*domain
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return nil, domain.ErrInvalidList
 	}
-	if err := s.checkShoppingListEditor(ctx, owner, planID); err != nil {
+	if err := s.checkShoppingListViewer(ctx, owner, planID); err != nil {
 		return nil, err
 	}
 	var plan *domain.List

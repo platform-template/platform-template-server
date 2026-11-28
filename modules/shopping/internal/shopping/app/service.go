@@ -29,6 +29,7 @@ type ResourceOwnerRegistrar interface {
 }
 
 type ShoppingListAccessChecker interface {
+	CanViewShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	ListShoppingLists(context.Context, uuid.UUID) ([]uuid.UUID, error)
 }
