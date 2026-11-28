@@ -7,7 +7,6 @@ import (
 	"fmt"
 	inventoryapi "inventory/api/server/internalapi"
 	"log/slog"
-	sessionapi "session/api/server/internalapi"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -88,12 +87,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		svc,
 		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	)
-	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return fmt.Errorf("create session client: %w", err)
-	}
-	defer func() { err = errors.Join(err, sessionConn.Close()) }()
-	httpServer, err := newHTTPServer(logger, conf, svc, sessionapi.NewSessionServiceClient(sessionConn))
+	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
 		return err
 	}

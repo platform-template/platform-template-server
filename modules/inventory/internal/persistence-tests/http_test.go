@@ -2,7 +2,6 @@ package persistence_tests
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -11,64 +10,33 @@ import (
 	"testing"
 	"uuid"
 
-	authzapi "authz/api/server/internalapi"
-	sessionapi "session/api/server/internalapi"
-
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
 
 	"inventory/internal/inventory/infra/handlers/public"
 )
 
-type fakeSessions struct {
-	sessionapi.SessionServiceClient
-}
-
 var httpUserID = uuid.New()
 var httpAdminID = uuid.New()
 
-func (fakeSessions) ResolveSession(
-	_ context.Context,
-	req *sessionapi.ResolveSessionRequest,
-	_ ...grpc.CallOption,
-) (*sessionapi.ResolveSessionResponse, error) {
-	switch req.GetToken() {
+// Handler-level persistence tests exercise the trusted transport after Gateway.
+// Global grants and session failures are tested through the real Gateway in E2E.
+func setGatewayActor(req *http.Request, actor string) {
+	switch actor {
 	case "admin":
-		return &sessionapi.ResolveSessionResponse{UserId: httpAdminID.String()}, nil
-	case "user", "authz-offline":
-		return &sessionapi.ResolveSessionResponse{UserId: httpUserID.String()}, nil
-	case "revoked":
-		return nil, status.Error(codes.Unauthenticated, "invalid")
+		req.Header.Set("X-Auth-User", httpAdminID.String())
+	case "user":
+		req.Header.Set("X-Auth-User", httpUserID.String())
+	case "":
 	default:
-		return nil, status.Error(codes.Unavailable, "unavailable")
+		req.Header.Set("X-Auth-User", actor)
 	}
-}
-
-type fakeAuthz struct{ authzapi.AuthzServiceClient }
-
-func (fakeAuthz) IsSuperuser(
-	ctx context.Context,
-	_ *authzapi.IsSuperuserRequest,
-	_ ...grpc.CallOption,
-) (*authzapi.IsSuperuserResponse, error) {
-	md, _ := metadata.FromOutgoingContext(ctx)
-	tokens := md.Get("session")
-	if len(tokens) != 1 || tokens[0] == "authz-offline" {
-		return nil, status.Error(codes.Unavailable, "unavailable")
-	}
-	return &authzapi.IsSuperuserResponse{IsSuperuser: tokens[0] == "admin"}, nil
 }
 
 func TestProductHTTP(t *testing.T) {
 	register, err := public.Register(
 		newService(),
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
-		fakeSessions{},
-		fakeAuthz{},
 	)
 	require.NoError(t, err)
 	router := chi.NewRouter()
@@ -79,9 +47,7 @@ func TestProductHTTP(t *testing.T) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), method, server.URL+path, bytes.NewBufferString(body))
 		require.NoError(t, err)
-		if token != "" {
-			req.Header.Set("Cookie", "session="+token)
-		}
+		setGatewayActor(req, token)
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -99,14 +65,8 @@ func TestProductHTTP(t *testing.T) {
 	base := "/api/public/v1/products"
 	code, _ := request(http.MethodGet, base, "", "", "")
 	require.Equal(t, 401, code)
-	code, _ = request(http.MethodGet, base, "revoked", "", "")
+	code, _ = request(http.MethodGet, base, "invalid", "", "")
 	require.Equal(t, 401, code)
-	code, _ = request(http.MethodGet, base, "session-offline", "", "")
-	require.Equal(t, 503, code)
-	code, _ = request(http.MethodPost, base, "user", `{"name":"milk","unit":"ml"}`, "")
-	require.Equal(t, 403, code)
-	code, _ = request(http.MethodPost, base, "authz-offline", `{"name":"milk","unit":"ml"}`, "")
-	require.Equal(t, 503, code)
 	code, _ = request(http.MethodPost, base, "admin", `{"name":"milk","unit":"ml"}`, "https://evil.example")
 	require.Equal(t, 403, code)
 	code, body := request(http.MethodPost, base, "admin", `{"name":"Молоко","unit":"ml"}`, "")

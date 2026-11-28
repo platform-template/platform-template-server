@@ -19,14 +19,12 @@ import (
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
-	authzapi "authz/api/server/internalapi"
 	inventoryevents "inventory/api/events"
 	internalapi "inventory/api/server/internalapi"
 	"inventory/internal/inventory/app"
@@ -36,7 +34,6 @@ import (
 	publichandler "inventory/internal/inventory/infra/handlers/public"
 	inventorymysql "inventory/internal/inventory/infra/mysql"
 	"inventory/internal/inventory/infra/mysql/repository"
-	sessionapi "session/api/server/internalapi"
 )
 
 func TestMultipleInventoryAndReservations(t *testing.T) {
@@ -472,9 +469,8 @@ func testPublicHTTP(
 ) {
 	t.Helper()
 	router := chi.NewRouter()
-	register, err := publichandler.Register(service, slog.Default(), testSessions{users: map[string]uuid.UUID{
-		"owner": ownerID, "stranger": strangerID,
-	}}, testAuthz{})
+	users := map[string]uuid.UUID{"owner": ownerID, "stranger": strangerID}
+	register, err := publichandler.Register(service, slog.Default())
 	require.NoError(t, err)
 	require.NoError(t, register(router))
 	request := func(method, path, token, body, origin string) *httptest.ResponseRecorder {
@@ -482,16 +478,8 @@ func testPublicHTTP(
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		if token != "" {
-			req.AddCookie(
-				&http.Cookie{
-					Name:     "session",
-					Value:    token,
-					Secure:   true,
-					HttpOnly: true,
-					SameSite: http.SameSiteStrictMode,
-				},
-			)
+		if user, ok := users[token]; ok {
+			req.Header.Set("X-Auth-User", user.String())
 		}
 		if origin != "" {
 			req.Header.Set("Origin", origin)
@@ -551,38 +539,6 @@ func testPublicHTTP(
 	httpResponse = request("GET", stockPath, "owner", "", "")
 	require.Equal(t, http.StatusOK, httpResponse.Code)
 	require.Contains(t, httpResponse.Body.String(), `"quantity":5`)
-	require.Equal(
-		t,
-		http.StatusForbidden,
-		request("POST", "/api/public/v1/products", "owner", `{"name":"чай","unit":"g"}`, "").Code,
-	)
-}
-
-type testSessions struct {
-	sessionapi.SessionServiceClient
-	users map[string]uuid.UUID
-}
-
-func (s testSessions) ResolveSession(
-	_ context.Context,
-	req *sessionapi.ResolveSessionRequest,
-	_ ...grpc.CallOption,
-) (*sessionapi.ResolveSessionResponse, error) {
-	id, ok := s.users[req.GetToken()]
-	if !ok {
-		return nil, status.Error(codes.Unauthenticated, "invalid session")
-	}
-	return &sessionapi.ResolveSessionResponse{UserId: id.String()}, nil
-}
-
-type testAuthz struct{ authzapi.AuthzServiceClient }
-
-func (testAuthz) IsSuperuser(
-	context.Context,
-	*authzapi.IsSuperuserRequest,
-	...grpc.CallOption,
-) (*authzapi.IsSuperuserResponse, error) {
-	return &authzapi.IsSuperuserResponse{IsSuperuser: false}, nil
 }
 
 func ignoreTransition(_ bool, err error) error { return err }

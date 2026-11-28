@@ -7,9 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	authzapi "authz/api/server/internalapi"
-	sessionapi "session/api/server/internalapi"
-
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
 	grpcclient "google.golang.org/grpc"
@@ -56,34 +53,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
-	sessionAddress := conf.Session.Address
-	if sessionAddress == "" {
-		sessionAddress = "session-service:8081"
-	}
-	authzAddress := conf.Authz.Address
-	if authzAddress == "" {
-		authzAddress = "authz-service:8081"
-	}
 	accessAddress := conf.Access.Address
 	if accessAddress == "" {
 		accessAddress = "access-service:8081"
 	}
-	sessionConn, err := grpcclient.NewClient(
-		sessionAddress,
-		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
-	)
-	if err != nil {
-		return fmt.Errorf("create session client: %w", err)
-	}
-	defer func() { err = errors.Join(err, sessionConn.Close()) }()
-	authzConn, err := grpcclient.NewClient(
-		authzAddress,
-		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
-	)
-	if err != nil {
-		return fmt.Errorf("create authz client: %w", err)
-	}
-	defer func() { err = errors.Join(err, authzConn.Close()) }()
 	accessConn, err := grpcclient.NewClient(
 		accessAddress,
 		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
@@ -99,8 +72,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		svc,
 		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	)
-	httpServer, err := newHTTPServer(logger, conf, svc,
-		sessionapi.NewSessionServiceClient(sessionConn), authzapi.NewAuthzServiceClient(authzConn))
+	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
 		return err
 	}

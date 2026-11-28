@@ -12,15 +12,10 @@ type Env struct {
 	MySQL     MySQL     `envconfig:"mysql"`
 	AMQP      AMQP      `envconfig:"amqp"`
 	Relay     Relay     `envconfig:"relay"`
-	Session   Session   `envconfig:"session"`
 	Inventory Inventory `envconfig:"inventory"`
 	Recipes   Recipes   `envconfig:"recipes"`
 	Shopping  Shopping  `envconfig:"shopping"`
 	Access    Access    `envconfig:"access"`
-}
-
-type Session struct {
-	Address string `envconfig:"address" default:"session-service:8081"`
 }
 
 type Inventory struct {
@@ -100,7 +95,8 @@ func (c Env) Validate() error {
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" ||
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
-		c.GRPC.Address == "" || c.Session.Address == "" || c.Inventory.Address == "" || c.Recipes.Address == "" || c.Shopping.Address == "" || c.Access.Address == "" {
+		c.GRPC.Address == "" || c.Inventory.Address == "" || c.Recipes.Address == "" ||
+		c.Shopping.Address == "" || c.Access.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
 	return nil

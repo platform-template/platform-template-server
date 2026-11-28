@@ -55,8 +55,6 @@ func TestSharedInventoryHTTP(t *testing.T) {
 	register, err := public.Register(
 		svc,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
-		fakeSessions{},
-		fakeAuthz{},
 	)
 	require.NoError(t, err)
 	router := chi.NewRouter()
@@ -65,7 +63,7 @@ func TestSharedInventoryHTTP(t *testing.T) {
 	request := func(method, path, token, body string) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
-		req.Header.Set("Cookie", "session="+token)
+		setGatewayActor(req, token)
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}

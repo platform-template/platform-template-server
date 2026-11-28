@@ -6,15 +6,13 @@ import (
 )
 
 type Env struct {
-	App     App           `envconfig:"app"`
-	GRPC    GRPC          `envconfig:"grpc"`
-	HTTP    HTTP          `envconfig:"http"`
-	MySQL   MySQL         `envconfig:"mysql"`
-	AMQP    AMQP          `envconfig:"amqp"`
-	Relay   Relay         `envconfig:"relay"`
-	Session RemoteService `envconfig:"session"`
-	Authz   RemoteService `envconfig:"authz"`
-	Access  RemoteService `envconfig:"access"`
+	App    App           `envconfig:"app"`
+	GRPC   GRPC          `envconfig:"grpc"`
+	HTTP   HTTP          `envconfig:"http"`
+	MySQL  MySQL         `envconfig:"mysql"`
+	AMQP   AMQP          `envconfig:"amqp"`
+	Relay  Relay         `envconfig:"relay"`
+	Access RemoteService `envconfig:"access"`
 }
 
 type RemoteService struct {

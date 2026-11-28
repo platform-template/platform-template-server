@@ -8,7 +8,6 @@ import (
 	inventoryapi "inventory/api/server/internalapi"
 	"log/slog"
 	recipesapi "recipes/api/server/internalapi"
-	sessionapi "session/api/server/internalapi"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -69,11 +68,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return err
 	}
 	svc = app.NewAccessCheckingService(svc, accessClient)
-	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return fmt.Errorf("create session client: %w", err)
-	}
-	defer func() { err = errors.Join(err, sessionConn.Close()) }()
 	inventoryConn, err := grpc.NewClient(
 		conf.Inventory.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
@@ -92,7 +86,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		Recipes:   recipesclient.NewClient(recipesapi.NewRecipesServiceClient(recipesConn)),
 		Access:    accessClient,
 	})
-	httpServer, err := newHTTPServer(logger, conf, svc, sessionapi.NewSessionServiceClient(sessionConn))
+	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
 		return err
 	}

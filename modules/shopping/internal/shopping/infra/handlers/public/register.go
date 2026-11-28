@@ -4,11 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"net/url"
-	sessionapi "session/api/server/internalapi"
 	"strings"
-	"time"
-	"uuid"
 
 	publicapi "shopping/api/server/publicapi"
 	"shopping/internal/shopping/app"
@@ -17,8 +13,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers/legacy"
 	"github.com/go-chi/chi/v5"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
 )
@@ -26,7 +20,6 @@ import (
 func Register(
 	svc *app.Service,
 	logger *slog.Logger,
-	sessions sessionapi.SessionServiceClient,
 ) (runtimehttp.RegisterFunc, error) {
 	spec, err := publicapi.GetSwagger()
 	if err != nil {
@@ -38,7 +31,7 @@ func Register(
 	}
 	return func(router chi.Router) error {
 		router.Group(func(router chi.Router) {
-			router.Use(authenticateLists(sessions))
+			router.Use(authenticateLists)
 			router.Use(func(next http.Handler) http.Handler {
 				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					route, params, err := validatorRouter.FindRoute(r)
@@ -73,43 +66,18 @@ func Register(
 
 type userIDKey struct{}
 
-func authenticateLists(sessions sessionapi.SessionServiceClient) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			const base = "/api/public/v1/shopping-lists"
-			if r.URL.Path != base && !strings.HasPrefix(r.URL.Path, base+"/") {
-				next.ServeHTTP(w, r)
-				return
-			}
-			cookie, err := r.Cookie("session")
-			if err != nil || cookie.Value == "" {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-			defer cancel()
-			resolved, err := sessions.ResolveSession(ctx, &sessionapi.ResolveSessionRequest{Token: cookie.Value})
-			if status.Code(err) == codes.Unauthenticated || status.Code(err) == codes.InvalidArgument {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-			if err != nil || resolved == nil {
-				http.Error(w, "authentication unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			userID, err := uuid.Parse(resolved.GetUserId())
-			if err != nil || userID == uuid.Nil() {
-				http.Error(w, "authentication unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			if r.Method != http.MethodGet && r.Header.Get("Origin") != "" {
-				origin, err := url.Parse(r.Header.Get("Origin"))
-				if err != nil || origin.Host != r.Host || (origin.Scheme != "https" && origin.Scheme != "http") {
-					http.Error(w, "forbidden", http.StatusForbidden)
-					return
-				}
-			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIDKey{}, userID)))
-		})
-	}
+func authenticateLists(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		const base = "/api/public/v1/shopping-lists"
+		if r.URL.Path != base && !strings.HasPrefix(r.URL.Path, base+"/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		userID, status := runtimehttp.GatewayUser(r)
+		if status != 0 {
+			http.Error(w, http.StatusText(status), status)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIDKey{}, userID)))
+	})
 }
