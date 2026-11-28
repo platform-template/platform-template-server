@@ -190,3 +190,26 @@ func TestAllocationMustAccountForAllIngredients(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, item.Data(), restored.Data())
 }
+
+func TestItemReschedulePreservesRevisionAndReservations(t *testing.T) {
+	product, revision := uuid.New(), uuid.New()
+	initial := time.Date(2026, time.November, 28, 18, 0, 0, 0, time.FixedZone("MSK", 3*60*60))
+	item, err := NewItem(ItemData{
+		ID: uuid.New(), PlanID: uuid.New(), Kind: Product, ScheduledAt: initial,
+		Ingredients: []Ingredient{{ProductID: product, Quantity: 5}}, InventoryIDs: []uuid.UUID{uuid.New()},
+		ShoppingListID: uuid.New(), Revision: revision,
+	})
+	require.NoError(t, err)
+	changed, err := item.ApplyReservation(revision, 1, []Ingredient{{ProductID: product, Quantity: 2}})
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	next := initial.Add(24 * time.Hour)
+	require.NoError(t, item.Reschedule(next))
+
+	data := item.Data()
+	require.Equal(t, next.UTC(), data.ScheduledAt)
+	require.Equal(t, revision, data.Revision)
+	require.EqualValues(t, 1, data.ReservationVersion)
+	require.Equal(t, []Ingredient{{ProductID: product, Quantity: 2}}, data.Shortages)
+}

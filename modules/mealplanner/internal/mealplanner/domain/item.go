@@ -243,6 +243,21 @@ func (i *Item) RequestCompletion() error {
 	return nil
 }
 
+// Reschedule changes only the calendar time. It intentionally preserves the
+// revision and all reservations because the required ingredients do not change.
+func (i *Item) Reschedule(scheduledAt time.Time) error {
+	if scheduledAt.IsZero() {
+		return ErrInvalidItem
+	}
+	switch i.data.State {
+	case Planning, Missing, Ready:
+		i.data.ScheduledAt = scheduledAt.UTC()
+		return nil
+	default:
+		return ErrInvalidTransition
+	}
+}
+
 func (i *Item) ConfirmCompletion(revision uuid.UUID) bool {
 	if revision != i.data.Revision || i.data.State != Completing {
 		return false

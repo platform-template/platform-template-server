@@ -117,6 +117,32 @@ func (h handler) GetItem(
 	return publicapi.GetItem200JSONResponse(mealItemOutput(item)), nil
 }
 
+func (h handler) RescheduleItem(
+	ctx context.Context,
+	req publicapi.RescheduleItemRequestObject,
+) (publicapi.RescheduleItemResponseObject, error) {
+	owner, err := authenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	planID, validPlan := parsePublicID(req.PlanId)
+	itemID, validItem := parsePublicID(req.ItemId)
+	if !validPlan || !validItem || req.Body == nil || req.Body.ScheduledAt.IsZero() {
+		return publicapi.RescheduleItem400Response{}, nil
+	}
+	err = h.svc.RescheduleItem(ctx, owner, planID, itemID, req.Body.ScheduledAt)
+	if errors.Is(err, domain.ErrPlanNotFound) || errors.Is(err, domain.ErrItemNotFound) {
+		return publicapi.RescheduleItem404Response{}, nil
+	}
+	if errors.Is(err, domain.ErrInvalidItem) || errors.Is(err, domain.ErrInvalidTransition) {
+		return publicapi.RescheduleItem400Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.RescheduleItem204Response{}, nil
+}
+
 func (h handler) ListCalendar(
 	ctx context.Context,
 	req publicapi.ListCalendarRequestObject,

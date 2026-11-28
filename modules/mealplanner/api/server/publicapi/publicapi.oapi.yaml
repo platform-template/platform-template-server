@@ -111,6 +111,22 @@ paths:
               schema: {$ref: '#/components/schemas/mealItem'}
         '400': {description: Invalid identifier}
         '404': {description: Plan or item not found}
+    patch:
+      operationId: rescheduleItem
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduledAt]
+              properties:
+                scheduledAt: {type: string, format: date-time}
+      responses:
+        '204': {description: Item rescheduled}
+        '400': {description: Invalid item state or input}
+        '404': {description: Plan or item not found}
   /api/public/v1/meal-plans/{planId}/items/{itemId}/completion:
     parameters:
       - {name: planId, in: path, required: true, schema: {type: string}}
