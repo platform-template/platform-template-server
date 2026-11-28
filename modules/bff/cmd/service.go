@@ -21,6 +21,7 @@ import (
 	authzclient "bff/internal/bff/infra/grpc/authz"
 	identityclient "bff/internal/bff/infra/grpc/identity"
 	sessionclient "bff/internal/bff/infra/grpc/session"
+	gatewayclient "bff/internal/bff/infra/http/gateway"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -78,6 +79,11 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	}
 	defer func() { err = errors.Join(err, identityConn.Close()) }()
 	bootstrap.SetProfileReader(identityclient.NewClient(identityapi.NewIdentityServiceClient(identityConn)))
+	gateway, err := gatewayclient.NewClient(conf.Gateway.URL)
+	if err != nil {
+		return err
+	}
+	bootstrap.SetHomeReader(gateway)
 	httpServer, err := newHTTPServer(logger, conf, svc, bootstrap)
 	if err != nil {
 		return err

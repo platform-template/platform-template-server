@@ -1,0 +1,103 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const homePath = "/bff/api/public/v1/home"
+
+type homeResourceView struct {
+	Module string
+	ID     string
+	Name   string
+}
+
+type homeView struct {
+	Bootstrap bootstrapView
+	Profile   struct {
+		UserID    string
+		FirstName string
+	}
+	Navigation []struct {
+		ID   string
+		Path string
+	}
+	Resources   []homeResourceView
+	UnreadCount int64
+}
+
+func TestHomeResourceAccess(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	c := newSystemHTTP(ctx, t)
+	admin := adminUser(ctx, t)
+	owner := createSystemUser(ctx, t, "Papich")
+	member := createSystemUser(ctx, t, "SilverName")
+	getHome := func(user systemUser) homeView {
+		t.Helper()
+		home := decodeJSON[homeView](t, c.expect(ctx, t, user, http.MethodGet, homePath, nil, 200))
+		require.Equal(t, user.id, home.Bootstrap.UserID)
+		require.Equal(t, user.id, home.Profile.UserID)
+		require.True(t, home.Bootstrap.Authenticated)
+		require.NotNil(t, home.Navigation)
+		require.NotNil(t, home.Resources)
+		return home
+	}
+	c.expect(ctx, t, systemUser{}, http.MethodGet, homePath, nil, 401)
+	initial := getHome(member)
+	require.Equal(t, "SilverName", initial.Profile.FirstName)
+	require.Empty(t, initial.Navigation)
+	require.Empty(t, initial.Resources)
+	require.Zero(t, initial.UnreadCount)
+
+	c.grantModules(ctx, t, admin, owner, "inventory", "access")
+	c.grantModules(ctx, t, admin, member, "inventory", "access")
+	shared := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Общий холодос"})
+	private := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Личный холодос"})
+	require.NotEqual(t, private, shared)
+	require.Empty(t, getHome(member).Resources)
+	c.share(ctx, t, owner, member, "inventory", shared, "viewer")
+
+	home := getHome(member)
+	require.Len(t, home.Navigation, 1)
+	require.Equal(t, "inventory", home.Navigation[0].ID)
+	require.Equal(t, "/inventory", home.Navigation[0].Path)
+	require.Equal(t, []homeResourceView{{Module: "inventory", ID: shared, Name: "Общий холодос"}}, home.Resources)
+	c.waitJSON(ctx, t, member, homePath, func(collected *assert.CollectT, data []byte) {
+		require.EqualValues(collected, 1, decodeJSON[homeView](collected, data).UnreadCount)
+	})
+	notifications := decodeJSON[notificationList](t,
+		c.expect(ctx, t, member, http.MethodGet, notificationsPath+"?unreadOnly=true", nil, 200))
+	require.Len(t, notifications.Notifications, 1)
+	require.Equal(t, "access.granted", notifications.Notifications[0].Kind)
+	c.expect(ctx, t, member, http.MethodPatch,
+		notificationsPath+"/"+notifications.Notifications[0].ID+"/read", nil, 204)
+	require.Zero(t, getHome(member).UnreadCount)
+	// Superuser does not inherit resource ownership.
+	for _, resource := range getHome(admin).Resources {
+		require.NotEqual(t, shared, resource.ID)
+		require.NotEqual(t, private, resource.ID)
+	}
+	c.expect(ctx, t, owner, http.MethodDelete, accessPath+"/inventory/"+shared+"/members/"+member.id, nil, 204)
+	require.Empty(t, getHome(member).Resources)
+	c.expect(ctx, t, admin, http.MethodDelete, grantPath+"/"+member.id+"/inventory", nil, 204)
+	require.Empty(t, getHome(member).Navigation)
+
+	// An authorized module being unavailable must not produce a false empty preview.
+	c.grantModules(ctx, t, admin, member, "inventory")
+	require.NoError(t, env.StopService(ctx, "inventory-service"))
+	t.Cleanup(func() { _ = env.StartService(context.Background(), "inventory-service") })
+	c.expect(ctx, t, member, http.MethodGet, homePath, nil, 503)
+	require.NoError(t, env.StartService(ctx, "inventory-service"))
+	c.waitJSON(ctx, t, member, homePath, func(collected *assert.CollectT, data []byte) {
+		require.Empty(collected, decodeJSON[homeView](collected, data).Resources)
+	})
+}

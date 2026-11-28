@@ -12,6 +12,7 @@ type Env struct {
 	Session  Session  `envconfig:"session"`
 	Authz    Authz    `envconfig:"authz"`
 	Identity Identity `envconfig:"identity"`
+	Gateway  Gateway  `envconfig:"gateway"`
 	MySQL    MySQL    `envconfig:"mysql"`
 	AMQP     AMQP     `envconfig:"amqp"`
 	Relay    Relay    `envconfig:"relay"`
@@ -40,6 +41,10 @@ type Authz struct {
 
 type Identity struct {
 	Address string `envconfig:"address" default:"identity-service:8081"`
+}
+
+type Gateway struct {
+	URL string `envconfig:"url" default:"http://gateway"`
 }
 
 type MySQL struct {
@@ -87,7 +92,7 @@ func (c Env) Validate() error {
 		c.HTTP.Address == "" ||
 		c.GRPC.Address == "" ||
 		c.Session.Address == "" ||
-		c.Authz.Address == "" || c.Identity.Address == "" {
+		c.Authz.Address == "" || c.Identity.Address == "" || c.Gateway.URL == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
 	return nil

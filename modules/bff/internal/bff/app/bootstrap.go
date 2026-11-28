@@ -43,9 +43,10 @@ type NavigationItem struct {
 }
 
 type BootstrapService struct {
-	sessions SessionResolver
-	access   ModuleAccess
-	profiles ProfileReader
+	sessions   SessionResolver
+	access     ModuleAccess
+	profiles   ProfileReader
+	homeReader HomeReader
 }
 
 func (s *BootstrapService) SetProfileReader(reader ProfileReader) {
@@ -88,6 +89,9 @@ func (s *BootstrapService) GetBootstrap(ctx context.Context, token string) (Boot
 	if err != nil {
 		return Bootstrap{}, err
 	}
+	if modules == nil {
+		modules = []string{}
+	}
 	sort.Strings(modules)
 	return Bootstrap{UserID: userID, Authenticated: true, Modules: modules, Superuser: superuser}, nil
 }
@@ -97,6 +101,10 @@ func (s *BootstrapService) GetNavigation(ctx context.Context, token string) ([]N
 	if err != nil {
 		return nil, err
 	}
+	return navigation(bootstrap), nil
+}
+
+func navigation(bootstrap Bootstrap) []NavigationItem {
 	items := make([]NavigationItem, 0, len(bootstrap.Modules)+1)
 	if bootstrap.Superuser {
 		bootstrap.Modules = make([]string, 0, len(moduleNavigation))
@@ -113,7 +121,7 @@ func (s *BootstrapService) GetNavigation(ctx context.Context, token string) ([]N
 	if bootstrap.Superuser {
 		items = append(items, NavigationItem{ID: "admin", Label: "Администрирование", Path: "/admin"})
 	}
-	return items, nil
+	return items
 }
 
 var moduleNavigation = map[string]NavigationItem{

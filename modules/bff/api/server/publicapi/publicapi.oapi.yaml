@@ -4,6 +4,18 @@ info:
   title: Bff service public API
   x-api-identifier: bffpublicapi
 paths:
+  /api/public/v1/home:
+    get:
+      operationId: getHome
+      security: [{sessionCookie: []}]
+      responses:
+        "200":
+          description: Home page data for the current user
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/home"}
+        "401": {description: Authentication required}
+        "503": {description: Home dependency unavailable or access changed}
   /api/public/v1/profile:
     get:
       operationId: getProfile
@@ -64,6 +76,25 @@ components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
   schemas:
+    home:
+      type: object
+      required: [bootstrap, profile, navigation, resources, unreadCount]
+      properties:
+        bootstrap: {$ref: "#/components/schemas/bootstrap"}
+        profile: {$ref: "#/components/schemas/profile"}
+        navigation: {type: array, items: {$ref: "#/components/schemas/navigationItem"}}
+        resources:
+          description: Preview of up to 20 accessible resources per permitted module
+          type: array
+          items: {$ref: "#/components/schemas/homeResource"}
+        unreadCount: {type: integer, format: int64, minimum: 0}
+    homeResource:
+      type: object
+      required: [module, id, name]
+      properties:
+        module: {type: string, enum: [inventory, recipes, shopping, mealplanner]}
+        id: {type: string}
+        name: {type: string}
     profile:
       type: object
       required: [userId, firstName, lastName, middleName, login, email]
