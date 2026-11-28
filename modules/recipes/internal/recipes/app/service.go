@@ -24,11 +24,23 @@ type ResourceOwnerRegistrar interface {
 	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
 }
 
+type RecipeAccessChecker interface {
+	CanViewRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	CanEditRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	ListRecipes(context.Context, uuid.UUID) ([]uuid.UUID, error)
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	catalog           Catalog
 	owners            ResourceOwnerRegistrar
+	access            RecipeAccessChecker
+}
+
+func NewAccessCheckingService(svc *Service, access RecipeAccessChecker) *Service {
+	svc.access = access
+	return svc
 }
 
 func NewAccessRegisteringService(svc *Service, owners ResourceOwnerRegistrar) *Service {

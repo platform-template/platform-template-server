@@ -114,6 +114,26 @@ func (r *recipeRepository) ListByOwner(ownerID uuid.UUID, filter domain.RecipeFi
 	return r.list(filter, &ownerID)
 }
 
+func (r *recipeRepository) ListByIDs(ids []uuid.UUID, filter domain.RecipeFilter) ([]*domain.Recipe, error) {
+	if len(ids) == 0 {
+		return []*domain.Recipe{}, nil
+	}
+	if filter.Limit <= 0 || filter.Limit > 100 || filter.Offset < 0 {
+		return nil, domain.ErrInvalidRecipe
+	}
+	escaped := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(filter.Search)
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, 0, len(ids)+3)
+	for _, id := range ids {
+		args = append(args, id[:])
+	}
+	args = append(args, "%"+escaped+"%", filter.Limit, filter.Offset)
+	query := `SELECT r.id, r.name, r.description, r.instructions, r.servings, r.archived FROM recipes r
+		WHERE r.id IN (` + placeholders + `) AND r.archived = FALSE AND r.name COLLATE utf8mb4_0900_ai_ci LIKE ? ESCAPE '!'
+		ORDER BY r.name COLLATE utf8mb4_0900_ai_ci, r.id LIMIT ? OFFSET ?`
+	return r.queryRecipes("recipe.list_accessible", query, args...)
+}
+
 func (r *recipeRepository) list(filter domain.RecipeFilter, ownerID *uuid.UUID) ([]*domain.Recipe, error) {
 	if filter.Limit <= 0 || filter.Limit > 100 || filter.Offset < 0 {
 		return nil, domain.ErrInvalidRecipe
@@ -128,7 +148,11 @@ func (r *recipeRepository) list(filter domain.RecipeFilter, ownerID *uuid.UUID) 
 	query += ` WHERE r.archived = FALSE AND r.name COLLATE utf8mb4_0900_ai_ci LIKE ? ESCAPE '!'
 		ORDER BY r.name COLLATE utf8mb4_0900_ai_ci, r.id LIMIT ? OFFSET ?`
 	args = append(args, "%"+escaped+"%", filter.Limit, filter.Offset)
-	rows, err := r.client.QueryContext(r.ctx, "recipe.list", query, args...)
+	return r.queryRecipes("recipe.list", query, args...)
+}
+
+func (r *recipeRepository) queryRecipes(operation, query string, args ...any) ([]*domain.Recipe, error) {
+	rows, err := r.client.QueryContext(r.ctx, operation, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list recipes: %w", err)
 	}

@@ -76,10 +76,9 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("create access client: %w", err)
 	}
 	defer func() { err = errors.Join(err, accessConn.Close()) }()
-	svc = app.NewAccessRegisteringService(
-		svc,
-		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
-	)
+	accessClient := accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn))
+	svc = app.NewAccessRegisteringService(svc, accessClient)
+	svc = app.NewAccessCheckingService(svc, accessClient)
 	sessionConn, err := grpcclient.NewClient(
 		conf.Session.Address,
 		grpcclient.WithTransportCredentials(insecure.NewCredentials()),

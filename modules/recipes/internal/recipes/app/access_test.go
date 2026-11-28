@@ -32,6 +32,21 @@ type ownerRegistrarStub struct {
 	ownerID  uuid.UUID
 }
 
+type recipeAccessStub struct {
+	allowed bool
+	err     error
+}
+
+func (s recipeAccessStub) CanViewRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return s.allowed, s.err
+}
+
+func (s recipeAccessStub) CanEditRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return s.allowed, s.err
+}
+
+func (recipeAccessStub) ListRecipes(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
 func (r *ownerRegistrarStub) RegisterOwner(_ context.Context, recipeID, ownerID uuid.UUID) error {
 	r.recipeID, r.ownerID = recipeID, ownerID
 	return r.err
@@ -67,4 +82,12 @@ func TestCreateRecipeStopsWhenAccessRegistrationFails(t *testing.T) {
 	})
 
 	require.ErrorIs(t, err, registrationErr)
+}
+
+func TestGetRecipeRejectsUserWithoutAccessBeforePersistence(t *testing.T) {
+	service := NewAccessCheckingService(NewService(failingUnit{}, nil, catalogStub{}), recipeAccessStub{})
+
+	_, err := service.GetRecipe(t.Context(), uuid.New(), uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrRecipeNotFound)
 }

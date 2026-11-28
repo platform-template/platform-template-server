@@ -120,6 +120,7 @@ type RecipeRepository interface {
 	GetByID(uuid.UUID) (*Recipe, error)
 	List(RecipeFilter) ([]*Recipe, error)
 	ListByOwner(uuid.UUID, RecipeFilter) ([]*Recipe, error)
+	ListByIDs([]uuid.UUID, RecipeFilter) ([]*Recipe, error)
 }
 
 type RecipeOwnership interface {

@@ -65,15 +65,12 @@ func (s *Service) CreateRecipe(ctx context.Context, ownerID uuid.UUID, data doma
 }
 
 func (s *Service) GetRecipe(ctx context.Context, ownerID, recipeID uuid.UUID) (*domain.Recipe, error) {
+	if err := s.checkRecipeAccess(ctx, ownerID, recipeID, false); err != nil {
+		return nil, err
+	}
 	var recipe *domain.Recipe
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		owned, err := p.RecipeOwnership(ctx).IsOwner(recipeID, ownerID)
-		if err != nil {
-			return err
-		}
-		if !owned {
-			return domain.ErrRecipeNotFound
-		}
+		var err error
 		recipe, err = p.Recipe(ctx).GetByID(recipeID)
 		if err != nil {
 			return err
@@ -100,10 +97,22 @@ func (s *Service) ListRecipes(
 	if filter.Limit == 0 {
 		filter.Limit = 20
 	}
+	var accessibleIDs []uuid.UUID
+	if s.access != nil {
+		var err error
+		accessibleIDs, err = s.access.ListRecipes(ctx, ownerID)
+		if err != nil {
+			return nil, fmt.Errorf("list recipe access: %w", err)
+		}
+	}
 	var recipes []*domain.Recipe
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		var err error
-		recipes, err = p.Recipe(ctx).ListByOwner(ownerID, filter)
+		if s.access != nil {
+			recipes, err = p.Recipe(ctx).ListByIDs(accessibleIDs, filter)
+		} else {
+			recipes, err = p.Recipe(ctx).ListByOwner(ownerID, filter)
+		}
 		return err
 	})
 	if err != nil {
@@ -121,14 +130,10 @@ func (s *Service) ReviseRecipe(ctx context.Context, ownerID, recipeID uuid.UUID,
 	if err := s.validateProducts(ctx, candidate.Data().Ingredients); err != nil {
 		return err
 	}
+	if err := s.checkRecipeAccess(ctx, ownerID, recipeID, true); err != nil {
+		return err
+	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		owned, err := p.RecipeOwnership(ctx).IsOwner(recipeID, ownerID)
-		if err != nil {
-			return err
-		}
-		if !owned {
-			return domain.ErrRecipeNotFound
-		}
 		current, err := p.Recipe(ctx).GetByID(recipeID)
 		if err != nil {
 			return err
@@ -162,14 +167,10 @@ func (s *Service) ReviseRecipe(ctx context.Context, ownerID, recipeID uuid.UUID,
 }
 
 func (s *Service) ArchiveRecipe(ctx context.Context, ownerID, recipeID uuid.UUID) error {
+	if err := s.checkRecipeAccess(ctx, ownerID, recipeID, true); err != nil {
+		return err
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		owned, err := p.RecipeOwnership(ctx).IsOwner(recipeID, ownerID)
-		if err != nil {
-			return err
-		}
-		if !owned {
-			return domain.ErrRecipeNotFound
-		}
 		recipe, err := p.Recipe(ctx).GetByID(recipeID)
 		if err != nil {
 			return err
@@ -195,6 +196,31 @@ func (s *Service) ArchiveRecipe(ctx context.Context, ownerID, recipeID uuid.UUID
 	})
 	if err != nil {
 		return fmt.Errorf("archive recipe: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) checkRecipeAccess(ctx context.Context, userID, recipeID uuid.UUID, edit bool) error {
+	if userID == uuid.Nil() || recipeID == uuid.Nil() {
+		return domain.ErrRecipeNotFound
+	}
+	if s.access == nil {
+		return nil
+	}
+	var (
+		allowed bool
+		err     error
+	)
+	if edit {
+		allowed, err = s.access.CanEditRecipe(ctx, userID, recipeID)
+	} else {
+		allowed, err = s.access.CanViewRecipe(ctx, userID, recipeID)
+	}
+	if err != nil {
+		return fmt.Errorf("check recipe access: %w", err)
+	}
+	if !allowed {
+		return domain.ErrRecipeNotFound
 	}
 	return nil
 }
