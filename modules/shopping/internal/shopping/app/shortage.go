@@ -41,44 +41,11 @@ func (s *Service) RecordShortages(ctx context.Context, result AllocationResult) 
 	}
 	hash := sha256.Sum256(encoded)
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		list, err := p.List(ctx).Get(result.ActorID, result.ListID)
+		created, changed, err := recordAllocationShortages(ctx, p, result, hash)
 		if err != nil {
 			return err
 		}
-		if list == nil {
-			return domain.ErrListNotFound
-		}
-		cancelled, err := p.Demand(ctx).LockSource(result.ListID, result.Source)
-		if err != nil || cancelled {
-			return err
-		}
-		registered, err := p.Demand(ctx).RegisterAllocation(result.Source.Revision, hash)
-		if err != nil || !registered {
-			return err
-		}
-		created := 0
-		for _, shortage := range result.Shortages {
-			demand, err := domain.NewDemand(
-				domain.DemandData{
-					ID:        uuid.New(),
-					ListID:    result.ListID,
-					ProductID: shortage.ProductID,
-					Required:  shortage.Quantity,
-					Source:    &result.Source,
-				},
-			)
-			if err != nil {
-				return err
-			}
-			isNew, err := p.Demand(ctx).CreateAutomatic(demand)
-			if err != nil {
-				return err
-			}
-			if isNew {
-				created++
-			}
-		}
-		if created == 0 {
+		if created == 0 && changed == 0 {
 			return nil
 		}
 		if s.dispatcherFactory == nil {
@@ -86,10 +53,11 @@ func (s *Service) RecordShortages(ctx context.Context, result AllocationResult) 
 		}
 		metadata, err := json.Marshal(
 			map[string]any{
-				"planId":      result.Source.MealPlanID.String(),
-				"itemId":      result.Source.MealItemID.String(),
-				"revision":    result.Source.Revision.String(),
-				"demandCount": created,
+				"planId":       result.Source.MealPlanID.String(),
+				"itemId":       result.Source.MealItemID.String(),
+				"revision":     result.Source.Revision.String(),
+				"demandCount":  created,
+				"updatedCount": changed,
 			},
 		)
 		if err != nil {
@@ -104,11 +72,87 @@ func (s *Service) RecordShortages(ctx context.Context, result AllocationResult) 
 	return nil
 }
 
+func recordAllocationShortages(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	result AllocationResult,
+	hash [32]byte,
+) (created, changed int, _ error) {
+	list, err := p.List(ctx).Get(result.ActorID, result.ListID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if list == nil {
+		return 0, 0, domain.ErrListNotFound
+	}
+	cancelled, err := p.Demand(ctx).LockSource(result.ListID, result.Source)
+	if err != nil || cancelled {
+		return 0, 0, err
+	}
+	registered, err := p.Demand(ctx).RegisterAllocation(result.Source.Revision, result.Version, hash)
+	if err != nil || !registered {
+		return 0, 0, err
+	}
+	return reconcileAutomaticDemands(ctx, p, result)
+}
+
+func reconcileAutomaticDemands(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	result AllocationResult,
+) (created, changed int, _ error) {
+	shortages := make(map[uuid.UUID]int64, len(result.Shortages))
+	for _, shortage := range result.Shortages {
+		shortages[shortage.ProductID] = shortage.Quantity
+	}
+	existing, err := p.Demand(ctx).LockBySource(result.ListID, result.Source)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, demand := range existing {
+		data := demand.Data()
+		updated, err := demand.ReconcileAutomatic(shortages[data.ProductID])
+		if err != nil {
+			return 0, 0, err
+		}
+		if updated {
+			if err := p.Demand(ctx).Update(demand); err != nil {
+				return 0, 0, err
+			}
+			changed++
+		}
+		delete(shortages, data.ProductID)
+	}
+	for _, shortage := range result.Shortages {
+		if _, missing := shortages[shortage.ProductID]; !missing {
+			continue
+		}
+		demand, err := domain.NewDemand(domain.DemandData{
+			ID:        uuid.New(),
+			ListID:    result.ListID,
+			ProductID: shortage.ProductID,
+			Required:  shortage.Quantity,
+			Source:    &result.Source,
+		})
+		if err != nil {
+			return 0, 0, err
+		}
+		isNew, err := p.Demand(ctx).CreateAutomatic(demand)
+		if err != nil {
+			return 0, 0, err
+		}
+		if isNew {
+			created++
+		}
+	}
+	return created, changed, nil
+}
+
 func validateAllocationResult(result AllocationResult) error {
 	if result.ActorID == uuid.Nil() || result.ListID == uuid.Nil() || result.Source.MealPlanID == uuid.Nil() ||
 		result.Source.MealItemID == uuid.Nil() ||
 		result.Source.Revision == uuid.Nil() ||
-		result.Version != 1 {
+		result.Version == 0 {
 		return domain.ErrInvalidDemand
 	}
 	seen := make(map[uuid.UUID]bool, len(result.Shortages))

@@ -117,15 +117,30 @@ func (r *stockRepository) Replenish(operationID, inventoryID, productID uuid.UUI
 	if operationID == uuid.Nil() || inventoryID == uuid.Nil() || productID == uuid.Nil() || quantity <= 0 {
 		return false, domain.ErrInvalidStock
 	}
-	_, err := r.client.ExecContext(r.ctx, "stock.replenishment.insert", `INSERT INTO stock_replenishment_operations (id, inventory_id, product_id, quantity) VALUES (?, ?, ?, ?)`, operationID[:], inventoryID[:], productID[:], quantity)
+	_, err := r.client.ExecContext(
+		r.ctx,
+		"stock.replenishment.insert",
+		`INSERT INTO stock_replenishment_operations (id, inventory_id, product_id, quantity) VALUES (?, ?, ?, ?)`,
+		operationID[:],
+		inventoryID[:],
+		productID[:],
+		quantity,
+	)
 	var mysqlErr *driver.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
 		var existingInventory, existingProduct []byte
 		var existingQuantity int64
-		if err := r.client.QueryRowContext(r.ctx, "stock.replenishment.lock", `SELECT inventory_id, product_id, quantity FROM stock_replenishment_operations WHERE id = ? FOR UPDATE`, operationID[:]).Scan(&existingInventory, &existingProduct, &existingQuantity); err != nil {
+		if err := r.client.QueryRowContext(
+			r.ctx,
+			"stock.replenishment.lock",
+			`SELECT inventory_id, product_id, quantity FROM stock_replenishment_operations WHERE id = ? FOR UPDATE`,
+			operationID[:],
+		).Scan(&existingInventory, &existingProduct, &existingQuantity); err != nil {
 			return false, fmt.Errorf("get replenishment: %w", err)
 		}
-		if !bytes.Equal(existingInventory, inventoryID[:]) || !bytes.Equal(existingProduct, productID[:]) || existingQuantity != quantity {
+		if !bytes.Equal(existingInventory, inventoryID[:]) ||
+			!bytes.Equal(existingProduct, productID[:]) ||
+			existingQuantity != quantity {
 			return false, domain.ErrInvalidStock
 		}
 		return false, nil

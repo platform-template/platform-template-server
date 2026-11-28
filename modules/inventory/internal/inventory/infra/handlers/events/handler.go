@@ -97,6 +97,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		Revision:       revision,
 		ActorID:        actor,
 		ShoppingListID: shopping,
+		Extend:         payload.ExtendReservation,
 	}
 	for _, raw := range payload.InventoryIds {
 		id, err := eventID(raw)

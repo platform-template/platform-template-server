@@ -239,19 +239,37 @@ func (r *demandRepository) CancelSource(listID uuid.UUID, source domain.Source) 
 	return true, nil
 }
 
-func (r *demandRepository) RegisterAllocation(revision uuid.UUID, hash [32]byte) (bool, error) {
+func (r *demandRepository) RegisterAllocation(revision uuid.UUID, version uint64, hash [32]byte) (bool, error) {
+	var latest uint64
+	if err := r.client.QueryRowContext(
+		r.ctx,
+		"demand.lock_allocation_version",
+		`SELECT allocation_version FROM shopping_source_states WHERE revision = ? FOR UPDATE`,
+		revision[:],
+	).Scan(&latest); err != nil {
+		return false, fmt.Errorf("lock allocation version: %w", err)
+	}
+	if version < latest {
+		return false, nil
+	}
 	_, err := r.client.ExecContext(
 		r.ctx,
 		"demand.register_allocation",
-		`INSERT INTO shopping_allocation_results (revision,request_hash) VALUES (?, ?)`,
+		`INSERT INTO shopping_allocation_results (revision,result_version,request_hash) VALUES (?, ?, ?)`,
 		revision[:],
+		version,
 		hash[:],
 	)
 	var mysqlErr *driver.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
 		var saved []byte
-		if err := r.client.QueryRowContext(r.ctx, "demand.get_allocation", `SELECT request_hash FROM shopping_allocation_results WHERE revision = ? FOR UPDATE`, revision[:]).
-			Scan(&saved); err != nil {
+		if err := r.client.QueryRowContext(
+			r.ctx,
+			"demand.get_allocation",
+			`SELECT request_hash FROM shopping_allocation_results WHERE revision = ? AND result_version = ? FOR UPDATE`,
+			revision[:],
+			version,
+		).Scan(&saved); err != nil {
 			return false, fmt.Errorf("get allocation result: %w", err)
 		}
 		if !bytes.Equal(saved, hash[:]) {
@@ -261,6 +279,15 @@ func (r *demandRepository) RegisterAllocation(revision uuid.UUID, hash [32]byte)
 	}
 	if err != nil {
 		return false, fmt.Errorf("register allocation result: %w", err)
+	}
+	if _, err := r.client.ExecContext(
+		r.ctx,
+		"demand.advance_allocation_version",
+		`UPDATE shopping_source_states SET allocation_version = ? WHERE revision = ?`,
+		version,
+		revision[:],
+	); err != nil {
+		return false, fmt.Errorf("advance allocation version: %w", err)
 	}
 	return true, nil
 }
@@ -302,10 +329,18 @@ func (r *demandRepository) CreateAutomatic(demand *domain.Demand) (bool, error) 
 	return true, nil
 }
 func (r *demandRepository) ListBySource(listID uuid.UUID, source domain.Source) ([]*domain.Demand, error) {
+	return r.listBySource(listID, source, "")
+}
+
+func (r *demandRepository) LockBySource(listID uuid.UUID, source domain.Source) ([]*domain.Demand, error) {
+	return r.listBySource(listID, source, " FOR UPDATE")
+}
+
+func (r *demandRepository) listBySource(listID uuid.UUID, source domain.Source, lock string) ([]*domain.Demand, error) {
 	rows, err := r.client.QueryContext(
 		r.ctx,
 		"demand.list_source",
-		`SELECT id, product_id, required, purchased, cancelled FROM shopping_demands WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ? ORDER BY product_id`,
+		`SELECT id, product_id, required, purchased, cancelled FROM shopping_demands WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ? ORDER BY product_id`+lock,
 		listID[:],
 		source.MealPlanID[:],
 		source.MealItemID[:],

@@ -9,6 +9,7 @@ import (
 
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
+	mealplannerevents "mealplanner/api/events"
 	shoppingevents "shopping/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
@@ -23,9 +24,11 @@ type purchaseAllocator struct {
 	productID   uuid.UUID
 	actorID     uuid.UUID
 	quantity    int64
+	allocation  app.MealAllocation
 }
 
-func (a *purchaseAllocator) AllocateMeal(context.Context, app.MealAllocation) error {
+func (a *purchaseAllocator) AllocateMeal(_ context.Context, allocation app.MealAllocation) error {
+	a.allocation = allocation
 	return nil
 }
 
@@ -116,4 +119,34 @@ func TestManualPurchaseHasNoMealSource(t *testing.T) {
 	require.NoError(t, handler.Handle(ctx, envelope))
 
 	require.Nil(t, allocator.source)
+}
+
+func TestMealPlanningExtensionUsesAdditionalReservation(t *testing.T) {
+	ctx := t.Context()
+	allocator := &purchaseAllocator{}
+	handler := NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), allocator)
+	planID, itemID, revision, actorID, listID, inventoryID, productID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	envelope, err := event.New(
+		ctx,
+		mealPlannerProducer,
+		"MealPlanningRequested",
+		&mealplannerevents.MealPlanningRequested{
+			PlanId:         planID.String(),
+			ItemId:         itemID.String(),
+			Revision:       revision.String(),
+			ActorId:        actorID.String(),
+			ShoppingListId: listID.String(),
+			InventoryIds:   []string{inventoryID.String()},
+			Ingredients: []*mealplannerevents.MealIngredient{
+				{ProductId: productID.String(), Quantity: 250},
+			},
+			ExtendReservation: true,
+		},
+	)
+	require.NoError(t, err)
+
+	require.NoError(t, handler.Handle(ctx, envelope))
+	require.True(t, allocator.allocation.Extend)
+	require.Equal(t, planID, allocator.allocation.PlanID)
+	require.Equal(t, []domain.ReservationItem{{ProductID: productID, Quantity: 250}}, allocator.allocation.Items)
 }

@@ -19,6 +19,7 @@ type MealAllocation struct {
 	ShoppingListID uuid.UUID
 	InventoryIDs   []uuid.UUID
 	Items          []domain.ReservationItem
+	Extend         bool
 }
 
 func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) error {
@@ -51,11 +52,18 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		if err := p.Allocation(ctx).BindIdentity(identity); err != nil {
 			return err
 		}
-		result, created, err := p.Allocation(ctx).Allocate(request.Revision, request.InventoryIDs, request.Items)
+		var result domain.AllocationResult
+		var changed bool
+		var err error
+		if request.Extend {
+			result, changed, err = p.Allocation(ctx).Extend(request.Revision, request.InventoryIDs, request.Items)
+		} else {
+			result, changed, err = p.Allocation(ctx).Allocate(request.Revision, request.InventoryIDs, request.Items)
+		}
 		if errors.Is(err, domain.ErrAllocationCancelled) {
 			return nil
 		}
-		if err != nil || !created {
+		if err != nil || !changed {
 			return err
 		}
 		if s.dispatcherFactory == nil {
@@ -67,7 +75,7 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 			Revision:       request.Revision.String(),
 			ActorId:        request.ActorID.String(),
 			ShoppingListId: request.ShoppingListID.String(),
-			ResultVersion:  1,
+			ResultVersion:  result.ResultVersion,
 		}
 		for _, line := range result.Lines {
 			payload.Allocations = append(

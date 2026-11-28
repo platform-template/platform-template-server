@@ -355,21 +355,16 @@ func (i *Item) ApplyAllocation(
 	for _, inventoryID := range i.data.InventoryIDs {
 		allowed[inventoryID] = true
 	}
-	type pair struct{ inventory, product uuid.UUID }
-	seen := make(map[pair]bool)
-	reservationByInventory := make(map[uuid.UUID]uuid.UUID)
+	type reservationLine struct{ reservation, product uuid.UUID }
+	seen := make(map[reservationLine]bool)
 	for _, line := range allocations {
-		key := pair{line.InventoryID, line.ProductID}
+		key := reservationLine{line.ReservationID, line.ProductID}
 		quantity, ok := remaining[line.ProductID]
 		if !allowed[line.InventoryID] || line.ReservationID == uuid.Nil() || line.Quantity <= 0 || !ok ||
 			line.Quantity > quantity ||
 			seen[key] {
 			return false, ErrInvalidItem
 		}
-		if previous, ok := reservationByInventory[line.InventoryID]; ok && previous != line.ReservationID {
-			return false, ErrInvalidItem
-		}
-		reservationByInventory[line.InventoryID] = line.ReservationID
 		remaining[line.ProductID] -= line.Quantity
 		seen[key] = true
 	}

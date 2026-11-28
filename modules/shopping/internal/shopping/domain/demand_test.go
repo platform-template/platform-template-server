@@ -95,3 +95,33 @@ func TestPurchaseCannotApplyToDifferentDemand(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidPurchase)
 	require.False(t, purchase.Data().Confirmed)
 }
+
+func TestReconcileAutomaticKeepsConfirmedPurchase(t *testing.T) {
+	source := Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
+	demand, err := NewDemand(
+		DemandData{ID: uuid.New(), ListID: uuid.New(), ProductID: uuid.New(), Required: 10, Source: &source},
+	)
+	require.NoError(t, err)
+	purchase, err := NewPurchase(
+		PurchaseData{
+			ID: uuid.New(), DemandID: demand.Data().ID, ProductID: demand.Data().ProductID,
+			InventoryID: uuid.New(), Quantity: 4,
+		},
+	)
+	require.NoError(t, err)
+	_, err = demand.ApplyPurchase(purchase)
+	require.NoError(t, err)
+
+	changed, err := demand.ReconcileAutomatic(3)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.EqualValues(t, 7, demand.Data().Required)
+	require.EqualValues(t, 4, demand.Data().Purchased)
+	require.EqualValues(t, 3, demand.Remaining())
+
+	changed, err = demand.ReconcileAutomatic(0)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.EqualValues(t, 4, demand.Data().Required)
+	require.Zero(t, demand.Remaining())
+}

@@ -17,6 +17,7 @@ message MealPlanningRequested {
  repeated string inventory_ids = 5;
  string shopping_list_id = 6;
  repeated MealIngredient ingredients = 7;
+ bool extend_reservation = 8;
 }
 
 message MealCancellationRequested {

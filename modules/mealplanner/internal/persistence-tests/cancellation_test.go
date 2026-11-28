@@ -100,41 +100,40 @@ func testPurchaseRetry(
 	require.NoError(t, wrapped.Handle(ctx, envelope))
 	stored, _, err := mealdb.NewRepositoryProvider(client).Item(ctx).Get(data.PlanID, data.ID)
 	require.NoError(t, err)
-	require.Equal(t, domain.Cancelling, stored.Data().State)
-	require.True(t, stored.Data().RetryRequested)
-
-	shopping := &shoppingevents.ShortagesCancelled{
+	require.Equal(t, domain.Missing, stored.Data().State)
+	require.Equal(t, data.Revision, stored.Data().Revision)
+	secondReservation := uuid.New()
+	allocation := &inventoryevents.AllocationCompleted{
 		ActorId:        owner.String(),
 		PlanId:         data.PlanID.String(),
 		ItemId:         data.ID.String(),
 		Revision:       data.Revision.String(),
-		ShoppingListId: data.ShoppingListID.String(),
+		ShoppingListId: data.ShoppingListID.String(), ResultVersion: 2,
+		Allocations: []*inventoryevents.AllocationLine{
+			{
+				InventoryId: inventoryID.String(), ReservationId: stored.Data().Allocations[0].ReservationID.String(),
+				ProductId: product.String(), Quantity: 1,
+			},
+			{
+				InventoryId:   inventoryID.String(),
+				ReservationId: secondReservation.String(),
+				ProductId:     product.String(),
+				Quantity:      1,
+			},
+		},
 	}
-	shoppingEnvelope, err := event.New(ctx, "shopping", "ShortagesCancelled", shopping)
+	allocationEnvelope, err := event.New(ctx, "inventory", "AllocationCompleted", allocation)
 	require.NoError(t, err)
-	require.NoError(t, wrapped.Handle(ctx, shoppingEnvelope))
-	inventory := &inventoryevents.AllocationCancelled{
-		ActorId:        owner.String(),
-		PlanId:         data.PlanID.String(),
-		ItemId:         data.ID.String(),
-		Revision:       data.Revision.String(),
-		ShoppingListId: data.ShoppingListID.String(),
-	}
-	inventoryEnvelope, err := event.New(ctx, "inventory", "AllocationCancelled", inventory)
-	require.NoError(t, err)
-	require.NoError(t, wrapped.Handle(ctx, inventoryEnvelope))
+	require.NoError(t, wrapped.Handle(ctx, allocationEnvelope))
 	stored, _, err = mealdb.NewRepositoryProvider(client).Item(ctx).Get(data.PlanID, data.ID)
 	require.NoError(t, err)
-	require.Equal(t, domain.Planning, stored.Data().State)
-	require.NotEqual(t, data.Revision, stored.Data().Revision)
-	require.Zero(t, stored.Data().ReservationVersion)
-	require.Empty(t, stored.Data().Allocations)
-	require.Empty(t, stored.Data().Shortages)
+	require.Equal(t, domain.Ready, stored.Data().State)
+	require.Len(t, stored.Data().Allocations, 2)
 	require.NoError(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&after),
 	)
-	require.Equal(t, before+2, after)
+	require.Equal(t, before+3, after)
 }
 
 func testCancellationInbox(

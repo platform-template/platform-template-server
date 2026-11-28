@@ -109,6 +109,30 @@ func testShortageInbox(
 		demandID[:],
 	)
 	require.NoError(t, err)
+	updated := &inventoryevents.AllocationCompleted{
+		PlanId: source.MealPlanID.String(), ItemId: source.MealItemID.String(), Revision: source.Revision.String(),
+		ActorId: owner.String(), ShoppingListId: list.String(), ResultVersion: 2,
+		Shortages: []*inventoryevents.ReservationLine{{ProductId: product.String(), Quantity: 1}},
+	}
+	updatedEnvelope, err := event.New(ctx, "inventory", "AllocationCompleted", updated)
+	require.NoError(t, err)
+	require.NoError(t, wrapped.Handle(ctx, updatedEnvelope))
+	demands, err = shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, source)
+	require.NoError(t, err)
+	require.Len(t, demands, 1)
+	require.EqualValues(t, 3, demands[0].Data().Required)
+	require.EqualValues(t, 2, demands[0].Data().Purchased)
+	require.EqualValues(t, 1, demands[0].Remaining())
+	lateEnvelope, err := event.New(ctx, "inventory", "AllocationCompleted", &inventoryevents.AllocationCompleted{
+		PlanId: source.MealPlanID.String(), ItemId: source.MealItemID.String(), Revision: source.Revision.String(),
+		ActorId: owner.String(), ShoppingListId: list.String(), ResultVersion: 1,
+		Shortages: []*inventoryevents.ReservationLine{{ProductId: product.String(), Quantity: 3}},
+	})
+	require.NoError(t, err)
+	require.NoError(t, wrapped.Handle(ctx, lateEnvelope))
+	demands, err = shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, source)
+	require.NoError(t, err)
+	require.EqualValues(t, 3, demands[0].Data().Required)
 	manualID, manualProduct := uuid.New(), uuid.New()
 	_, err = client.ExecContext(
 		ctx,
@@ -181,10 +205,14 @@ func testShortageInbox(
 		ActorID:   owner,
 		ListID:    list,
 		Source:    other,
-		Version:   1,
+		Version:   2,
 		Shortages: []app.Shortage{{ProductID: product, Quantity: 6}},
 	}
 	require.NoError(t, service.RecordShortages(ctx, otherResult))
+	olderResult := otherResult
+	olderResult.Version = 1
+	olderResult.Shortages[0].Quantity = 1
+	require.NoError(t, service.RecordShortages(ctx, olderResult))
 	require.NoError(t, service.CancelShortages(ctx, owner, list, source))
 	otherDemands, err := shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, other)
 	require.NoError(t, err)

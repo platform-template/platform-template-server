@@ -175,7 +175,7 @@ func (s *Service) restartAfterCancellation(
 	if s.dispatcherFactory == nil {
 		return false, errors.New("event dispatcher is not configured")
 	}
-	if err := s.dispatchPlanning(ctx, actor, item); err != nil {
+	if err := s.dispatchPlanning(ctx, actor, item, false); err != nil {
 		return false, err
 	}
 	return true, nil

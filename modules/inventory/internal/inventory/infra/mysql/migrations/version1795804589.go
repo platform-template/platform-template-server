@@ -27,10 +27,14 @@ func (v *version1795804589) Description() string {
 }
 
 func (v *version1795804589) Up(ctx context.Context) error {
-	_, err := v.client.ExecContext(ctx, "stock.create_replenishments", `CREATE TABLE IF NOT EXISTS stock_replenishment_operations (
+	_, err := v.client.ExecContext(
+		ctx,
+		"stock.create_replenishments",
+		`CREATE TABLE IF NOT EXISTS stock_replenishment_operations (
  id BINARY(16) NOT NULL PRIMARY KEY, inventory_id BINARY(16) NOT NULL, product_id BINARY(16) NOT NULL, quantity BIGINT NOT NULL,
  CHECK (quantity > 0)
- ) ENGINE=InnoDB`)
+ ) ENGINE=InnoDB`,
+	)
 	if err != nil {
 		return fmt.Errorf("create stock replenishment operations: %w", err)
 	}

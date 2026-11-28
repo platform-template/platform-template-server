@@ -123,9 +123,31 @@ type DemandRepository interface {
 	Update(*Demand) error
 	LockSource(listID uuid.UUID, source Source) (bool, error)
 	CancelSource(listID uuid.UUID, source Source) (bool, error)
-	RegisterAllocation(revision uuid.UUID, hash [32]byte) (bool, error)
+	RegisterAllocation(revision uuid.UUID, version uint64, hash [32]byte) (bool, error)
 	CreateAutomatic(*Demand) (bool, error)
+	LockBySource(listID uuid.UUID, source Source) ([]*Demand, error)
 	ListBySource(listID uuid.UUID, source Source) ([]*Demand, error)
+}
+
+// ReconcileAutomatic makes an automatic demand match the unreserved quantity
+// from the latest allocation snapshot without discarding recorded purchases.
+func (d *Demand) ReconcileAutomatic(shortage int64) (bool, error) {
+	if d.data.Source == nil || shortage < 0 || d.data.Cancelled {
+		return false, ErrInvalidDemand
+	}
+	if shortage > math.MaxInt64-d.data.Purchased {
+		return false, ErrInvalidDemand
+	}
+	required := d.data.Purchased + shortage
+	if required == 0 {
+		d.data.Cancelled = true
+		return true, nil
+	}
+	if required == d.data.Required {
+		return false, nil
+	}
+	d.data.Required = required
+	return true, nil
 }
 
 type PurchaseRepository interface {
