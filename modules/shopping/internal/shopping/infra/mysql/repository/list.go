@@ -36,16 +36,29 @@ func (r *listRepository) Create(plan *domain.List) error {
 	return nil
 }
 func (r *listRepository) Get(ownerID, planID uuid.UUID) (*domain.List, error) {
+	return r.get(`SELECT owner_id, name FROM shopping_lists WHERE id = ? AND owner_id = ?`, planID, ownerID[:])
+}
+
+func (r *listRepository) GetByID(listID uuid.UUID) (*domain.List, error) {
+	return r.get(`SELECT owner_id, name FROM shopping_lists WHERE id = ?`, listID)
+}
+
+func (r *listRepository) get(query string, listID uuid.UUID, args ...any) (*domain.List, error) {
+	args = append([]any{listID[:]}, args...)
+	var rawOwnerID []byte
 	var name string
-	err := r.client.QueryRowContext(r.ctx, "shopping.list.get", `SELECT name FROM shopping_lists WHERE id = ? AND owner_id = ?`, planID[:], ownerID[:]).
-		Scan(&name)
+	err := r.client.QueryRowContext(r.ctx, "shopping.list.get", query, args...).Scan(&rawOwnerID, &name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get shopping list: %w", err)
 	}
-	return domain.NewList(planID, ownerID, name)
+	ownerID, err := parseBinaryUUID(rawOwnerID)
+	if err != nil {
+		return nil, err
+	}
+	return domain.NewList(listID, ownerID, name)
 }
 func (r *listRepository) List(ownerID uuid.UUID) ([]*domain.List, error) {
 	rows, err := r.client.QueryContext(

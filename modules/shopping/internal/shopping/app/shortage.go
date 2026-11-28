@@ -30,6 +30,9 @@ func (s *Service) RecordShortages(ctx context.Context, result AllocationResult) 
 	if err := validateAllocationResult(result); err != nil {
 		return err
 	}
+	if err := s.checkShoppingListEditor(ctx, result.ActorID, result.ListID); err != nil {
+		return err
+	}
 	sorted := result
 	sorted.Shortages = append([]Shortage(nil), result.Shortages...)
 	sort.Slice(sorted.Shortages, func(i, j int) bool {
@@ -78,7 +81,7 @@ func recordAllocationShortages(
 	result AllocationResult,
 	hash [32]byte,
 ) (created, changed int, _ error) {
-	list, err := p.List(ctx).Get(result.ActorID, result.ListID)
+	list, err := p.List(ctx).GetByID(result.ListID)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -94,6 +97,20 @@ func recordAllocationShortages(
 		return 0, 0, err
 	}
 	return reconcileAutomaticDemands(ctx, p, result)
+}
+
+func (s *Service) checkShoppingListEditor(ctx context.Context, userID, listID uuid.UUID) error {
+	if s.listAccess == nil {
+		return nil
+	}
+	allowed, err := s.listAccess.CanEditShoppingList(ctx, userID, listID)
+	if err != nil {
+		return fmt.Errorf("check shopping list access: %w", err)
+	}
+	if !allowed {
+		return domain.ErrListNotFound
+	}
+	return nil
 }
 
 func reconcileAutomaticDemands(

@@ -13,7 +13,6 @@ import (
 
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/config"
-	eventinfra "shopping/internal/shopping/infra/event"
 	eventhandler "shopping/internal/shopping/infra/handlers/events"
 )
 
@@ -48,9 +47,8 @@ func newMessageHandler(
 	logger *slog.Logger,
 	conf config.Env,
 	db *database,
-	dispatcher event.Dispatcher,
+	svc *app.Service,
 ) (amqp.Handler, error) {
-	svc := app.NewService(db.unit, eventinfra.NewDispatcherFactory(appID, dispatcher))
 	handler, err := eventhandler.WithInbox(eventhandler.NewHandler(logger, svc), db.unit, conf.AMQP.Queue)
 	if err != nil {
 		return nil, err

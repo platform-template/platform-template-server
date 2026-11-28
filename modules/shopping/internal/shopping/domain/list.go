@@ -36,6 +36,7 @@ func (l *List) Rename(name string) error {
 type ListRepository interface {
 	Create(*List) error
 	Get(ownerID, listID uuid.UUID) (*List, error)
+	GetByID(listID uuid.UUID) (*List, error)
 	List(ownerID uuid.UUID) ([]*List, error)
 	Update(*List) error
 }

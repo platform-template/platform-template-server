@@ -28,12 +28,17 @@ type ResourceOwnerRegistrar interface {
 	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
 }
 
+type ShoppingListAccessChecker interface {
+	CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	products          ProductChecker
 	inventoryAccess   InventoryAccessChecker
 	resourceOwners    ResourceOwnerRegistrar
+	listAccess        ShoppingListAccessChecker
 }
 
 func NewInventoryAccessCheckingService(svc *Service, inventoryAccess InventoryAccessChecker) *Service {
@@ -43,6 +48,11 @@ func NewInventoryAccessCheckingService(svc *Service, inventoryAccess InventoryAc
 
 func NewAccessRegisteringService(svc *Service, resourceOwners ResourceOwnerRegistrar) *Service {
 	svc.resourceOwners = resourceOwners
+	return svc
+}
+
+func NewAccessCheckingService(svc *Service, listAccess ShoppingListAccessChecker) *Service {
+	svc.listAccess = listAccess
 	return svc
 }
 

@@ -28,6 +28,18 @@ type resourceOwnerRegistrar struct {
 	err error
 }
 
+type shoppingListAccessChecker struct {
+	allowed bool
+	err     error
+	userID  uuid.UUID
+	listID  uuid.UUID
+}
+
+func (c *shoppingListAccessChecker) CanEditShoppingList(_ context.Context, userID, listID uuid.UUID) (bool, error) {
+	c.userID, c.listID = userID, listID
+	return c.allowed, c.err
+}
+
 func (r resourceOwnerRegistrar) RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error {
 	return r.err
 }
@@ -81,4 +93,23 @@ func TestCreateListStopsWhenAccessRegistrationFails(t *testing.T) {
 	_, err := service.CreateList(t.Context(), uuid.New(), "Groceries")
 
 	require.ErrorIs(t, err, registrationErr)
+}
+
+func TestRecordShortagesRejectsListWithoutEditorAccessBeforeUnitOfWork(t *testing.T) {
+	checker := &shoppingListAccessChecker{}
+	service := NewAccessCheckingService(NewService(nil, nil), checker)
+	actorID, listID := uuid.New(), uuid.New()
+
+	err := service.RecordShortages(t.Context(), AllocationResult{
+		ActorID: actorID,
+		ListID:  listID,
+		Source: domain.Source{
+			MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New(),
+		},
+		Version: 1,
+	})
+
+	require.ErrorIs(t, err, domain.ErrListNotFound)
+	require.Equal(t, actorID, checker.userID)
+	require.Equal(t, listID, checker.listID)
 }

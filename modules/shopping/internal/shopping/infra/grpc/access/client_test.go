@@ -62,3 +62,17 @@ func TestRegisterOwnerUsesShoppingListResourceType(t *testing.T) {
 	require.Equal(t, listID.String(), api.registerOwnerRequest.GetResourceId())
 	require.Equal(t, ownerID.String(), api.registerOwnerRequest.GetOwnerId())
 }
+
+func TestCanEditShoppingListRequestsEditorAccess(t *testing.T) {
+	api := &fakeAPI{response: &accessapi.CheckResponse{Allowed: true}}
+	userID, listID := uuid.New(), uuid.New()
+
+	allowed, err := NewClient(api).CanEditShoppingList(t.Context(), userID, listID)
+
+	require.NoError(t, err)
+	require.True(t, allowed)
+	require.Equal(t, "shopping_list", api.request.GetResourceType())
+	require.Equal(t, listID.String(), api.request.GetResourceId())
+	require.Equal(t, userID.String(), api.request.GetUserId())
+	require.Equal(t, "editor", api.request.GetRequiredRole())
+}

@@ -40,3 +40,16 @@ func (c *Client) RegisterOwner(ctx context.Context, listID, ownerID uuid.UUID) e
 	}
 	return nil
 }
+
+func (c *Client) CanEditShoppingList(ctx context.Context, userID, listID uuid.UUID) (bool, error) {
+	response, err := c.api.Check(ctx, &accessapi.CheckRequest{
+		ResourceType: "shopping_list",
+		ResourceId:   listID.String(),
+		UserId:       userID.String(),
+		RequiredRole: "editor",
+	})
+	if err != nil {
+		return false, fmt.Errorf("check shopping list access: %w", err)
+	}
+	return response.GetAllowed(), nil
+}
