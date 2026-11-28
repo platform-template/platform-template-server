@@ -14,11 +14,14 @@ import (
 )
 
 func (s *Service) CompleteItem(ctx context.Context, actor, planID, itemID uuid.UUID) error {
-	if actor == uuid.Nil() || planID == uuid.Nil() || itemID == uuid.Nil() {
-		return domain.ErrInvalidItem
+	if err := validateItemOperation(actor, planID, itemID); err != nil {
+		return err
+	}
+	if err := s.checkMealPlanAccess(ctx, actor, planID, true); err != nil {
+		return err
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := p.Plan(ctx).Get(actor, planID)
+		plan, err := s.getPlan(ctx, p, actor, planID)
 		if err != nil {
 			return err
 		}
@@ -83,7 +86,7 @@ func (s *Service) ConfirmCompletion(ctx context.Context, input CompletionConfirm
 		return domain.ErrInvalidItem
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := p.Plan(ctx).Get(input.ActorID, input.PlanID)
+		plan, err := p.Plan(ctx).GetByID(input.PlanID)
 		if err != nil {
 			return err
 		}

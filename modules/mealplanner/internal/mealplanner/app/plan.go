@@ -56,9 +56,21 @@ func (s *Service) ListPlans(ctx context.Context, owner uuid.UUID) ([]*domain.Pla
 		return nil, domain.ErrInvalidPlan
 	}
 	var plans []*domain.Plan
+	var accessibleIDs []uuid.UUID
+	if s.planAccess != nil {
+		var err error
+		accessibleIDs, err = s.planAccess.ListMealPlans(ctx, owner)
+		if err != nil {
+			return nil, fmt.Errorf("list meal plan access: %w", err)
+		}
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var err error
-		plans, err = provider.Plan(ctx).List(owner)
+		if s.planAccess != nil {
+			plans, err = provider.Plan(ctx).ListByIDs(accessibleIDs)
+		} else {
+			plans, err = provider.Plan(ctx).List(owner)
+		}
 		return err
 	})
 	if err != nil {
@@ -71,10 +83,13 @@ func (s *Service) GetPlan(ctx context.Context, owner, planID uuid.UUID) (*domain
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return nil, domain.ErrInvalidPlan
 	}
+	if err := s.checkMealPlanAccess(ctx, owner, planID, false); err != nil {
+		return nil, err
+	}
 	var plan *domain.Plan
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var err error
-		plan, err = provider.Plan(ctx).Get(owner, planID)
+		plan, err = s.getPlan(ctx, provider, owner, planID)
 		if err != nil {
 			return err
 		}
@@ -93,8 +108,11 @@ func (s *Service) RenamePlan(ctx context.Context, owner, planID uuid.UUID, name 
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return domain.ErrInvalidPlan
 	}
+	if err := s.checkMealPlanAccess(ctx, owner, planID, true); err != nil {
+		return err
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		plan, err := provider.Plan(ctx).Get(owner, planID)
+		plan, err := s.getPlan(ctx, provider, owner, planID)
 		if err != nil {
 			return err
 		}
@@ -114,6 +132,39 @@ func (s *Service) RenamePlan(ctx context.Context, owner, planID uuid.UUID, name 
 	})
 	if err != nil {
 		return fmt.Errorf("rename meal plan: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) getPlan(
+	ctx context.Context,
+	provider *mysql.RepositoryProvider,
+	owner, planID uuid.UUID,
+) (*domain.Plan, error) {
+	if s.planAccess != nil {
+		return provider.Plan(ctx).GetByID(planID)
+	}
+	return provider.Plan(ctx).Get(owner, planID)
+}
+
+func (s *Service) checkMealPlanAccess(ctx context.Context, userID, planID uuid.UUID, edit bool) error {
+	if s.planAccess == nil {
+		return nil
+	}
+	var (
+		allowed bool
+		err     error
+	)
+	if edit {
+		allowed, err = s.planAccess.CanEditMealPlan(ctx, userID, planID)
+	} else {
+		allowed, err = s.planAccess.CanViewMealPlan(ctx, userID, planID)
+	}
+	if err != nil {
+		return fmt.Errorf("check meal plan access: %w", err)
+	}
+	if !allowed {
+		return domain.ErrPlanNotFound
 	}
 	return nil
 }

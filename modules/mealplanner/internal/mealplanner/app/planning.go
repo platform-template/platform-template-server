@@ -35,6 +35,7 @@ func NewPlanningService(unitService *Service, deps PlanningDependencies) *Servic
 		dispatcherFactory: unitService.dispatcherFactory,
 		planning:          &deps,
 		owners:            unitService.owners,
+		planAccess:        unitService.planAccess,
 	}
 }
 
@@ -76,7 +77,7 @@ func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleI
 		return nil, err
 	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		plan, err := provider.Plan(ctx).Get(owner, input.PlanID)
+		plan, err := s.getPlan(ctx, provider, owner, input.PlanID)
 		if err != nil {
 			return err
 		}

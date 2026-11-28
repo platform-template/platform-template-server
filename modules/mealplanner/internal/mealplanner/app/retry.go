@@ -23,7 +23,7 @@ func (s *Service) RetryAfterPurchase(ctx context.Context, input PurchaseConfirma
 		return domain.ErrInvalidItem
 	}
 	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := p.Plan(ctx).Get(input.ActorID, input.PlanID)
+		plan, err := p.Plan(ctx).GetByID(input.PlanID)
 		if err != nil {
 			return err
 		}

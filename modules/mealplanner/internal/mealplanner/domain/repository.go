@@ -11,7 +11,9 @@ var ErrConcurrentUpdate = errors.New("meal item was modified concurrently")
 type PlanRepository interface {
 	Create(*Plan) error
 	Get(ownerID, planID uuid.UUID) (*Plan, error)
+	GetByID(planID uuid.UUID) (*Plan, error)
 	List(ownerID uuid.UUID) ([]*Plan, error)
+	ListByIDs([]uuid.UUID) ([]*Plan, error)
 	Update(*Plan) error
 }
 

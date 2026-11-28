@@ -14,11 +14,14 @@ import (
 )
 
 func (s *Service) CancelItem(ctx context.Context, actor, planID, itemID uuid.UUID) error {
-	if actor == uuid.Nil() || planID == uuid.Nil() || itemID == uuid.Nil() {
-		return domain.ErrInvalidItem
+	if err := validateItemOperation(actor, planID, itemID); err != nil {
+		return err
+	}
+	if err := s.checkMealPlanAccess(ctx, actor, planID, true); err != nil {
+		return err
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := p.Plan(ctx).Get(actor, planID)
+		plan, err := s.getPlan(ctx, p, actor, planID)
 		if err != nil {
 			return err
 		}
@@ -87,6 +90,13 @@ func (s *Service) CancelItem(ctx context.Context, actor, planID, itemID uuid.UUI
 	return nil
 }
 
+func validateItemOperation(actor, planID, itemID uuid.UUID) error {
+	if actor == uuid.Nil() || planID == uuid.Nil() || itemID == uuid.Nil() {
+		return domain.ErrInvalidItem
+	}
+	return nil
+}
+
 type CancellationConfirmation struct {
 	ActorID, PlanID, ItemID, Revision, ShoppingListID uuid.UUID
 	Participant                                       domain.CancellationParticipant
@@ -99,7 +109,7 @@ func (s *Service) ConfirmCancellation(ctx context.Context, input CancellationCon
 		return domain.ErrInvalidItem
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := p.Plan(ctx).Get(input.ActorID, input.PlanID)
+		plan, err := p.Plan(ctx).GetByID(input.PlanID)
 		if err != nil {
 			return err
 		}

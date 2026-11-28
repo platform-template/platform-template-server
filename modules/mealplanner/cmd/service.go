@@ -64,10 +64,9 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("create access client: %w", err)
 	}
 	defer func() { err = errors.Join(err, accessConn.Close()) }()
-	svc = app.NewAccessRegisteringService(
-		svc,
-		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
-	)
+	accessClient := accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn))
+	svc = app.NewAccessRegisteringService(svc, accessClient)
+	svc = app.NewAccessCheckingService(svc, accessClient)
 	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return fmt.Errorf("create session client: %w", err)
@@ -89,7 +88,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	svc = app.NewPlanningService(svc, app.PlanningDependencies{
 		Inventory: inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 		Recipes:   recipesclient.NewClient(recipesapi.NewRecipesServiceClient(recipesConn)),
-		Access:    accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
+		Access:    accessClient,
 	})
 	httpServer, err := newHTTPServer(logger, conf, svc, sessionapi.NewSessionServiceClient(sessionConn))
 	if err != nil {

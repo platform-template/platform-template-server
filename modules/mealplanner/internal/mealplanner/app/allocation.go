@@ -31,7 +31,7 @@ func (s *Service) ApplyAllocation(ctx context.Context, result AllocationResult) 
 		return domain.ErrInvalidItem
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := p.Plan(ctx).Get(result.ActorID, result.PlanID)
+		plan, err := p.Plan(ctx).GetByID(result.PlanID)
 		if err != nil {
 			return err
 		}
