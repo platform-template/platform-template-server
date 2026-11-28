@@ -8,7 +8,6 @@ routes:
       new: '/$1'
     target: access-service:8082
     interceptors:
-      - id: access-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
+      - id: session
+      - id: authz
+        parameters: {module_key: access}

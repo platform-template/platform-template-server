@@ -8,7 +8,6 @@ routes:
       new: '/$1'
     target: audit-service:8082
     interceptors:
-      - id: audit-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
+      - id: session
+      - id: authz
+        parameters: {module_key: audit}

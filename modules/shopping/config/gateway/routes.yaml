@@ -8,7 +8,6 @@ routes:
       new: '/$1'
     target: shopping-service:8082
     interceptors:
-      - id: shopping-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
+      - id: session
+      - id: authz
+        parameters: {module_key: shopping}

@@ -9,13 +9,16 @@ routes:
       new: '/$1'
     target: notifications-service:8082
     disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: notifications}
   - pattern: '^/notifications/api/.*$'
     rewrite:
       old: '^/notifications/(.*)$'
       new: '/$1'
     target: notifications-service:8082
     interceptors:
-      - id: notifications-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
+      - id: session
+      - id: authz
+        parameters: {module_key: notifications}

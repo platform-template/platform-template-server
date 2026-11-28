@@ -8,7 +8,6 @@ routes:
       new: '/$1'
     target: mealplanner-service:8082
     interceptors:
-      - id: mealplanner-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
+      - id: session
+      - id: authz
+        parameters: {module_key: mealplanner}

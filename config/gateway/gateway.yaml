@@ -2,6 +2,8 @@ kind: gateway/v1
 port: 80
 healthzPort: 15000
 gatewayHealthHost: 0
+internalHeaders:
+  headers: [X-Auth-User]
 proxyTimeouts:
   timeout: 10s
   idleTimeout: 10s

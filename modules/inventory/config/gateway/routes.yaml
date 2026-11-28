@@ -8,7 +8,6 @@ routes:
       new: '/$1'
     target: inventory-service:8082
     interceptors:
-      - id: inventory-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
+      - id: session
+      - id: authz
+        parameters: {module_key: inventory}
