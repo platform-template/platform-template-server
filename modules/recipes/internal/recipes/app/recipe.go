@@ -39,6 +39,11 @@ func (s *Service) CreateRecipe(ctx context.Context, ownerID uuid.UUID, data doma
 	if err := s.validateProducts(ctx, recipe.Data().Ingredients); err != nil {
 		return nil, err
 	}
+	if s.owners != nil {
+		if err := s.owners.RegisterOwner(ctx, data.ID, ownerID); err != nil {
+			return nil, fmt.Errorf("register recipe owner: %w", err)
+		}
+	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		if err := p.Recipe(ctx).Create(recipe); err != nil {
 			return err

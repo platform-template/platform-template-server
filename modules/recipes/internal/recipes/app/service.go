@@ -20,10 +20,20 @@ type Catalog interface {
 	ValidateProduct(context.Context, uuid.UUID) error
 }
 
+type ResourceOwnerRegistrar interface {
+	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	catalog           Catalog
+	owners            ResourceOwnerRegistrar
+}
+
+func NewAccessRegisteringService(svc *Service, owners ResourceOwnerRegistrar) *Service {
+	svc.owners = owners
+	return svc
 }
 
 func NewService(

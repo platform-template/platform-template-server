@@ -1,6 +1,7 @@
 package main
 
 import (
+	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"recipes/internal/recipes/app"
 	"recipes/internal/recipes/config"
 	eventinfra "recipes/internal/recipes/infra/event"
+	accessclient "recipes/internal/recipes/infra/grpc/access"
 	"recipes/internal/recipes/infra/grpc/catalog"
 	sessionapi "session/api/server/internalapi"
 )
@@ -65,6 +67,18 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		db.unit,
 		dispatcherFactory,
 		catalog.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
+	)
+	accessConn, err := grpcclient.NewClient(
+		conf.Access.Address,
+		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("create access client: %w", err)
+	}
+	defer func() { err = errors.Join(err, accessConn.Close()) }()
+	svc = app.NewAccessRegisteringService(
+		svc,
+		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	)
 	sessionConn, err := grpcclient.NewClient(
 		conf.Session.Address,
