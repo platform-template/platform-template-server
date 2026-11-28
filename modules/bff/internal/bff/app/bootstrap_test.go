@@ -11,6 +11,8 @@ import (
 
 const inventoryModule = "inventory"
 
+const shoppingModule = "shopping"
+
 type fakeSessions struct {
 	user  uuid.UUID
 	err   error
@@ -30,7 +32,11 @@ type fakeAccess struct {
 	user    uuid.UUID
 }
 
-func (f *fakeAccess) List(_ context.Context, token string, user uuid.UUID) (modules []string, superuser bool, err error) {
+func (f *fakeAccess) List(
+	_ context.Context,
+	token string,
+	user uuid.UUID,
+) (modules []string, superuser bool, err error) {
 	f.token, f.user = token, user
 	return append([]string(nil), f.modules...), f.super, f.err
 }
@@ -38,19 +44,19 @@ func (f *fakeAccess) List(_ context.Context, token string, user uuid.UUID) (modu
 func TestBootstrapAndNavigation(t *testing.T) {
 	user := uuid.New()
 	sessions := &fakeSessions{user: user}
-	access := &fakeAccess{modules: []string{"shopping", inventoryModule}}
+	access := &fakeAccess{modules: []string{shoppingModule, inventoryModule}}
 	service := NewBootstrapService(sessions, access)
 	bootstrap, err := service.GetBootstrap(t.Context(), "session-token")
 	require.NoError(t, err)
 	require.Equal(t, user, bootstrap.UserID)
-	require.Equal(t, []string{inventoryModule, "shopping"}, bootstrap.Modules)
+	require.Equal(t, []string{inventoryModule, shoppingModule}, bootstrap.Modules)
 	require.Equal(t, "session-token", sessions.token)
 	require.Equal(t, "session-token", access.token)
 	items, err := service.GetNavigation(t.Context(), "session-token")
 	require.NoError(t, err)
 	require.Equal(t, []NavigationItem{
 		{ID: inventoryModule, Label: "Инвентари", Path: "/inventory"},
-		{ID: "shopping", Label: "Покупки", Path: "/shopping"},
+		{ID: shoppingModule, Label: "Покупки", Path: "/shopping"},
 	}, items)
 }
 
