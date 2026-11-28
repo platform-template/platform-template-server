@@ -28,6 +28,9 @@ func (s *Service) CreateManualDemand(
 	if !exists {
 		return nil, domain.ErrInvalidDemand
 	}
+	if err := s.checkShoppingListEditor(ctx, owner, listID); err != nil {
+		return nil, err
+	}
 	demand, err := domain.NewDemand(
 		domain.DemandData{ID: uuid.New(), ListID: listID, ProductID: productID, Required: quantity},
 	)
@@ -35,7 +38,7 @@ func (s *Service) CreateManualDemand(
 		return nil, err
 	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		list, err := p.List(ctx).Get(owner, listID)
+		list, err := s.getList(ctx, p, owner, listID)
 		if err != nil {
 			return err
 		}
@@ -54,9 +57,12 @@ func (s *Service) CreateManualDemand(
 }
 
 func (s *Service) ListDemands(ctx context.Context, owner, listID uuid.UUID) ([]*domain.Demand, error) {
+	if err := s.checkShoppingListEditor(ctx, owner, listID); err != nil {
+		return nil, err
+	}
 	var demands []*domain.Demand
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		list, err := p.List(ctx).Get(owner, listID)
+		list, err := s.getList(ctx, p, owner, listID)
 		if err != nil {
 			return err
 		}
@@ -80,8 +86,11 @@ func (s *Service) UpdateManualDemand(
 	if owner == uuid.Nil() || listID == uuid.Nil() || demandID == uuid.Nil() || quantity <= 0 {
 		return domain.ErrInvalidDemand
 	}
+	if err := s.checkShoppingListEditor(ctx, owner, listID); err != nil {
+		return err
+	}
 	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		list, err := p.List(ctx).Get(owner, listID)
+		list, err := s.getList(ctx, p, owner, listID)
 		if err != nil {
 			return err
 		}
@@ -115,8 +124,11 @@ func (s *Service) DeleteManualDemand(
 	if owner == uuid.Nil() || listID == uuid.Nil() || demandID == uuid.Nil() {
 		return domain.ErrInvalidDemand
 	}
+	if err := s.checkShoppingListEditor(ctx, owner, listID); err != nil {
+		return err
+	}
 	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		list, err := p.List(ctx).Get(owner, listID)
+		list, err := s.getList(ctx, p, owner, listID)
 		if err != nil {
 			return err
 		}
@@ -148,9 +160,8 @@ func (s *Service) ConfirmPurchase(
 	owner, listID, purchaseID, demandID, inventoryID uuid.UUID,
 	quantity int64,
 ) error {
-	if owner == uuid.Nil() || listID == uuid.Nil() || purchaseID == uuid.Nil() ||
-		demandID == uuid.Nil() || inventoryID == uuid.Nil() || quantity <= 0 {
-		return domain.ErrInvalidPurchase
+	if err := validatePurchaseInput(owner, listID, purchaseID, demandID, inventoryID, quantity); err != nil {
+		return err
 	}
 	if s.inventoryAccess == nil {
 		return errors.New("inventory access checker is not configured")
@@ -162,9 +173,12 @@ func (s *Service) ConfirmPurchase(
 	if !allowed {
 		return domain.ErrInventoryAccess
 	}
+	if err := s.checkShoppingListEditor(ctx, owner, listID); err != nil {
+		return err
+	}
 	var purchase *domain.Purchase
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		list, err := p.List(ctx).Get(owner, listID)
+		list, err := s.getList(ctx, p, owner, listID)
 		if err != nil {
 			return err
 		}
@@ -227,6 +241,28 @@ func (s *Service) ConfirmPurchase(
 		return fmt.Errorf("confirm purchase: %w", err)
 	}
 	return nil
+}
+
+func validatePurchaseInput(
+	owner, listID, purchaseID, demandID, inventoryID uuid.UUID,
+	quantity int64,
+) error {
+	if owner == uuid.Nil() || listID == uuid.Nil() || purchaseID == uuid.Nil() ||
+		demandID == uuid.Nil() || inventoryID == uuid.Nil() || quantity <= 0 {
+		return domain.ErrInvalidPurchase
+	}
+	return nil
+}
+
+func (s *Service) getList(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	ownerID, listID uuid.UUID,
+) (*domain.List, error) {
+	if s.listAccess != nil {
+		return p.List(ctx).GetByID(listID)
+	}
+	return p.List(ctx).Get(ownerID, listID)
 }
 
 func (s *Service) recordDemandAudit(ctx context.Context, actor uuid.UUID, demand *domain.Demand, action string) error {

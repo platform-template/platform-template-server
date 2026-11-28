@@ -40,6 +40,10 @@ func (c *shoppingListAccessChecker) CanEditShoppingList(_ context.Context, userI
 	return c.allowed, c.err
 }
 
+func (*shoppingListAccessChecker) ListShoppingLists(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
 func (r resourceOwnerRegistrar) RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error {
 	return r.err
 }

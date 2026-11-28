@@ -58,9 +58,21 @@ func (s *Service) ListLists(ctx context.Context, owner uuid.UUID) ([]*domain.Lis
 		return nil, domain.ErrInvalidList
 	}
 	var plans []*domain.List
+	accessibleIDs := []uuid.UUID(nil)
+	if s.listAccess != nil {
+		var err error
+		accessibleIDs, err = s.listAccess.ListShoppingLists(ctx, owner)
+		if err != nil {
+			return nil, fmt.Errorf("list shopping list access: %w", err)
+		}
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var err error
-		plans, err = provider.List(ctx).List(owner)
+		if s.listAccess != nil {
+			plans, err = provider.List(ctx).ListByIDs(accessibleIDs)
+		} else {
+			plans, err = provider.List(ctx).List(owner)
+		}
 		return err
 	})
 	if err != nil {
@@ -73,10 +85,17 @@ func (s *Service) GetList(ctx context.Context, owner, planID uuid.UUID) (*domain
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return nil, domain.ErrInvalidList
 	}
+	if err := s.checkShoppingListEditor(ctx, owner, planID); err != nil {
+		return nil, err
+	}
 	var plan *domain.List
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var err error
-		plan, err = provider.List(ctx).Get(owner, planID)
+		if s.listAccess != nil {
+			plan, err = provider.List(ctx).GetByID(planID)
+		} else {
+			plan, err = provider.List(ctx).Get(owner, planID)
+		}
 		if err != nil {
 			return err
 		}
@@ -95,8 +114,17 @@ func (s *Service) RenameList(ctx context.Context, owner, planID uuid.UUID, name 
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return domain.ErrInvalidList
 	}
+	if err := s.checkShoppingListEditor(ctx, owner, planID); err != nil {
+		return err
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		plan, err := provider.List(ctx).Get(owner, planID)
+		var plan *domain.List
+		var err error
+		if s.listAccess != nil {
+			plan, err = provider.List(ctx).GetByID(planID)
+		} else {
+			plan, err = provider.List(ctx).Get(owner, planID)
+		}
 		if err != nil {
 			return err
 		}

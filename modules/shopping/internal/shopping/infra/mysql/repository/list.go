@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"uuid"
 
 	"shopping/internal/shopping/domain"
@@ -79,6 +80,49 @@ func (r *listRepository) List(ownerID uuid.UUID) ([]*domain.List, error) {
 			return nil, err
 		}
 		id, err := parseBinaryUUID(raw)
+		if err != nil {
+			return nil, err
+		}
+		plan, err := domain.NewList(id, ownerID, name)
+		if err != nil {
+			return nil, err
+		}
+		plans = append(plans, plan)
+	}
+	return plans, rows.Err()
+}
+
+func (r *listRepository) ListByIDs(ids []uuid.UUID) ([]*domain.List, error) {
+	if len(ids) == 0 {
+		return []*domain.List{}, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, 0, len(ids))
+	for _, id := range ids {
+		args = append(args, id[:])
+	}
+	rows, err := r.client.QueryContext(
+		r.ctx,
+		"shopping.list.list_accessible",
+		`SELECT id, owner_id, name FROM shopping_lists WHERE id IN (`+placeholders+`) ORDER BY id`,
+		args...,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list accessible shopping lists: %w", err)
+	}
+	defer rows.Close()
+	plans := make([]*domain.List, 0, len(ids))
+	for rows.Next() {
+		var rawID, rawOwnerID []byte
+		var name string
+		if err := rows.Scan(&rawID, &rawOwnerID, &name); err != nil {
+			return nil, err
+		}
+		id, err := parseBinaryUUID(rawID)
+		if err != nil {
+			return nil, err
+		}
+		ownerID, err := parseBinaryUUID(rawOwnerID)
 		if err != nil {
 			return nil, err
 		}

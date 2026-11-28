@@ -16,7 +16,16 @@ type fakeAPI struct {
 	request              *accessapi.CheckRequest
 	registerOwnerRequest *accessapi.RegisterOwnerRequest
 	response             *accessapi.CheckResponse
+	listResponse         *accessapi.ListResourcesResponse
 	err                  error
+}
+
+func (f *fakeAPI) ListResources(
+	_ context.Context,
+	_ *accessapi.ListResourcesRequest,
+	_ ...grpc.CallOption,
+) (*accessapi.ListResourcesResponse, error) {
+	return f.listResponse, f.err
 }
 
 func (f *fakeAPI) RegisterOwner(
@@ -75,4 +84,16 @@ func TestCanEditShoppingListRequestsEditorAccess(t *testing.T) {
 	require.Equal(t, listID.String(), api.request.GetResourceId())
 	require.Equal(t, userID.String(), api.request.GetUserId())
 	require.Equal(t, "editor", api.request.GetRequiredRole())
+}
+
+func TestListShoppingListsParsesAccessibleResourceIDs(t *testing.T) {
+	listID := uuid.New()
+	api := &fakeAPI{listResponse: &accessapi.ListResourcesResponse{
+		Grants: []*accessapi.ResourceGrant{{ResourceId: listID.String()}},
+	}}
+
+	listIDs, err := NewClient(api).ListShoppingLists(t.Context(), uuid.New())
+
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{listID}, listIDs)
 }
