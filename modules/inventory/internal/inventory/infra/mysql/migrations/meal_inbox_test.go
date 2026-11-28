@@ -153,7 +153,7 @@ func testMealInbox(
 			PlanId:         request.PlanId,
 			ItemId:         request.ItemId,
 			Revision:       request.Revision,
-			ActorId:        request.ActorId,
+			ActorId:        other.String(),
 			ShoppingListId: request.ShoppingListId,
 			InventoryIds:   request.InventoryIds,
 		},

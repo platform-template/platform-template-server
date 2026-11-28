@@ -103,19 +103,12 @@ func TestCreateListStopsWhenAccessRegistrationFails(t *testing.T) {
 	require.ErrorIs(t, err, registrationErr)
 }
 
-func TestRecordShortagesRejectsListWithoutEditorAccessBeforeUnitOfWork(t *testing.T) {
+func TestRenameListRejectsViewerBeforeUnitOfWork(t *testing.T) {
 	checker := &shoppingListAccessChecker{}
 	service := NewAccessCheckingService(NewService(nil, nil), checker)
 	actorID, listID := uuid.New(), uuid.New()
 
-	err := service.RecordShortages(t.Context(), AllocationResult{
-		ActorID: actorID,
-		ListID:  listID,
-		Source: domain.Source{
-			MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New(),
-		},
-		Version: 1,
-	})
+	err := service.RenameList(t.Context(), actorID, listID, "Закуп на лейт")
 
 	require.ErrorIs(t, err, domain.ErrListNotFound)
 	require.Equal(t, actorID, checker.userID)

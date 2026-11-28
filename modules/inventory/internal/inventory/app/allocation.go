@@ -28,21 +28,12 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		request.ShoppingListID == uuid.Nil() {
 		return domain.ErrInvalidAllocation
 	}
-	if err := s.checkInventoryEditors(ctx, request.ActorID, request.InventoryIDs); err != nil {
-		return err
-	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		if err := requireInventories(ctx, p, request.InventoryIDs); err != nil {
 			return err
 		}
-		for _, item := range request.Items {
-			product, err := p.Product(ctx).GetByID(item.ProductID)
-			if err != nil {
-				return err
-			}
-			if product == nil {
-				return domain.ErrProductNotFound
-			}
+		if err := requireAllocationProducts(ctx, p, request.Items); err != nil {
+			return err
 		}
 		identity := domain.AllocationIdentity{
 			Revision:       request.Revision,
@@ -63,7 +54,8 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		} else {
 			result, changed, err = p.Allocation(ctx).Allocate(request.Revision, request.InventoryIDs, request.Items)
 		}
-		if errors.Is(err, domain.ErrAllocationCancelled) {
+		if errors.Is(err, domain.ErrAllocationCancelled) ||
+			(request.Extend && errors.Is(err, domain.ErrReservationConsumed)) {
 			return nil
 		}
 		if err != nil || !changed {
@@ -105,26 +97,6 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 	return nil
 }
 
-func (s *Service) checkInventoryEditors(
-	ctx context.Context,
-	actor uuid.UUID,
-	inventoryIDs []uuid.UUID,
-) error {
-	if s.access == nil {
-		return nil
-	}
-	for _, inventoryID := range inventoryIDs {
-		allowed, err := s.access.CanEditInventory(ctx, actor, inventoryID)
-		if err != nil {
-			return fmt.Errorf("check inventory access: %w", err)
-		}
-		if !allowed {
-			return domain.ErrInventoryNotFound
-		}
-	}
-	return nil
-}
-
 func requireInventories(
 	ctx context.Context,
 	p *mysql.RepositoryProvider,
@@ -137,6 +109,19 @@ func requireInventories(
 		}
 		if inventory == nil {
 			return domain.ErrInventoryNotFound
+		}
+	}
+	return nil
+}
+
+func requireAllocationProducts(ctx context.Context, p *mysql.RepositoryProvider, items []domain.ReservationItem) error {
+	for _, item := range items {
+		product, err := p.Product(ctx).GetByID(item.ProductID)
+		if err != nil {
+			return err
+		}
+		if product == nil {
+			return domain.ErrProductNotFound
 		}
 	}
 	return nil

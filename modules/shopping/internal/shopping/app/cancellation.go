@@ -19,9 +19,6 @@ func (s *Service) CancelShortages(ctx context.Context, actorID, listID uuid.UUID
 		source.Revision == uuid.Nil() {
 		return domain.ErrInvalidDemand
 	}
-	if err := s.checkShoppingListEditor(ctx, actorID, listID); err != nil {
-		return err
-	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		list, err := p.List(ctx).GetByID(listID)
 		if err != nil {

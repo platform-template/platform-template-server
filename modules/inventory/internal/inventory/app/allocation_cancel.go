@@ -20,9 +20,6 @@ func (s *Service) CancelMealAllocation(ctx context.Context, identity domain.Allo
 		len(identity.InventoryIDs) == 0 {
 		return domain.ErrInvalidAllocation
 	}
-	if err := s.checkInventoryEditors(ctx, identity.ActorID, identity.InventoryIDs); err != nil {
-		return err
-	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		if err := requireInventories(ctx, p, identity.InventoryIDs); err != nil {
 			return err

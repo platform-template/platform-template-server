@@ -96,17 +96,15 @@ func TestCreateOwnedInventoryStopsWhenAccessRegistrationFails(t *testing.T) {
 	require.ErrorIs(t, err, registrationErr)
 }
 
-func TestAllocateMealRejectsInventoryWithoutEditorAccessBeforeUnitOfWork(t *testing.T) {
+func TestInventoryEditorDenial(t *testing.T) {
 	checker := &inventoryAccessChecker{}
 	service := NewAccessCheckingService(NewService(nil, nil), checker)
 	actorID, inventoryID := uuid.New(), uuid.New()
 
-	err := service.AllocateMeal(t.Context(), MealAllocation{
-		PlanID: uuid.New(), ItemID: uuid.New(), Revision: uuid.New(), ActorID: actorID,
-		ShoppingListID: uuid.New(), InventoryIDs: []uuid.UUID{inventoryID},
-	})
+	allowed, err := service.CanEditInventory(t.Context(), actorID, inventoryID)
 
-	require.ErrorIs(t, err, domain.ErrInventoryNotFound)
+	require.NoError(t, err)
+	require.False(t, allowed)
 	require.Equal(t, actorID, checker.userID)
 	require.Equal(t, inventoryID, checker.inventoryID)
 }

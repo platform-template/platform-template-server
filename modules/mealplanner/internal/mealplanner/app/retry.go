@@ -39,7 +39,7 @@ func (s *Service) RetryAfterPurchase(ctx context.Context, input PurchaseConfirma
 		}
 		data := item.Data()
 		if data.Revision != input.Revision || data.ShoppingListID != input.ShoppingListID ||
-			data.State != domain.Missing {
+			(data.State != domain.Missing && data.State != domain.Planning) {
 			return nil
 		}
 		if s.dispatcherFactory == nil {

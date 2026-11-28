@@ -143,7 +143,10 @@ func testShortageInbox(
 		manualProduct[:],
 	)
 	require.NoError(t, err)
-	require.ErrorIs(t, service.CancelShortages(ctx, uuid.New(), list, source), domain.ErrListNotFound)
+	// The actor may differ from the creator; the revision must still be bound to this item.
+	forged := source
+	forged.MealItemID = uuid.New()
+	require.ErrorIs(t, service.CancelShortages(ctx, uuid.New(), list, forged), domain.ErrDemandConflict)
 	cancelCtx, done := context.WithCancel(ctx)
 	rollback := errors.New("cancel rollback")
 	err = unit.ExecuteWithRepositoryProvider(cancelCtx, func(_ *shoppingdb.RepositoryProvider) error {
@@ -170,7 +173,7 @@ func testShortageInbox(
 			PlanId:         source.MealPlanID.String(),
 			ItemId:         source.MealItemID.String(),
 			Revision:       source.Revision.String(),
-			ActorId:        owner.String(),
+			ActorId:        uuid.New().String(),
 			ShoppingListId: list.String(),
 		},
 	)

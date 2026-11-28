@@ -44,6 +44,13 @@ func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) 
 			return domain.ErrInvalidAllocation
 		}
 	}
+	// ActorID is audit metadata, not part of the identity of a meal revision.
+	legacyData, err := json.Marshal(identity)
+	if err != nil {
+		return fmt.Errorf("encode legacy allocation identity: %w", err)
+	}
+	legacyHash := sha256.Sum256(legacyData)
+	identity.ActorID = uuid.Nil()
 	data, err := json.Marshal(identity)
 	if err != nil {
 		return fmt.Errorf("encode allocation identity: %w", err)
@@ -63,10 +70,16 @@ func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) 
 			Scan(&existing); err != nil {
 			return fmt.Errorf("get allocation identity: %w", err)
 		}
-		if !bytes.Equal(existing, hash[:]) {
+		if bytes.Equal(existing, hash[:]) {
+			return nil
+		}
+		// A legacy hash can only be upgraded when the original actor is known.
+		if !bytes.Equal(existing, legacyHash[:]) {
 			return domain.ErrAllocationConflict
 		}
-		return nil
+		_, err := r.client.ExecContext(r.ctx, "allocation.upgrade_identity",
+			`UPDATE allocation_identities SET identity_hash = ? WHERE revision = ?`, hash[:], identity.Revision[:])
+		return err
 	}
 	if err != nil {
 		return fmt.Errorf("bind allocation identity: %w", err)

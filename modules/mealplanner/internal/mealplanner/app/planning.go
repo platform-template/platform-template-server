@@ -55,6 +55,9 @@ func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleI
 	if s.planning == nil || s.planning.Inventory == nil || s.planning.Access == nil || s.planning.Recipes == nil {
 		return nil, errors.New("planning dependencies are not configured")
 	}
+	if err := s.checkMealPlanAccess(ctx, owner, input.PlanID, true); err != nil {
+		return nil, err
+	}
 	if _, err := s.GetPlan(ctx, owner, input.PlanID); err != nil {
 		return nil, err
 	}

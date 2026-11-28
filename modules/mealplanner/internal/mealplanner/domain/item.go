@@ -179,7 +179,6 @@ func RestoreItem(data ItemData) (*Item, error) {
 	item.data.State = data.State
 	item.data.ReservationVersion = data.ReservationVersion
 	item.data.Shortages = append([]Ingredient(nil), data.Shortages...)
-	data.Allocations = append([]AllocationLine(nil), data.Allocations...)
 	return item, nil
 }
 
@@ -202,6 +201,7 @@ func (i *Item) Data() ItemData {
 	data.Ingredients = append([]Ingredient(nil), data.Ingredients...)
 	data.InventoryIDs = append([]uuid.UUID(nil), data.InventoryIDs...)
 	data.Shortages = append([]Ingredient(nil), data.Shortages...)
+	data.Allocations = append([]AllocationLine(nil), data.Allocations...)
 	return data
 }
 

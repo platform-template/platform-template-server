@@ -30,9 +30,6 @@ func (s *Service) RecordShortages(ctx context.Context, result AllocationResult) 
 	if err := validateAllocationResult(result); err != nil {
 		return err
 	}
-	if err := s.checkShoppingListEditor(ctx, result.ActorID, result.ListID); err != nil {
-		return err
-	}
 	sorted := result
 	sorted.Shortages = append([]Shortage(nil), result.Shortages...)
 	sort.Slice(sorted.Shortages, func(i, j int) bool {
