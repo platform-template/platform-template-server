@@ -95,6 +95,9 @@ func (s *Service) UpdateManualDemand(
 		if demand == nil {
 			return domain.ErrInvalidDemand
 		}
+		if demand.Data().Required == quantity {
+			return nil
+		}
 		if err := demand.ChangeManualQuantity(quantity); err != nil {
 			return err
 		}
@@ -126,6 +129,9 @@ func (s *Service) DeleteManualDemand(
 		}
 		if demand == nil {
 			return domain.ErrInvalidDemand
+		}
+		if demand.Data().Cancelled {
+			return nil
 		}
 		if err := demand.RemoveManual(); err != nil {
 			return err
