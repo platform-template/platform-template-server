@@ -6,6 +6,7 @@ import (
 
 	publicapi "access/api/server/publicapi"
 	"access/internal/access/app"
+	sessionapi "session/api/server/internalapi"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/logging"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -15,7 +16,11 @@ import (
 	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
 )
 
-func Register(svc *app.Service, logger *slog.Logger) (runtimehttp.RegisterFunc, error) {
+func Register(
+	svc *app.Service,
+	logger *slog.Logger,
+	_ sessionapi.SessionServiceClient,
+) (runtimehttp.RegisterFunc, error) {
 	spec, err := publicapi.GetSwagger()
 	if err != nil {
 		return nil, err

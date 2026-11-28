@@ -16,10 +16,16 @@ import (
 	gatewayhandler "access/internal/access/infra/handlers/gateway"
 	internalhandler "access/internal/access/infra/handlers/internalapi"
 	publichandler "access/internal/access/infra/handlers/public"
+	sessionapi "session/api/server/internalapi"
 )
 
-func newHTTPServer(logger *slog.Logger, conf config.Env, svc *app.Service) (*http.Server, error) {
-	register, err := publichandler.Register(svc, logger)
+func newHTTPServer(
+	logger *slog.Logger,
+	conf config.Env,
+	svc *app.Service,
+	sessions sessionapi.SessionServiceClient,
+) (*http.Server, error) {
+	register, err := publichandler.Register(svc, logger, sessions)
 	if err != nil {
 		return nil, err
 	}
