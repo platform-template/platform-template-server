@@ -51,6 +51,7 @@ type InventoryRepository interface {
 	Update(*Inventory) error
 	GetByID(uuid.UUID) (*Inventory, error)
 	List() ([]*Inventory, error)
+	ListByIDs([]uuid.UUID) ([]*Inventory, error)
 }
 
 // InventoryOwnership records the creator until resource grants are managed by Access.

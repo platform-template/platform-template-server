@@ -23,7 +23,9 @@ type ResourceOwnerRegistrar interface {
 }
 
 type InventoryAccessChecker interface {
+	CanViewInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	ListInventories(context.Context, uuid.UUID) ([]uuid.UUID, error)
 }
 
 type Service struct {

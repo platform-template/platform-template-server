@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 	"uuid"
 
@@ -94,7 +95,26 @@ func (r *inventoryRepository) GetByID(id uuid.UUID) (*domain.Inventory, error) {
 }
 
 func (r *inventoryRepository) List() ([]*domain.Inventory, error) {
-	rows, err := r.client.QueryContext(r.ctx, "inventory.list", `SELECT id, name FROM inventories ORDER BY name, id`)
+	return r.list("inventory.list", `SELECT id, name FROM inventories ORDER BY name, id`)
+}
+
+func (r *inventoryRepository) ListByIDs(ids []uuid.UUID) ([]*domain.Inventory, error) {
+	if len(ids) == 0 {
+		return []*domain.Inventory{}, nil
+	}
+
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, 0, len(ids))
+	for _, id := range ids {
+		args = append(args, id[:])
+	}
+
+	query := `SELECT id, name FROM inventories WHERE id IN (` + placeholders + ") ORDER BY name, id"
+	return r.list("inventory.list_accessible", query, args...)
+}
+
+func (r *inventoryRepository) list(operation, query string, args ...any) ([]*domain.Inventory, error) {
+	rows, err := r.client.QueryContext(r.ctx, operation, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list inventories: %w", err)
 	}

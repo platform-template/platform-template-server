@@ -108,10 +108,6 @@ func userID(ctx context.Context) uuid.UUID {
 	return id
 }
 
-func (h handler) owns(ctx context.Context, id uuid.UUID) (bool, error) {
-	return h.svc.IsInventoryOwner(ctx, userID(ctx), id)
-}
-
 func inventoryResponse(inventory *domain.Inventory) publicapi.Inventory {
 	return publicapi.Inventory{Id: openapitypes.UUID(inventory.ID()), Name: inventory.Name()}
 }
@@ -128,7 +124,7 @@ func (h handler) ListInventories(
 	if userID(ctx) == uuid.Nil() {
 		return publicapi.ListInventories401Response{}, nil
 	}
-	inventories, err := h.svc.ListOwnedInventories(ctx, userID(ctx))
+	inventories, err := h.svc.ListAccessibleInventories(ctx, userID(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +160,7 @@ func (h handler) GetInventory(
 	req publicapi.GetInventoryRequestObject,
 ) (publicapi.GetInventoryResponseObject, error) {
 	id := uuid.UUID(req.InventoryId)
-	owned, err := h.owns(ctx, id)
+	owned, err := h.svc.CanViewInventory(ctx, userID(ctx), id)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +185,7 @@ func (h handler) RenameInventory(
 		return publicapi.RenameInventory400Response{}, nil
 	}
 	id := uuid.UUID(req.InventoryId)
-	owned, err := h.owns(ctx, id)
+	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), id)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +210,7 @@ func (h handler) ListStocks(
 	req publicapi.ListStocksRequestObject,
 ) (publicapi.ListStocksResponseObject, error) {
 	id := uuid.UUID(req.InventoryId)
-	owned, err := h.owns(ctx, id)
+	owned, err := h.svc.CanViewInventory(ctx, userID(ctx), id)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +236,7 @@ func (h handler) GetStock(
 	req publicapi.GetStockRequestObject,
 ) (publicapi.GetStockResponseObject, error) {
 	inventoryID, productID := uuid.UUID(req.InventoryId), uuid.UUID(req.ProductId)
-	owned, err := h.owns(ctx, inventoryID)
+	owned, err := h.svc.CanViewInventory(ctx, userID(ctx), inventoryID)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +261,7 @@ func (h handler) CreateStock(
 	req publicapi.CreateStockRequestObject,
 ) (publicapi.CreateStockResponseObject, error) {
 	inventoryID := uuid.UUID(req.InventoryId)
-	owned, err := h.owns(ctx, inventoryID)
+	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), inventoryID)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +292,7 @@ func (h handler) AddStock(
 		return publicapi.AddStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)
-	owned, err := h.owns(ctx, inventoryID)
+	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), inventoryID)
 	if err != nil {
 		return nil, err
 	}
@@ -324,7 +320,7 @@ func (h handler) RemoveStock(
 		return publicapi.RemoveStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)
-	owned, err := h.owns(ctx, inventoryID)
+	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), inventoryID)
 	if err != nil {
 		return nil, err
 	}

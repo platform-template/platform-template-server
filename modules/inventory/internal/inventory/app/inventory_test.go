@@ -36,6 +36,14 @@ func (c *inventoryAccessChecker) CanEditInventory(_ context.Context, userID, inv
 	return c.allowed, c.err
 }
 
+func (c *inventoryAccessChecker) CanViewInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
+	return c.CanEditInventory(ctx, userID, inventoryID)
+}
+
+func (c *inventoryAccessChecker) ListInventories(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, c.err
+}
+
 func (r *ownerRegistrar) RegisterOwner(_ context.Context, inventoryID, ownerID uuid.UUID) error {
 	r.inventoryID = inventoryID
 	r.ownerID = ownerID
