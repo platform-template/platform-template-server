@@ -106,6 +106,23 @@ paths:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
       - {name: demandId, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: listPurchases
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Purchase history, including inventory replenishment status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [purchases]
+                properties:
+                  purchases:
+                    type: array
+                    items: {$ref: '#/components/schemas/purchase'}
+        '400': {description: Invalid identifier}
+        '404': {description: List or demand not found}
     post:
       operationId: confirmPurchase
       security: [{sessionCookie: []}]
@@ -165,6 +182,15 @@ components:
         operationId: {type: string}
         inventoryId: {type: string}
         quantity: {type: integer, format: int64, minimum: 1}
+    purchase:
+      type: object
+      required: [operationId, inventoryId, productId, quantity, status]
+      properties:
+        operationId: {type: string}
+        inventoryId: {type: string}
+        productId: {type: string}
+        quantity: {type: integer, format: int64}
+        status: {type: string, enum: [pending, replenished]}
     shoppingDemand:
       type: object
       required: [id, productId, required, purchased, remaining, automatic]

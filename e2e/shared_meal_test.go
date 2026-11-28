@@ -172,6 +172,21 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 			decodeJSON[stockView](collected, data),
 		)
 	})
+	c.waitJSON(ctx, t, member, purchasePath, func(collected *assert.CollectT, data []byte) {
+		history := decodeJSON[struct {
+			Purchases []struct {
+				Quantity int64
+				Status   string
+			}
+		}](collected, data)
+		require.Len(collected, history.Purchases, 2)
+		var quantity int64
+		for _, purchase := range history.Purchases {
+			require.Equal(collected, "replenished", purchase.Status)
+			quantity += purchase.Quantity
+		}
+		require.EqualValues(collected, 450, quantity)
+	})
 	c.expect(ctx, t, member, http.MethodPost, itemPath+"/completion", nil, 204)
 	c.waitJSON(ctx, t, owner, itemPath, func(collected *assert.CollectT, data []byte) {
 		require.Equal(collected, "completed", decodeJSON[mealView](collected, data).State)

@@ -20,7 +20,7 @@ const inventoryProducer = "inventory"
 type shortageRecorder interface {
 	RecordShortages(context.Context, app.AllocationResult) error
 	CancelShortages(context.Context, uuid.UUID, uuid.UUID, domain.Source) error
-	ConfirmReplenishment(context.Context, uuid.UUID) error
+	ConfirmReplenishment(context.Context, domain.Replenishment) error
 }
 type handler struct {
 	logger  *slog.Logger
@@ -62,7 +62,17 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		if err != nil {
 			return err
 		}
-		return h.service.ConfirmReplenishment(ctx, purchaseID)
+		inventoryID, err := parseID(payload.GetInventoryId())
+		if err != nil {
+			return err
+		}
+		productID, err := parseID(payload.GetProductId())
+		if err != nil {
+			return err
+		}
+		return h.service.ConfirmReplenishment(ctx, domain.Replenishment{
+			OperationID: purchaseID, InventoryID: inventoryID, ProductID: productID, Quantity: payload.GetQuantity(),
+		})
 	}
 	if envelope.Producer() != inventoryProducer || envelope.Type() != "AllocationCompleted" {
 		return fmt.Errorf("unsupported event %s.%s", envelope.Producer(), envelope.Type())

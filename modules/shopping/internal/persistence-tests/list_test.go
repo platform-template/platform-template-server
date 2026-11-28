@@ -210,6 +210,31 @@ func testManualDemandAndPurchase(
 		).Scan(&purchases),
 	)
 	require.Equal(t, 1, purchases)
+	history, err := service.ListPurchases(ctx, owner, listID, demand.Data().ID)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, operation, history[0].ID)
+	require.False(t, history[0].Replenished)
+	_, err = service.ListPurchases(ctx, uuid.New(), listID, demand.Data().ID)
+	require.ErrorIs(t, err, domain.ErrListNotFound)
+
+	confirmation := domain.Replenishment{
+		OperationID: operation,
+		InventoryID: inventory,
+		ProductID:   product,
+		Quantity:    4,
+	}
+	require.ErrorIs(t, service.ConfirmReplenishment(ctx, confirmation), domain.ErrDemandConflict)
+	history, err = service.ListPurchases(ctx, owner, listID, demand.Data().ID)
+	require.NoError(t, err)
+	require.False(t, history[0].Replenished)
+	confirmation.Quantity = 3
+	require.NoError(t, service.ConfirmReplenishment(ctx, confirmation))
+	require.NoError(t, service.ConfirmReplenishment(ctx, confirmation))
+	history, err = service.ListPurchases(ctx, owner, listID, demand.Data().ID)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.True(t, history[0].Replenished)
 }
 
 func testListOwnerGRPC(t *testing.T, service *app.Service, owner, stranger, list uuid.UUID) {

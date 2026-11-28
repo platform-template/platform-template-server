@@ -153,5 +153,6 @@ func (d *Demand) ReconcileAutomatic(shortage int64) (bool, error) {
 
 type PurchaseRepository interface {
 	Create(listID uuid.UUID, purchase *Purchase) (bool, error)
-	MarkReplenished(uuid.UUID) error
+	List(listID, demandID uuid.UUID) ([]PurchaseData, error)
+	MarkReplenished(Replenishment) error
 }

@@ -3,6 +3,7 @@ package repository
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"uuid"
@@ -61,16 +62,67 @@ func (r *purchaseRepository) Create(listID uuid.UUID, purchase *domain.Purchase)
 	return true, nil
 }
 
-func (r *purchaseRepository) MarkReplenished(purchaseID uuid.UUID) error {
-	result, err := r.client.ExecContext(
+func (r *purchaseRepository) List(listID, demandID uuid.UUID) ([]domain.PurchaseData, error) {
+	rows, err := r.client.QueryContext(
+		r.ctx,
+		"purchase.list",
+		`SELECT id, product_id, inventory_id, quantity, confirmed, replenished FROM shopping_purchases WHERE list_id = ? AND demand_id = ? ORDER BY id`,
+		listID[:],
+		demandID[:],
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list purchases: %w", err)
+	}
+	defer rows.Close()
+	purchases := make([]domain.PurchaseData, 0)
+	for rows.Next() {
+		var id, product, inventory []byte
+		data := domain.PurchaseData{DemandID: demandID}
+		if err := rows.Scan(&id, &product, &inventory, &data.Quantity, &data.Confirmed, &data.Replenished); err != nil {
+			return nil, err
+		}
+		data.ID, err = parseBinaryUUID(id)
+		if err != nil {
+			return nil, err
+		}
+		data.ProductID, err = parseBinaryUUID(product)
+		if err != nil {
+			return nil, err
+		}
+		data.InventoryID, err = parseBinaryUUID(inventory)
+		if err != nil {
+			return nil, err
+		}
+		purchases = append(purchases, data)
+	}
+	return purchases, rows.Err()
+}
+
+func (r *purchaseRepository) MarkReplenished(replenishment domain.Replenishment) error {
+	// StockReplenished may also describe operations not initiated by Shopping.
+	// A known operation must match the original purchase, including its quantity.
+	var inventory, product []byte
+	var quantity int64
+	err := r.client.QueryRowContext(r.ctx, "purchase.lock_replenishment", `SELECT inventory_id, product_id, quantity FROM shopping_purchases WHERE id = ? FOR UPDATE`, replenishment.OperationID[:]).
+		Scan(&inventory, &product, &quantity)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("lock purchase: %w", err)
+	}
+	if !bytes.Equal(inventory, replenishment.InventoryID[:]) || !bytes.Equal(product, replenishment.ProductID[:]) ||
+		quantity != replenishment.Quantity {
+		return domain.ErrDemandConflict
+	}
+	_, err = r.client.ExecContext(
 		r.ctx,
 		"purchase.mark_replenished",
 		`UPDATE shopping_purchases SET replenished = TRUE WHERE id = ? AND replenished = FALSE`,
-		purchaseID[:],
+		replenishment.OperationID[:],
 	)
 	if err != nil {
 		return fmt.Errorf("mark purchase replenished: %w", err)
 	}
-	_, err = result.RowsAffected()
-	return err
+	return nil
 }
