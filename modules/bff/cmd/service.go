@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	identityapi "identity/api/server/internalapi"
 	"log/slog"
 	sessionapi "session/api/server/internalapi"
 
@@ -18,6 +19,7 @@ import (
 	"bff/internal/bff/config"
 	eventinfra "bff/internal/bff/infra/event"
 	authzclient "bff/internal/bff/infra/grpc/authz"
+	identityclient "bff/internal/bff/infra/grpc/identity"
 	sessionclient "bff/internal/bff/infra/grpc/session"
 )
 
@@ -70,6 +72,12 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		sessionclient.NewClient(sessionapi.NewSessionServiceClient(sessionConn)),
 		authzclient.NewClient(authzapi.NewAuthzServiceClient(authzConn)),
 	)
+	identityConn, err := grpc.NewClient(conf.Identity.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("create identity client: %w", err)
+	}
+	defer func() { err = errors.Join(err, identityConn.Close()) }()
+	bootstrap.SetProfileReader(identityclient.NewClient(identityapi.NewIdentityServiceClient(identityConn)))
 	httpServer, err := newHTTPServer(logger, conf, svc, bootstrap)
 	if err != nil {
 		return err

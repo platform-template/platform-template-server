@@ -51,30 +51,7 @@ type ScheduleInput struct {
 }
 
 func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleInput) (*domain.Item, error) {
-	if s.planning == nil || s.planning.Inventory == nil || s.planning.Access == nil || s.planning.Recipes == nil {
-		return nil, errors.New("planning dependencies are not configured")
-	}
-	if err := s.checkMealPlanAccess(ctx, owner, input.PlanID, true); err != nil {
-		return nil, err
-	}
-	if _, err := s.GetPlan(ctx, owner, input.PlanID); err != nil {
-		return nil, err
-	}
-	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := s.planning.Access.CheckResources(checkCtx, owner, "inventory", input.InventoryIDs, "editor"); err != nil {
-		return nil, fmt.Errorf("check inventories: %w", err)
-	}
-	if err := s.planning.Access.CheckResources(
-		checkCtx,
-		owner,
-		"shopping_list",
-		[]uuid.UUID{input.ShoppingListID},
-		"editor",
-	); err != nil {
-		return nil, fmt.Errorf("check shopping list: %w", err)
-	}
-	item, err := s.prepareItem(checkCtx, owner, input)
+	item, err := s.prepareAuthorizedItem(ctx, owner, input)
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +113,33 @@ func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleI
 		return nil, fmt.Errorf("schedule meal item: %w", err)
 	}
 	return item, nil
+}
+
+func (s *Service) prepareAuthorizedItem(
+	ctx context.Context,
+	owner uuid.UUID,
+	input ScheduleInput,
+) (*domain.Item, error) {
+	if s.planning == nil || s.planning.Inventory == nil || s.planning.Access == nil || s.planning.Recipes == nil {
+		return nil, errors.New("planning dependencies are not configured")
+	}
+	if err := s.checkMealPlanAccess(ctx, owner, input.PlanID, true); err != nil {
+		return nil, err
+	}
+	if _, err := s.GetPlan(ctx, owner, input.PlanID); err != nil {
+		return nil, err
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := s.planning.Access.CheckResources(checkCtx, owner, "inventory", input.InventoryIDs, "editor"); err != nil {
+		return nil, fmt.Errorf("check inventories: %w", err)
+	}
+	if err := s.planning.Access.CheckResources(
+		checkCtx, owner, "shopping_list", []uuid.UUID{input.ShoppingListID}, "editor",
+	); err != nil {
+		return nil, fmt.Errorf("check shopping list: %w", err)
+	}
+	return s.prepareItem(checkCtx, owner, input)
 }
 
 func (s *Service) prepareItem(ctx context.Context, owner uuid.UUID, input ScheduleInput) (*domain.Item, error) {

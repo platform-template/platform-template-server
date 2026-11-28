@@ -62,6 +62,18 @@ func TestAuthzGateway(t *testing.T) {
 	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusForbidden)
 	view = decodeJSON[bootstrapView](t, c.expect(ctx, t, user, http.MethodGet, bootstrapPath, nil, 200))
 	require.Empty(t, view.Modules)
+	profilePath := "/bff/api/public/v1/profile"
+	c.expect(ctx, t, systemUser{}, http.MethodGet, profilePath, nil, 401)
+	profile := decodeJSON[struct {
+		UserID    string
+		FirstName string
+		Login     string
+		Email     string
+	}](t, c.expect(ctx, t, user, http.MethodGet, profilePath, nil, 200))
+	require.Equal(t, user.id, profile.UserID)
+	require.Equal(t, "SilverName", profile.FirstName)
+	require.NotEmpty(t, profile.Login)
+	require.NotEmpty(t, profile.Email)
 
 	for _, dependency := range []string{"session-service", "authz-service"} {
 		t.Run(dependency+" unavailable", func(t *testing.T) {

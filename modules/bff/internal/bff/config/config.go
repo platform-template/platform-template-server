@@ -6,14 +6,15 @@ import (
 )
 
 type Env struct {
-	App     App     `envconfig:"app"`
-	GRPC    GRPC    `envconfig:"grpc"`
-	HTTP    HTTP    `envconfig:"http"`
-	Session Session `envconfig:"session"`
-	Authz   Authz   `envconfig:"authz"`
-	MySQL   MySQL   `envconfig:"mysql"`
-	AMQP    AMQP    `envconfig:"amqp"`
-	Relay   Relay   `envconfig:"relay"`
+	App      App      `envconfig:"app"`
+	GRPC     GRPC     `envconfig:"grpc"`
+	HTTP     HTTP     `envconfig:"http"`
+	Session  Session  `envconfig:"session"`
+	Authz    Authz    `envconfig:"authz"`
+	Identity Identity `envconfig:"identity"`
+	MySQL    MySQL    `envconfig:"mysql"`
+	AMQP     AMQP     `envconfig:"amqp"`
+	Relay    Relay    `envconfig:"relay"`
 }
 
 type App struct {
@@ -35,6 +36,10 @@ type Session struct {
 
 type Authz struct {
 	Address string `envconfig:"address" default:"authz-service:8081"`
+}
+
+type Identity struct {
+	Address string `envconfig:"address" default:"identity-service:8081"`
 }
 
 type MySQL struct {
@@ -82,7 +87,7 @@ func (c Env) Validate() error {
 		c.HTTP.Address == "" ||
 		c.GRPC.Address == "" ||
 		c.Session.Address == "" ||
-		c.Authz.Address == "" {
+		c.Authz.Address == "" || c.Identity.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
 	return nil

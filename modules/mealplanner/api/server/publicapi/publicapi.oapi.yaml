@@ -77,6 +77,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/mealItem'}
         '400': {description: Invalid input}
+        '403': {description: Linked resource access denied}
         '404': {description: Plan not found}
     get:
       operationId: listCalendar
@@ -111,6 +112,22 @@ paths:
               schema: {$ref: '#/components/schemas/mealItem'}
         '400': {description: Invalid identifier}
         '404': {description: Plan or item not found}
+    put:
+      operationId: reviseItem
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: revision, in: query, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/itemInput'}
+      responses:
+        '202': {description: Revision accepted; compensation precedes new reservation}
+        '400': {description: Invalid item state or input}
+        '403': {description: Linked resource access denied}
+        '404': {description: Plan or item not found}
+        '409': {description: Conflicting revision or concurrent modification}
     patch:
       operationId: rescheduleItem
       security: [{sessionCookie: []}]
@@ -194,7 +211,7 @@ components:
         shoppingListId: {type: string}
     mealItem:
       type: object
-      required: [id, planId, kind, scheduledAt, state, revision]
+      required: [id, planId, kind, scheduledAt, state, revision, reservationVersion, ingredients, allocations, inventoryIds, shoppingListId]
       properties:
         id: {type: string}
         planId: {type: string}
@@ -202,9 +219,27 @@ components:
         scheduledAt: {type: string, format: date-time}
         state: {type: string}
         revision: {type: string}
+        reservationVersion: {type: integer, format: uint64, minimum: 0}
+        recipeId: {type: string}
+        recipeName: {type: string}
+        recipeDescription: {type: string}
+        recipeInstructions: {type: string}
+        servings: {type: integer, format: int64}
+        inventoryIds: {type: array, items: {type: string}}
+        shoppingListId: {type: string}
+        ingredients: {type: array, items: {$ref: '#/components/schemas/ingredient'}}
+        allocations: {type: array, items: {$ref: '#/components/schemas/allocationLine'}}
         shortages:
           type: array
           items: {$ref: '#/components/schemas/ingredient'}
+    allocationLine:
+      type: object
+      required: [inventoryId, reservationId, productId, quantity]
+      properties:
+        inventoryId: {type: string}
+        reservationId: {type: string}
+        productId: {type: string}
+        quantity: {type: integer, format: int64}
     ingredient:
       type: object
       required: [productId, quantity]

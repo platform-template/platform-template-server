@@ -197,4 +197,5 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 	c.waitJSON(ctx, t, owner, stockPath, func(collected *assert.CollectT, data []byte) {
 		require.Equal(collected, stockView{Quantity: 50, Available: 50}, decodeJSON[stockView](collected, data))
 	})
+	checkMealAuditAndNotifications(ctx, t, c, admin, owner, member, item.ID, demand.ID)
 }

@@ -4,6 +4,18 @@ info:
   title: Bff service public API
   x-api-identifier: bffpublicapi
 paths:
+  /api/public/v1/profile:
+    get:
+      operationId: getProfile
+      security: [{sessionCookie: []}]
+      responses:
+        "200":
+          description: Profile of the current authenticated user
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/profile"}
+        "401": {description: Authentication required}
+        "503": {description: Profile dependency unavailable}
   /api/public/v1/bootstrap:
     get:
       operationId: getBootstrap
@@ -52,6 +64,16 @@ components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
   schemas:
+    profile:
+      type: object
+      required: [userId, firstName, lastName, middleName, login, email]
+      properties:
+        userId: {type: string}
+        firstName: {type: string}
+        lastName: {type: string}
+        middleName: {type: string}
+        login: {type: string}
+        email: {type: string}
     bootstrap:
       type: object
       required: [userId, authenticated, modules, superuser]

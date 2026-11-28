@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	accessapi "access/api/server/internalapi"
+	"mealplanner/internal/mealplanner/domain"
 )
 
 type Client struct {
@@ -66,11 +67,11 @@ func (c *Client) CheckResources(
 	requiredRole string,
 ) error {
 	if userID == uuid.Nil() || len(resourceIDs) == 0 {
-		return fmt.Errorf("invalid access check")
+		return domain.ErrInvalidItem
 	}
 	for _, resourceID := range resourceIDs {
 		if resourceID == uuid.Nil() {
-			return fmt.Errorf("invalid access check")
+			return domain.ErrInvalidItem
 		}
 		response, err := c.api.Check(ctx, &accessapi.CheckRequest{
 			ResourceType: resourceType,
@@ -82,7 +83,7 @@ func (c *Client) CheckResources(
 			return fmt.Errorf("check %s access: %w", resourceType, err)
 		}
 		if response == nil || !response.GetAllowed() {
-			return fmt.Errorf("%s access denied", resourceType)
+			return fmt.Errorf("%s: %w", resourceType, domain.ErrResourceAccessDenied)
 		}
 	}
 	return nil

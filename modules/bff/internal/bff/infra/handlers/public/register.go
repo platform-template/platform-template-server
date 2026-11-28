@@ -73,7 +73,7 @@ func Register(
 
 func bootstrapAuthentication(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/public/v1/bootstrap" && r.URL.Path != "/api/public/v1/navigation" {
+		if r.URL.Path == "/api/public/v1/echo" {
 			next.ServeHTTP(w, r)
 			return
 		}

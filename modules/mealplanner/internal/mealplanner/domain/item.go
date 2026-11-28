@@ -9,9 +9,10 @@ import (
 )
 
 var (
-	ErrInvalidItem       = errors.New("invalid meal item")
-	ErrInvalidTransition = errors.New("invalid meal item transition")
-	ErrItemNotFound      = errors.New("meal item not found")
+	ErrInvalidItem          = errors.New("invalid meal item")
+	ErrInvalidTransition    = errors.New("invalid meal item transition")
+	ErrItemNotFound         = errors.New("meal item not found")
+	ErrResourceAccessDenied = errors.New("linked resource access denied")
 )
 
 type ItemKind string
@@ -76,6 +77,14 @@ type ItemData struct {
 	InventoryCancellationConfirmed bool
 	ShoppingCancellationConfirmed  bool
 	RetryRequested                 bool
+	PendingReplacement             *ItemReplacement `json:",omitempty"`
+}
+
+// ItemReplacement is persisted with the old revision until both participants
+// have compensated it. A purchase never requests a replacement.
+type ItemReplacement struct {
+	ActorID uuid.UUID
+	Data    ItemData
 }
 
 type Item struct{ data ItemData }
@@ -120,6 +129,7 @@ func NewItem(data ItemData) (*Item, error) {
 	data.InventoryCancellationConfirmed = false
 	data.ShoppingCancellationConfirmed = false
 	data.RetryRequested = false
+	data.PendingReplacement = nil
 	data.ReservationVersion = 0
 	data.ScheduledAt = data.ScheduledAt.UTC()
 	return &Item{data: data}, nil
@@ -176,6 +186,9 @@ func RestoreItem(data ItemData) (*Item, error) {
 	item.data.InventoryCancellationConfirmed = data.InventoryCancellationConfirmed
 	item.data.ShoppingCancellationConfirmed = data.ShoppingCancellationConfirmed
 	item.data.RetryRequested = data.RetryRequested
+	if err := item.restoreReplacement(data); err != nil {
+		return nil, err
+	}
 	item.data.State = data.State
 	item.data.ReservationVersion = data.ReservationVersion
 	item.data.Shortages = append([]Ingredient(nil), data.Shortages...)
@@ -202,6 +215,11 @@ func (i *Item) Data() ItemData {
 	data.InventoryIDs = append([]uuid.UUID(nil), data.InventoryIDs...)
 	data.Shortages = append([]Ingredient(nil), data.Shortages...)
 	data.Allocations = append([]AllocationLine(nil), data.Allocations...)
+	if data.PendingReplacement != nil {
+		replacement := *data.PendingReplacement
+		replacement.Data = (&Item{data: replacement.Data}).Data()
+		data.PendingReplacement = &replacement
+	}
 	return data
 }
 
@@ -296,6 +314,7 @@ func (i *Item) CancelRetry() bool {
 		return false
 	}
 	i.data.RetryRequested = false
+	i.data.PendingReplacement = nil
 	return true
 }
 
@@ -303,6 +322,10 @@ func (i *Item) RestartAfterCancellation(nextRevision uuid.UUID) bool {
 	if nextRevision == uuid.Nil() || i.data.State != Cancelling || !i.data.RetryRequested ||
 		!i.data.InventoryCancellationConfirmed || !i.data.ShoppingCancellationConfirmed {
 		return false
+	}
+	if i.data.PendingReplacement != nil {
+		i.data = i.data.PendingReplacement.Data
+		return true
 	}
 	i.data.Revision = nextRevision
 	i.data.State = Planning

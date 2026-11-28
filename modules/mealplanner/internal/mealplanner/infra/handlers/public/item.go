@@ -15,6 +15,32 @@ func mealItemOutput(item *domain.Item) publicapi.MealItem {
 	result := publicapi.MealItem{
 		Id: data.ID.String(), PlanId: data.PlanID.String(), Kind: string(data.Kind), ScheduledAt: data.ScheduledAt,
 		State: string(data.State), Revision: data.Revision.String(),
+		ReservationVersion: data.ReservationVersion, ShoppingListId: data.ShoppingListID.String(),
+		InventoryIds: make([]string, 0, len(data.InventoryIDs)),
+		Ingredients:  make([]publicapi.Ingredient, 0, len(data.Ingredients)),
+		Allocations:  make([]publicapi.AllocationLine, 0, len(data.Allocations)),
+	}
+	if data.Kind == domain.Dish {
+		recipeID := data.RecipeID.String()
+		result.RecipeId = &recipeID
+		result.RecipeName = &data.RecipeName
+		result.RecipeDescription = &data.RecipeDescription
+		result.RecipeInstructions = &data.RecipeInstructions
+		result.Servings = &data.Servings
+	}
+	for _, id := range data.InventoryIDs {
+		result.InventoryIds = append(result.InventoryIds, id.String())
+	}
+	for _, ingredient := range data.Ingredients {
+		result.Ingredients = append(result.Ingredients, publicapi.Ingredient{
+			ProductId: ingredient.ProductID.String(), Quantity: ingredient.Quantity,
+		})
+	}
+	for _, line := range data.Allocations {
+		result.Allocations = append(result.Allocations, publicapi.AllocationLine{
+			InventoryId: line.InventoryID.String(), ReservationId: line.ReservationID.String(),
+			ProductId: line.ProductID.String(), Quantity: line.Quantity,
+		})
 	}
 	if len(data.Shortages) > 0 {
 		result.Shortages = &[]publicapi.Ingredient{}
@@ -45,10 +71,30 @@ func (h handler) ScheduleItem(
 	if !ok || req.Body == nil {
 		return publicapi.ScheduleItem400Response{}, nil
 	}
-	body := *req.Body
-	shoppingID, ok := parsePublicID(body.ShoppingListId)
+	input, ok := parseItemInput(planID, *req.Body)
 	if !ok {
 		return publicapi.ScheduleItem400Response{}, nil
+	}
+	item, err := h.svc.Schedule(ctx, owner, input)
+	if errors.Is(err, domain.ErrPlanNotFound) {
+		return publicapi.ScheduleItem404Response{}, nil
+	}
+	if errors.Is(err, domain.ErrResourceAccessDenied) {
+		return publicapi.ScheduleItem403Response{}, nil
+	}
+	if errors.Is(err, domain.ErrInvalidItem) {
+		return publicapi.ScheduleItem400Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.ScheduleItem201JSONResponse(mealItemOutput(item)), nil
+}
+
+func parseItemInput(planID uuid.UUID, body publicapi.ItemInput) (app.ScheduleInput, bool) {
+	shoppingID, ok := parsePublicID(body.ShoppingListId)
+	if !ok {
+		return app.ScheduleInput{}, false
 	}
 	input := app.ScheduleInput{
 		PlanID:         planID,
@@ -59,20 +105,20 @@ func (h handler) ScheduleItem(
 	for _, raw := range body.InventoryIds {
 		id, ok := parsePublicID(raw)
 		if !ok {
-			return publicapi.ScheduleItem400Response{}, nil
+			return app.ScheduleInput{}, false
 		}
 		input.InventoryIDs = append(input.InventoryIDs, id)
 	}
 	if body.RecipeId != nil {
 		input.RecipeID, ok = parsePublicID(*body.RecipeId)
 		if !ok {
-			return publicapi.ScheduleItem400Response{}, nil
+			return app.ScheduleInput{}, false
 		}
 	}
 	if body.ProductId != nil {
 		input.ProductID, ok = parsePublicID(*body.ProductId)
 		if !ok {
-			return publicapi.ScheduleItem400Response{}, nil
+			return app.ScheduleInput{}, false
 		}
 	}
 	if body.Servings != nil {
@@ -81,17 +127,42 @@ func (h handler) ScheduleItem(
 	if body.Quantity != nil {
 		input.Quantity = *body.Quantity
 	}
-	item, err := h.svc.Schedule(ctx, owner, input)
-	if errors.Is(err, domain.ErrPlanNotFound) {
-		return publicapi.ScheduleItem404Response{}, nil
-	}
-	if errors.Is(err, domain.ErrInvalidItem) {
-		return publicapi.ScheduleItem400Response{}, nil
-	}
+	return input, true
+}
+
+func (h handler) ReviseItem(
+	ctx context.Context,
+	req publicapi.ReviseItemRequestObject,
+) (publicapi.ReviseItemResponseObject, error) {
+	actor, err := authenticatedUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return publicapi.ScheduleItem201JSONResponse(mealItemOutput(item)), nil
+	planID, planOK := parsePublicID(req.PlanId)
+	itemID, itemOK := parsePublicID(req.ItemId)
+	revision, revisionOK := parsePublicID(req.Params.Revision)
+	if !planOK || !itemOK || !revisionOK || req.Body == nil {
+		return publicapi.ReviseItem400Response{}, nil
+	}
+	input, ok := parseItemInput(planID, *req.Body)
+	if !ok {
+		return publicapi.ReviseItem400Response{}, nil
+	}
+	err = h.svc.ReviseItem(ctx, actor, itemID, revision, input)
+	switch {
+	case errors.Is(err, domain.ErrPlanNotFound), errors.Is(err, domain.ErrItemNotFound):
+		return publicapi.ReviseItem404Response{}, nil
+	case errors.Is(err, domain.ErrResourceAccessDenied):
+		return publicapi.ReviseItem403Response{}, nil
+	case errors.Is(err, domain.ErrInvalidItem), errors.Is(err, domain.ErrInvalidTransition):
+		return publicapi.ReviseItem400Response{}, nil
+	case errors.Is(err, domain.ErrConcurrentUpdate):
+		return publicapi.ReviseItem409Response{}, nil
+	case err != nil:
+		return nil, err
+	default:
+		return publicapi.ReviseItem202Response{}, nil
+	}
 }
 
 func (h handler) GetItem(

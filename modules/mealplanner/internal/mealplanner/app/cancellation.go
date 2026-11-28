@@ -176,6 +176,9 @@ func (s *Service) restartAfterCancellation(
 	if !data.RetryRequested || !data.InventoryCancellationConfirmed || !data.ShoppingCancellationConfirmed {
 		return false, nil
 	}
+	if data.PendingReplacement != nil {
+		actor = data.PendingReplacement.ActorID
+	}
 	if !item.RestartAfterCancellation(uuid.New()) {
 		return false, domain.ErrInvalidItem
 	}
