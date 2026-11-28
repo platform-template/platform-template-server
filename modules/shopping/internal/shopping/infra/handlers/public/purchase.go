@@ -3,6 +3,7 @@ package public
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	publicapi "shopping/api/server/publicapi"
 	"shopping/internal/shopping/domain"
@@ -33,13 +34,30 @@ func (h handler) ListPurchases(
 		if purchase.Replenished {
 			status = publicapi.Replenished
 		}
-		result = append(result, publicapi.Purchase{
-			OperationId: purchase.ID.String(),
-			InventoryId: purchase.InventoryID.String(),
-			ProductId:   purchase.ProductID.String(),
-			Quantity:    purchase.Quantity,
-			Status:      status,
-		})
+		output := publicapi.Purchase{
+			OperationId:      purchase.ID.String(),
+			InventoryId:      purchase.InventoryID.String(),
+			ProductId:        purchase.ProductID.String(),
+			Quantity:         purchase.Quantity,
+			Status:           status,
+			AllocationStatus: publicapi.Unknown,
+		}
+		if purchase.AllocationExpected != nil {
+			output.AllocationStatus = publicapi.NotApplicable
+			if *purchase.AllocationExpected {
+				output.AllocationStatus = publicapi.AwaitingAllocation
+			}
+		}
+		if allocation := purchase.Allocation; allocation != nil {
+			output.AllocationStatus = publicapi.Resolved
+			output.ReservedQuantity = &allocation.ReservedQuantity
+			output.AllocationVersion = &allocation.ResultVersion
+			if allocation.ReservationID != uuid.Nil() {
+				id := allocation.ReservationID.String()
+				output.ReservationId = &id
+			}
+		}
+		result = append(result, output)
 	}
 	return publicapi.ListPurchases200JSONResponse{Purchases: result}, nil
 }

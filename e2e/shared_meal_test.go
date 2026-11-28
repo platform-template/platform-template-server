@@ -30,13 +30,35 @@ type stockView struct {
 	Available        int64
 }
 type mealView struct {
-	ID        string
-	Revision  string
-	State     string
-	Shortages []struct {
+	ID                 string
+	Revision           string
+	State              string
+	ReservationVersion uint64
+	Allocations        []allocationView
+	Shortages          []struct {
 		ProductID string
 		Quantity  int64
 	}
+}
+type allocationView struct {
+	ReservationID string
+	InventoryID   string
+	ProductID     string
+	Quantity      int64
+}
+type purchaseView struct {
+	OperationID       string
+	InventoryID       string
+	ProductID         string
+	Quantity          int64
+	Status            string
+	AllocationStatus  string
+	ReservedQuantity  *int64
+	AllocationVersion *uint64
+	ReservationID     string
+}
+type purchaseHistoryView struct {
+	Purchases []purchaseView
 }
 type demandView struct {
 	ID        string
@@ -119,11 +141,16 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 		"inventoryIds": []string{inventory}, "shoppingListId": list,
 	}, 201))
 	itemPath := planPath + "/items/" + item.ID
+	var original allocationView
 	c.waitJSON(ctx, t, owner, itemPath, func(collected *assert.CollectT, data []byte) {
 		actual := decodeJSON[mealView](collected, data)
 		require.Equal(collected, "missing", actual.State)
 		require.Len(collected, actual.Shortages, 1)
 		require.EqualValues(collected, 400, actual.Shortages[0].Quantity)
+		require.Len(collected, actual.Allocations, 1)
+		original = actual.Allocations[0]
+		require.EqualValues(collected, 600, original.Quantity)
+		require.EqualValues(collected, 1, actual.ReservationVersion)
 	})
 	c.waitJSON(ctx, t, owner, stockPath, func(collected *assert.CollectT, data []byte) {
 		require.Equal(
@@ -142,8 +169,10 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 		demand = actual.Demands[0]
 	})
 	purchasePath := demandPath + "/" + demand.ID + "/purchases"
+	operations := make(map[string]int64)
 	for _, quantity := range []int{250, 200} {
 		input := map[string]any{"operationId": uuid.NewString(), "inventoryId": inventory, "quantity": quantity}
+		operations[input["operationId"].(string)] = int64(quantity)
 		c.expect(ctx, t, member, http.MethodPost, purchasePath, input, 202)
 		// An identical operation is idempotent across Shopping and Inventory.
 		c.expect(ctx, t, member, http.MethodPost, purchasePath, input, 202)
@@ -162,11 +191,16 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 			})
 		}
 	}
+	var ready mealView
 	c.waitJSON(ctx, t, owner, itemPath, func(collected *assert.CollectT, data []byte) {
 		actual := decodeJSON[mealView](collected, data)
 		require.Equal(collected, "ready", actual.State)
 		require.Equal(collected, item.Revision, actual.Revision)
 		require.Empty(collected, actual.Shortages)
+		require.EqualValues(collected, 3, actual.ReservationVersion)
+		require.Len(collected, actual.Allocations, 3)
+		require.Contains(collected, actual.Allocations, original)
+		ready = actual
 	})
 	c.waitJSON(ctx, t, member, stockPath, func(collected *assert.CollectT, data []byte) {
 		require.Equal(
@@ -176,19 +210,34 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 		)
 	})
 	c.waitJSON(ctx, t, member, purchasePath, func(collected *assert.CollectT, data []byte) {
-		history := decodeJSON[struct {
-			Purchases []struct {
-				Quantity int64
-				Status   string
-			}
-		}](collected, data)
+		history := decodeJSON[purchaseHistoryView](collected, data)
 		require.Len(collected, history.Purchases, 2)
-		var quantity int64
+		var quantity, reserved int64
+		seen := make(map[string]bool)
 		for _, purchase := range history.Purchases {
 			require.Equal(collected, "replenished", purchase.Status)
+			require.Equal(collected, "resolved", purchase.AllocationStatus)
+			require.NotNil(collected, purchase.ReservedQuantity)
+			require.NotNil(collected, purchase.AllocationVersion)
+			require.Equal(collected, operations[purchase.OperationID], purchase.Quantity)
+			require.NotEmpty(collected, purchase.ReservationID)
+			require.False(collected, seen[purchase.ReservationID])
+			seen[purchase.ReservationID] = true
+			want, version := int64(250), uint64(2)
+			if purchase.Quantity == 200 {
+				want, version = 150, 3
+			}
+			require.Equal(collected, want, *purchase.ReservedQuantity)
+			require.Equal(collected, version, *purchase.AllocationVersion)
+			require.Contains(collected, ready.Allocations, allocationView{
+				ReservationID: purchase.ReservationID, InventoryID: inventory,
+				ProductID: product, Quantity: want,
+			})
 			quantity += purchase.Quantity
+			reserved += *purchase.ReservedQuantity
 		}
 		require.EqualValues(collected, 450, quantity)
+		require.EqualValues(collected, 400, reserved)
 	})
 	c.expect(ctx, t, member, http.MethodPost, itemPath+"/completion", nil, 204)
 	c.waitJSON(ctx, t, owner, itemPath, func(collected *assert.CollectT, data []byte) {

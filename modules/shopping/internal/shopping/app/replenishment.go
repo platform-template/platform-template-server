@@ -19,3 +19,12 @@ func (s *Service) ConfirmReplenishment(ctx context.Context, replenishment domain
 	}
 	return nil
 }
+
+func (s *Service) ResolvePurchaseAllocation(ctx context.Context, resolution domain.PurchaseResolution) error {
+	if !resolution.Valid() {
+		return domain.ErrInvalidPurchase
+	}
+	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		return p.Purchase(ctx).ResolveAllocation(resolution)
+	})
+}

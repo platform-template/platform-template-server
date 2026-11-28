@@ -16,6 +16,15 @@ func (r *allocationRepository) Extend(
 	inventoryIDs []uuid.UUID,
 	requirements []domain.ReservationItem,
 ) (domain.AllocationResult, bool, error) {
+	return r.extend(operationID, inventoryIDs, requirements, nil)
+}
+
+func (r *allocationRepository) extend(
+	operationID uuid.UUID,
+	inventoryIDs []uuid.UUID,
+	requirements []domain.ReservationItem,
+	purchase *domain.PurchaseAllocation,
+) (domain.AllocationResult, bool, error) {
 	if operationID == uuid.Nil() {
 		return domain.AllocationResult{}, false, domain.ErrInvalidAllocation
 	}
@@ -39,6 +48,9 @@ func (r *allocationRepository) Extend(
 		return domain.AllocationResult{}, false, err
 	}
 
+	if purchase != nil {
+		stocks = purchaseStocks(stocks, purchase)
+	}
 	additional, err := domain.DistributePartial(request.Inventories, current.Shortages, stocks)
 	if err != nil {
 		return domain.AllocationResult{}, false, err
@@ -117,6 +129,19 @@ func (r *allocationRepository) Extend(
 	}
 
 	return current, true, nil
+}
+
+// Stock is fungible. Attribute only the new quantity reserved in the purchased
+// product and inventory, capped by the amount of that purchase.
+func purchaseStocks(stocks []domain.Stock, purchase *domain.PurchaseAllocation) []domain.Stock {
+	for _, stock := range stocks {
+		if stock.InventoryID == purchase.InventoryID && stock.ProductID == purchase.ProductID {
+			stock.Quantity = min(stock.Available(), purchase.Quantity)
+			stock.ReservedQuantity = 0
+			return []domain.Stock{stock}
+		}
+	}
+	return nil
 }
 
 func (r *allocationRepository) lockStocks(

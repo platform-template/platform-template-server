@@ -98,6 +98,13 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 	require.EqualValues(t, 400, actual.Demands[0].Remaining)
 	require.Equal(t, stockView{Quantity: 600, ReservedQuantity: 600},
 		decodeJSON[stockView](t, c.expect(ctx, t, owner, http.MethodGet, stockPath, nil, 200)))
+	history := decodeJSON[purchaseHistoryView](t, c.expect(ctx, t, member, http.MethodGet, purchasePath, nil, 200))
+	require.Len(t, history.Purchases, 2)
+	for _, purchase := range history.Purchases {
+		require.Equal(t, "pending", purchase.Status)
+		require.Equal(t, "awaiting_allocation", purchase.AllocationStatus)
+		require.Nil(t, purchase.ReservedQuantity)
+	}
 
 	// An accepted purchase is a durable business operation even if its actor
 	// loses resource permissions while delivery is delayed.
@@ -122,6 +129,21 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 	c.waitJSON(ctx, t, owner, stockPath, func(collected *assert.CollectT, data []byte) {
 		require.Equal(collected, stockView{Quantity: 1050, ReservedQuantity: 1000, Available: 50},
 			decodeJSON[stockView](collected, data))
+	})
+	c.waitJSON(ctx, t, owner, purchasePath, func(collected *assert.CollectT, data []byte) {
+		history := decodeJSON[purchaseHistoryView](collected, data)
+		require.Len(collected, history.Purchases, 2)
+		var reserved int64
+		for _, purchase := range history.Purchases {
+			require.Equal(collected, "replenished", purchase.Status)
+			require.Equal(collected, "resolved", purchase.AllocationStatus)
+			require.NotNil(collected, purchase.ReservedQuantity)
+			require.LessOrEqual(collected, *purchase.ReservedQuantity, purchase.Quantity)
+			require.NotEmpty(collected, purchase.ReservationID)
+			reserved += *purchase.ReservedQuantity
+		}
+		require.EqualValues(collected, 400, reserved)
+		require.NotEqual(collected, history.Purchases[0].ReservationID, history.Purchases[1].ReservationID)
 	})
 	c.expect(ctx, t, owner, http.MethodPost, itemPath+"/completion", nil, 204)
 	c.waitJSON(ctx, t, owner, itemPath, func(collected *assert.CollectT, data []byte) {
@@ -182,5 +204,15 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 			}
 		}
 		require.Fail(collected, "cancelled demand missing")
+	})
+	c.waitJSON(ctx, t, owner, nextPurchasePath, func(collected *assert.CollectT, data []byte) {
+		history := decodeJSON[purchaseHistoryView](collected, data)
+		require.Len(collected, history.Purchases, 1)
+		purchase := history.Purchases[0]
+		require.Equal(collected, "replenished", purchase.Status)
+		require.Equal(collected, "resolved", purchase.AllocationStatus)
+		require.NotNil(collected, purchase.ReservedQuantity)
+		require.Zero(collected, *purchase.ReservedQuantity)
+		require.Empty(collected, purchase.ReservationID)
 	})
 }

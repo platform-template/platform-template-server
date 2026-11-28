@@ -21,6 +21,7 @@ type shortageRecorder interface {
 	RecordShortages(context.Context, app.AllocationResult) error
 	CancelShortages(context.Context, uuid.UUID, uuid.UUID, domain.Source) error
 	ConfirmReplenishment(context.Context, domain.Replenishment) error
+	ResolvePurchaseAllocation(context.Context, domain.PurchaseResolution) error
 }
 type handler struct {
 	logger  *slog.Logger
@@ -54,25 +55,10 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		return nil
 	}
 	if envelope.Producer() == inventoryProducer && envelope.Type() == "StockReplenished" {
-		var payload inventoryevents.StockReplenished
-		if err := envelope.UnmarshalPayload(&payload); err != nil {
-			return err
-		}
-		purchaseID, err := parseID(payload.GetOperationId())
-		if err != nil {
-			return err
-		}
-		inventoryID, err := parseID(payload.GetInventoryId())
-		if err != nil {
-			return err
-		}
-		productID, err := parseID(payload.GetProductId())
-		if err != nil {
-			return err
-		}
-		return h.service.ConfirmReplenishment(ctx, domain.Replenishment{
-			OperationID: purchaseID, InventoryID: inventoryID, ProductID: productID, Quantity: payload.GetQuantity(),
-		})
+		return h.confirmReplenishment(ctx, envelope)
+	}
+	if envelope.Producer() == inventoryProducer && envelope.Type() == "PurchaseAllocationResolved" {
+		return h.resolvePurchase(ctx, envelope)
 	}
 	if envelope.Producer() != inventoryProducer || envelope.Type() != "AllocationCompleted" {
 		return fmt.Errorf("unsupported event %s.%s", envelope.Producer(), envelope.Type())

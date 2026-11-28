@@ -18,6 +18,8 @@ message MealPlanningRequested {
  string shopping_list_id = 6;
  repeated MealIngredient ingredients = 7;
  bool extend_reservation = 8;
+ string replenishment_operation_id = 9;
+ bool skip_replenishment_allocation = 10;
 }
 
 message MealCancellationRequested {

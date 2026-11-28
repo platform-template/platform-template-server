@@ -192,12 +192,14 @@ func (s *Service) ConfirmPurchase(
 		if demand == nil {
 			return domain.ErrInvalidDemand
 		}
+		allocationExpected := demand.Data().Source != nil
 		data := domain.PurchaseData{
-			ID:          purchaseID,
-			DemandID:    demandID,
-			ProductID:   demand.Data().ProductID,
-			InventoryID: inventoryID,
-			Quantity:    quantity,
+			AllocationExpected: &allocationExpected,
+			ID:                 purchaseID,
+			DemandID:           demandID,
+			ProductID:          demand.Data().ProductID,
+			InventoryID:        inventoryID,
+			Quantity:           quantity,
 		}
 		purchase, err = domain.NewPurchase(data)
 		if err != nil {

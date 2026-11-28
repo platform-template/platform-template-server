@@ -10,12 +10,7 @@ import (
 	"inventory/internal/inventory/infra/mysql"
 )
 
-type MealPurchaseSource struct {
-	ShoppingListID uuid.UUID
-	PlanID         uuid.UUID
-	ItemID         uuid.UUID
-	Revision       uuid.UUID
-}
+type MealPurchaseSource = domain.MealPurchaseSource
 
 func (s *Service) ReplenishStock(
 	ctx context.Context,
@@ -23,13 +18,8 @@ func (s *Service) ReplenishStock(
 	quantity int64,
 	source *MealPurchaseSource,
 ) error {
-	if source != nil {
-		if source.ShoppingListID == uuid.Nil() ||
-			source.PlanID == uuid.Nil() ||
-			source.ItemID == uuid.Nil() ||
-			source.Revision == uuid.Nil() {
-			return domain.ErrInvalidAllocation
-		}
+	if source != nil && !source.Valid() {
+		return domain.ErrInvalidAllocation
 	}
 
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
@@ -38,8 +28,14 @@ func (s *Service) ReplenishStock(
 		}
 
 		changed, err := p.Stock(ctx).Replenish(operationID, inventoryID, productID, quantity)
-		if err != nil || !changed {
+		if err != nil {
 			return err
+		}
+		if err := p.Allocation(ctx).BindPurchase(operationID, source, changed); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
 		}
 
 		actorID := ""
@@ -66,9 +62,14 @@ func (s *Service) ReplenishStock(
 
 		if source != nil {
 			replenished.ShoppingListId = source.ShoppingListID.String()
-			replenished.MealPlanId = source.PlanID.String()
-			replenished.MealItemId = source.ItemID.String()
-			replenished.Revision = source.Revision.String()
+			if source.Automatic() {
+				replenished.MealPlanId = source.PlanID.String()
+				replenished.MealItemId = source.ItemID.String()
+				replenished.Revision = source.Revision.String()
+			}
+			if source.DemandID != uuid.Nil() {
+				replenished.DemandId = source.DemandID.String()
+			}
 		}
 
 		return s.dispatcherFactory.NewDispatcher(ctx).Dispatch(replenished)

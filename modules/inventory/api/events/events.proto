@@ -109,4 +109,20 @@ message StockReplenished {
   string meal_plan_id = 7;
   string meal_item_id = 8;
   string revision = 9;
+  string demand_id = 10;
+}
+
+message PurchaseAllocationResolved {
+  string operation_id = 1;
+  string demand_id = 2;
+  string shopping_list_id = 3;
+  string revision = 4;
+  string inventory_id = 5;
+  string product_id = 6;
+  int64 quantity = 7;
+  int64 reserved_quantity = 8;
+  uint64 result_version = 9;
+  string reservation_id = 10;
+  string meal_plan_id = 11;
+  string meal_item_id = 12;
 }

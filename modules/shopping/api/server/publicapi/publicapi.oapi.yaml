@@ -184,13 +184,17 @@ components:
         quantity: {type: integer, format: int64, minimum: 1}
     purchase:
       type: object
-      required: [operationId, inventoryId, productId, quantity, status]
+      required: [operationId, inventoryId, productId, quantity, status, allocationStatus]
       properties:
         operationId: {type: string}
         inventoryId: {type: string}
         productId: {type: string}
         quantity: {type: integer, format: int64}
         status: {type: string, enum: [pending, replenished]}
+        allocationStatus: {type: string, description: 'Independent historical reservation attribution status', enum: [unknown, not_applicable, awaiting_allocation, resolved]}
+        reservedQuantity: {type: integer, format: int64, minimum: 0}
+        allocationVersion: {type: integer, format: uint64, minimum: 0}
+        reservationId: {type: string}
     shoppingDemand:
       type: object
       required: [id, productId, required, purchased, remaining, automatic, pending, cancelled]

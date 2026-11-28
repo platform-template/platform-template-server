@@ -56,44 +56,47 @@ func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) 
 		return fmt.Errorf("encode allocation identity: %w", err)
 	}
 	hash := sha256.Sum256(data)
+	// A duplicate INSERT followed by SELECT FOR UPDATE upgrades a shared lock
+	// and can deadlock concurrent extensions. Acquire the exclusive lock with
+	// an upsert instead. The zero hash is a transaction-local insertion marker.
+	var unbound [32]byte
 	_, err = r.client.ExecContext(
 		r.ctx,
 		"allocation.bind_identity",
-		`INSERT INTO allocation_identities (revision,identity_hash) VALUES (?, ?)`,
+		`INSERT INTO allocation_identities (revision,identity_hash) VALUES (?, ?)
+		 ON DUPLICATE KEY UPDATE revision = allocation_identities.revision`,
 		identity.Revision[:],
-		hash[:],
+		unbound[:],
 	)
-	var mysqlErr *driver.MySQLError
-	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
-		var existing []byte
-		if err := r.client.QueryRowContext(r.ctx, "allocation.get_identity", `SELECT identity_hash FROM allocation_identities WHERE revision = ? FOR UPDATE`, identity.Revision[:]).
-			Scan(&existing); err != nil {
-			return fmt.Errorf("get allocation identity: %w", err)
-		}
-		if bytes.Equal(existing, hash[:]) {
-			return nil
-		}
-		// A legacy hash can only be upgraded when the original actor is known.
-		if !bytes.Equal(existing, legacyHash[:]) {
-			return domain.ErrAllocationConflict
-		}
-		_, err := r.client.ExecContext(r.ctx, "allocation.upgrade_identity",
-			`UPDATE allocation_identities SET identity_hash = ? WHERE revision = ?`, hash[:], identity.Revision[:])
-		return err
-	}
 	if err != nil {
 		return fmt.Errorf("bind allocation identity: %w", err)
 	}
-	var existingID []byte
-	err = r.client.QueryRowContext(r.ctx, "allocation.check_legacy", `SELECT id FROM allocation_operations WHERE id = ? FOR UPDATE`, identity.Revision[:]).
-		Scan(&existingID)
-	if errors.Is(err, sql.ErrNoRows) {
+	var existing []byte
+	if err := r.client.QueryRowContext(r.ctx, "allocation.get_identity",
+		`SELECT identity_hash FROM allocation_identities WHERE revision = ? FOR UPDATE`, identity.Revision[:]).
+		Scan(&existing); err != nil {
+		return fmt.Errorf("get allocation identity: %w", err)
+	}
+	if bytes.Equal(existing, hash[:]) {
 		return nil
 	}
-	if err != nil {
-		return fmt.Errorf("check existing allocation: %w", err)
+	if bytes.Equal(existing, unbound[:]) {
+		var existingID []byte
+		err := r.client.QueryRowContext(r.ctx, "allocation.check_legacy",
+			`SELECT id FROM allocation_operations WHERE id = ? FOR UPDATE`, identity.Revision[:]).Scan(&existingID)
+		if err == nil {
+			return domain.ErrAllocationIdentityMissing
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("check existing allocation: %w", err)
+		}
+	} else if !bytes.Equal(existing, legacyHash[:]) {
+		// A legacy hash can only be upgraded when the original actor is known.
+		return domain.ErrAllocationConflict
 	}
-	return domain.ErrAllocationIdentityMissing
+	_, err = r.client.ExecContext(r.ctx, "allocation.upgrade_identity",
+		`UPDATE allocation_identities SET identity_hash = ? WHERE revision = ?`, hash[:], identity.Revision[:])
+	return err
 }
 
 type allocationRequest struct {

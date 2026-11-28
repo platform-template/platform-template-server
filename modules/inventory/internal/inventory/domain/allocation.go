@@ -110,6 +110,13 @@ type AllocationIdentity struct {
 
 type AllocationRepository interface {
 	BindIdentity(identity AllocationIdentity) error
+	BindPurchase(operationID uuid.UUID, source *MealPurchaseSource, created bool) error
+	ExtendForPurchase(
+		identity AllocationIdentity,
+		requirements []ReservationItem,
+		operationID uuid.UUID,
+		skip bool,
+	) (AllocationResult, *PurchaseAllocation, error)
 
 	Allocate(
 		operationID uuid.UUID,

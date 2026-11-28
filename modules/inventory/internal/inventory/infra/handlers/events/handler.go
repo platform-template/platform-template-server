@@ -92,12 +92,19 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		return err
 	}
 	request := app.MealAllocation{
-		PlanID:         plan,
-		ItemID:         item,
-		Revision:       revision,
-		ActorID:        actor,
-		ShoppingListID: shopping,
-		Extend:         payload.ExtendReservation,
+		PlanID:                      plan,
+		ItemID:                      item,
+		Revision:                    revision,
+		ActorID:                     actor,
+		ShoppingListID:              shopping,
+		Extend:                      payload.ExtendReservation,
+		SkipReplenishmentAllocation: payload.SkipReplenishmentAllocation,
+	}
+	if payload.ReplenishmentOperationId != "" {
+		request.ReplenishmentOperationID, err = eventID(payload.ReplenishmentOperationId)
+		if err != nil || !request.Extend {
+			return domain.ErrInvalidAllocation
+		}
 	}
 	for _, raw := range payload.InventoryIds {
 		id, err := eventID(raw)
@@ -166,7 +173,18 @@ func mealPurchaseSource(payload *shoppingevents.PurchaseConfirmed) (*app.MealPur
 	if payload.MealPlanId == "" &&
 		payload.MealItemId == "" &&
 		payload.Revision == "" {
-		return nil, nil
+		if payload.DemandId == "" {
+			return nil, nil
+		}
+		demand, err := eventID(payload.DemandId)
+		if err != nil {
+			return nil, err
+		}
+		list, err := eventID(payload.ShoppingListId)
+		if err != nil {
+			return nil, err
+		}
+		return &app.MealPurchaseSource{ShoppingListID: list, DemandID: demand}, nil
 	}
 
 	planID, err := eventID(payload.MealPlanId)
@@ -189,12 +207,19 @@ func mealPurchaseSource(payload *shoppingevents.PurchaseConfirmed) (*app.MealPur
 		return nil, err
 	}
 
-	return &app.MealPurchaseSource{
+	source := &app.MealPurchaseSource{
 		ShoppingListID: shoppingListID,
 		PlanID:         planID,
 		ItemID:         itemID,
 		Revision:       revision,
-	}, nil
+	}
+	if payload.DemandId != "" {
+		source.DemandID, err = eventID(payload.DemandId)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return source, nil
 }
 
 func (h *handler) complete(ctx context.Context, envelope event.Envelope) error {

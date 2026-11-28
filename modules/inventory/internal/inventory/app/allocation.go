@@ -12,14 +12,16 @@ import (
 )
 
 type MealAllocation struct {
-	PlanID         uuid.UUID
-	ItemID         uuid.UUID
-	Revision       uuid.UUID
-	ActorID        uuid.UUID
-	ShoppingListID uuid.UUID
-	InventoryIDs   []uuid.UUID
-	Items          []domain.ReservationItem
-	Extend         bool
+	PlanID                      uuid.UUID
+	ItemID                      uuid.UUID
+	Revision                    uuid.UUID
+	ActorID                     uuid.UUID
+	ShoppingListID              uuid.UUID
+	InventoryIDs                []uuid.UUID
+	Items                       []domain.ReservationItem
+	Extend                      bool
+	ReplenishmentOperationID    uuid.UUID
+	SkipReplenishmentAllocation bool
 }
 
 func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) error {
@@ -29,12 +31,6 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		return domain.ErrInvalidAllocation
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		if err := requireInventories(ctx, p, request.InventoryIDs); err != nil {
-			return err
-		}
-		if err := requireAllocationProducts(ctx, p, request.Items); err != nil {
-			return err
-		}
 		identity := domain.AllocationIdentity{
 			Revision:       request.Revision,
 			ActorID:        request.ActorID,
@@ -43,17 +39,7 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 			ShoppingListID: request.ShoppingListID,
 			InventoryIDs:   request.InventoryIDs,
 		}
-		if err := p.Allocation(ctx).BindIdentity(identity); err != nil {
-			return err
-		}
-		var result domain.AllocationResult
-		var changed bool
-		var err error
-		if request.Extend {
-			result, changed, err = p.Allocation(ctx).Extend(request.Revision, request.InventoryIDs, request.Items)
-		} else {
-			result, changed, err = p.Allocation(ctx).Allocate(request.Revision, request.InventoryIDs, request.Items)
-		}
+		result, changed, err := s.allocate(ctx, p, request, identity)
 		if errors.Is(err, domain.ErrAllocationCancelled) ||
 			(request.Extend && errors.Is(err, domain.ErrReservationConsumed)) {
 			return nil
@@ -95,6 +81,66 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		return fmt.Errorf("allocate meal: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) allocate(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	request MealAllocation,
+	identity domain.AllocationIdentity,
+) (domain.AllocationResult, bool, error) {
+	if request.SkipReplenishmentAllocation && request.ReplenishmentOperationID == uuid.Nil() {
+		return domain.AllocationResult{}, false, domain.ErrInvalidAllocation
+	}
+	if !request.SkipReplenishmentAllocation {
+		if err := requireInventories(ctx, p, request.InventoryIDs); err != nil {
+			return domain.AllocationResult{}, false, err
+		}
+		if err := requireAllocationProducts(ctx, p, request.Items); err != nil {
+			return domain.AllocationResult{}, false, err
+		}
+		if err := p.Allocation(ctx).BindIdentity(identity); err != nil {
+			return domain.AllocationResult{}, false, err
+		}
+	}
+	switch {
+	case request.ReplenishmentOperationID != uuid.Nil():
+		if !request.Extend {
+			return domain.AllocationResult{}, false, domain.ErrInvalidAllocation
+		}
+		result, purchase, err := p.Allocation(ctx).ExtendForPurchase(
+			identity, request.Items, request.ReplenishmentOperationID, request.SkipReplenishmentAllocation,
+		)
+		if err != nil || purchase == nil {
+			return domain.AllocationResult{}, false, err
+		}
+		if err := s.dispatchPurchaseAllocation(ctx, purchase); err != nil {
+			return domain.AllocationResult{}, false, err
+		}
+		return result, result.ResultVersion != 0, nil
+	case request.Extend:
+		return p.Allocation(ctx).Extend(request.Revision, request.InventoryIDs, request.Items)
+	default:
+		return p.Allocation(ctx).Allocate(request.Revision, request.InventoryIDs, request.Items)
+	}
+}
+
+func (s *Service) dispatchPurchaseAllocation(ctx context.Context, purchase *domain.PurchaseAllocation) error {
+	payload := &inventoryevents.PurchaseAllocationResolved{
+		OperationId: purchase.OperationID.String(), DemandId: purchase.Source.DemandID.String(),
+		MealPlanId: purchase.Source.PlanID.String(), MealItemId: purchase.Source.ItemID.String(),
+		ShoppingListId: purchase.Source.ShoppingListID.String(), Revision: purchase.Source.Revision.String(),
+		InventoryId: purchase.InventoryID.String(), ProductId: purchase.ProductID.String(),
+		Quantity: purchase.Quantity, ReservedQuantity: purchase.ReservedQuantity, ResultVersion: purchase.ResultVersion,
+	}
+	if purchase.ReservationID != uuid.Nil() {
+		payload.ReservationId = purchase.ReservationID.String()
+	}
+	if s.dispatcherFactory == nil {
+		return errors.New("inventory event dispatcher is not configured")
+	}
+	// AllocationCompleted already audits changes to reservations.
+	return s.dispatcherFactory.NewDispatcher(ctx).Dispatch(payload)
 }
 
 func requireInventories(

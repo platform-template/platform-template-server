@@ -193,4 +193,5 @@ type PurchaseRepository interface {
 	Create(listID uuid.UUID, purchase *Purchase) (bool, error)
 	List(listID, demandID uuid.UUID) ([]PurchaseData, error)
 	MarkReplenished(Replenishment) error
+	ResolveAllocation(PurchaseResolution) error
 }

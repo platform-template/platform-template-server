@@ -36,6 +36,7 @@ func testPurchaseInbox(
 	planID := uuid.New()
 	itemID := uuid.New()
 	revision := uuid.New()
+	demandID := uuid.New()
 
 	inventory, err := service.CreateOwnedInventory(ctx, papichID, "Холодос Величайшего")
 	require.NoError(t, err)
@@ -55,6 +56,7 @@ func testPurchaseInbox(
 		MealPlanId:     planID.String(),
 		MealItemId:     itemID.String(),
 		Revision:       revision.String(),
+		DemandId:       demandID.String(),
 	})
 	require.NoError(t, err)
 
@@ -113,6 +115,12 @@ func testPurchaseInbox(
 		purchaseID[:],
 	).Scan(&replenishmentCount))
 	require.Zero(t, replenishmentCount)
+	var sourceCount int
+	require.NoError(t, client.QueryRowContext(
+		ctx, "test.purchase.sources",
+		`SELECT COUNT(*) FROM meal_purchase_sources WHERE operation_id = ?`, purchaseID[:],
+	).Scan(&sourceCount))
+	require.Zero(t, sourceCount)
 
 	wrapped, err = handler.WithInbox(base, unit, consumer)
 	require.NoError(t, err)
@@ -157,6 +165,7 @@ func testPurchaseInbox(
 	require.Equal(t, planID.String(), replenished.MealPlanId)
 	require.Equal(t, itemID.String(), replenished.MealItemId)
 	require.Equal(t, revision.String(), replenished.Revision)
+	require.Equal(t, demandID.String(), replenished.DemandId)
 
 	require.NoError(t, client.QueryRowContext(
 		ctx,
@@ -174,4 +183,10 @@ func testPurchaseInbox(
 		purchaseID[:],
 	).Scan(&replenishmentCount))
 	require.Equal(t, 1, replenishmentCount)
+	require.NoError(t, client.QueryRowContext(
+		ctx, "test.purchase.sources",
+		`SELECT COUNT(*) FROM meal_purchase_sources WHERE operation_id = ? AND demand_id = ?`,
+		purchaseID[:], demandID[:],
+	).Scan(&sourceCount))
+	require.Equal(t, 1, sourceCount)
 }

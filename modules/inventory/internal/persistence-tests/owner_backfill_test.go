@@ -25,9 +25,8 @@ func TestHistoricalOwnersAreBackfilledAtomically(t *testing.T) {
 	inventory, err := newService().CreateOwnedInventory(ctx, owner, "Холодос Величайшего")
 	require.NoError(t, err)
 	id := inventory.ID()
-	all := migrations.Database(client)
 	// Replaying the migration simulates data from before Access was introduced.
-	require.NoError(t, all[len(all)-1].Up(ctx))
+	require.NoError(t, migrations.Version1795862743(client).Up(ctx))
 
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), inventorymysql.NewRepositoryProvider)
 	failure := errors.New("outbox write failed")

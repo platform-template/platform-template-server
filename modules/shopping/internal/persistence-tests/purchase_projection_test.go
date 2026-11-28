@@ -56,9 +56,36 @@ func testPurchaseProjectionOrdering(ctx context.Context, t *testing.T, service *
 				require.Equal(t, shortage, demands[0].Remaining())
 			}
 			assertProjection(400, 450)
+			resolution := domain.PurchaseResolution{
+				Replenishment: first,
+				Allocation: domain.PurchaseAllocation{
+					ReservedQuantity: 250, ResultVersion: 2, ReservationID: uuid.New(),
+				},
+			}
+			resolution.DemandID = demandID
+			resolution.ListID = list.ID()
+			resolution.Source = &result.Source
+			bad := resolution
+			bad.Allocation.ReservedQuantity = 251
+			require.ErrorIs(t, service.ResolvePurchaseAllocation(ctx, bad), domain.ErrInvalidPurchase)
+			bad = resolution
+			bad.OperationID = uuid.New()
+			require.ErrorIs(t, service.ResolvePurchaseAllocation(ctx, bad), domain.ErrDemandConflict)
+			bad = resolution
+			bad.DemandID = uuid.New()
+			require.ErrorIs(t, service.ResolvePurchaseAllocation(ctx, bad), domain.ErrDemandConflict)
+			bad = resolution
+			wrongSource := result.Source
+			wrongSource.Revision = uuid.New()
+			bad.Source = &wrongSource
+			require.ErrorIs(t, service.ResolvePurchaseAllocation(ctx, bad), domain.ErrDemandConflict)
 			if replenishFirst {
 				require.NoError(t, service.ConfirmReplenishment(ctx, first))
+				require.NoError(t, service.ResolvePurchaseAllocation(ctx, resolution))
 				assertProjection(400, 200)
+			} else {
+				require.NoError(t, service.ResolvePurchaseAllocation(ctx, resolution))
+				assertProjection(400, 450)
 			}
 			partial := result
 			partial.Version = 2
@@ -69,6 +96,10 @@ func testPurchaseProjectionOrdering(ctx context.Context, t *testing.T, service *
 				require.NoError(t, service.ConfirmReplenishment(ctx, first))
 			}
 			assertProjection(150, 200)
+			require.NoError(t, service.ResolvePurchaseAllocation(ctx, resolution))
+			bad = resolution
+			bad.Allocation.ReservedQuantity = 249
+			require.ErrorIs(t, service.ResolvePurchaseAllocation(ctx, bad), domain.ErrDemandConflict)
 
 			final := result
 			final.Version = 3
@@ -79,6 +110,27 @@ func testPurchaseProjectionOrdering(ctx context.Context, t *testing.T, service *
 			require.NoError(t, service.ConfirmReplenishment(ctx, second))
 			require.NoError(t, service.ConfirmReplenishment(ctx, second))
 			assertProjection(0, 0)
+			secondResolution := resolution
+			secondResolution.Replenishment = second
+			secondResolution.DemandID = demandID
+			secondResolution.ListID = list.ID()
+			secondResolution.Source = &result.Source
+			secondResolution.Allocation = domain.PurchaseAllocation{
+				ReservedQuantity: 150, ResultVersion: 3, ReservationID: uuid.New(),
+			}
+			require.NoError(t, service.ResolvePurchaseAllocation(ctx, secondResolution))
+			history, err := service.ListPurchases(ctx, owner, list.ID(), demandID)
+			require.NoError(t, err)
+			require.Len(t, history, 2)
+			for _, purchase := range history {
+				require.True(t, purchase.Replenished)
+				require.NotNil(t, purchase.Allocation)
+				if purchase.ID == first.OperationID {
+					require.Equal(t, resolution.Allocation, *purchase.Allocation)
+				} else {
+					require.Equal(t, secondResolution.Allocation, *purchase.Allocation)
+				}
+			}
 		})
 	}
 }

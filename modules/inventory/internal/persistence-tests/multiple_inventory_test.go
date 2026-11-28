@@ -360,6 +360,12 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 	t.Run("additional allocation", func(t *testing.T) {
 		testAdditionalAllocation(t, service, unit)
 	})
+	t.Run("purchase attribution", func(t *testing.T) {
+		testPurchaseAttribution(t, service, unit)
+	})
+	t.Run("concurrent purchase attribution", func(t *testing.T) {
+		testConcurrentPurchaseAttribution(t, service, unit)
+	})
 	testMealInbox(t, service, unit, client)
 	t.Run("purchase inbox rollback and retry", func(t *testing.T) {
 		testPurchaseInbox(t, service, unit, client)

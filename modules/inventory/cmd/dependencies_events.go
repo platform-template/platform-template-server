@@ -35,6 +35,7 @@ func newDispatcher(
 		connection,
 		conf.AMQP.ShoppingQueue,
 		"inventory.StockReplenished",
+		"inventory.PurchaseAllocationResolved",
 	)
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AuditQueue, "*.AuditRecordRequested")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AccessQueue, "*.ResourceOwnerRegistrationRequested")

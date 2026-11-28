@@ -95,10 +95,23 @@ func (h *handler) retryAfterPurchase(ctx context.Context, envelope event.Envelop
 	if err != nil {
 		return err
 	}
+	var operation uuid.UUID
+	// Older replenishment events have no demand identity and keep the legacy
+	// extension behavior.
+	if payload.DemandId != "" {
+		if _, err := parseID(payload.DemandId); err != nil {
+			return err
+		}
+		operation, err = parseID(payload.OperationId)
+		if err != nil {
+			return err
+		}
+	}
 	return h.service.RetryAfterPurchase(
 		ctx,
 		app.PurchaseConfirmation{
 			ActorID: actor, PlanID: plan, ItemID: item, Revision: revision, ShoppingListID: list,
+			OperationID: operation,
 		},
 	)
 }

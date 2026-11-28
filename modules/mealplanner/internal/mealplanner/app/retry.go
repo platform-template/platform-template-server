@@ -13,6 +13,7 @@ import (
 
 type PurchaseConfirmation struct {
 	ActorID, PlanID, ItemID, Revision, ShoppingListID uuid.UUID
+	OperationID                                       uuid.UUID
 }
 
 // RetryAfterPurchase asks Inventory to reserve newly replenished stock for the
@@ -39,22 +40,58 @@ func (s *Service) RetryAfterPurchase(ctx context.Context, input PurchaseConfirma
 		}
 		data := item.Data()
 		if data.Revision != input.Revision || data.ShoppingListID != input.ShoppingListID ||
-			(data.State != domain.Missing && data.State != domain.Planning) {
+			(data.State != domain.Missing && data.State != domain.Planning && data.State != domain.Ready) {
+			if input.OperationID == uuid.Nil() {
+				return nil
+			}
+			return s.skipPurchaseAllocation(ctx, input)
+		}
+		if data.State == domain.Ready && input.OperationID == uuid.Nil() {
 			return nil
 		}
 		if s.dispatcherFactory == nil {
 			return errors.New("event dispatcher is not configured")
 		}
-		return s.dispatchPlanning(ctx, input.ActorID, item, true)
+		return s.dispatchPlanningRequest(ctx, input.ActorID, item, true, input.OperationID)
+	})
+}
+
+// A late purchase is still physically replenished, but must not revive an old revision.
+func (s *Service) skipPurchaseAllocation(ctx context.Context, input PurchaseConfirmation) error {
+	if s.dispatcherFactory == nil {
+		return errors.New("event dispatcher is not configured")
+	}
+	return s.dispatcherFactory.NewDispatcher(ctx).Dispatch(&mealplannerevents.MealPlanningRequested{
+		PlanId:                      input.PlanID.String(),
+		ItemId:                      input.ItemID.String(),
+		Revision:                    input.Revision.String(),
+		ActorId:                     input.ActorID.String(),
+		ShoppingListId:              input.ShoppingListID.String(),
+		ExtendReservation:           true,
+		ReplenishmentOperationId:    input.OperationID.String(),
+		SkipReplenishmentAllocation: true,
 	})
 }
 
 func (s *Service) dispatchPlanning(ctx context.Context, actor uuid.UUID, item *domain.Item, extend bool) error {
+	return s.dispatchPlanningRequest(ctx, actor, item, extend, uuid.Nil())
+}
+
+func (s *Service) dispatchPlanningRequest(
+	ctx context.Context,
+	actor uuid.UUID,
+	item *domain.Item,
+	extend bool,
+	operationID uuid.UUID,
+) error {
 	data := item.Data()
 	request := &mealplannerevents.MealPlanningRequested{
 		PlanId: data.PlanID.String(), ItemId: data.ID.String(), Revision: data.Revision.String(),
 		ActorId: actor.String(), ShoppingListId: data.ShoppingListID.String(),
 		ExtendReservation: extend,
+	}
+	if operationID != uuid.Nil() {
+		request.ReplenishmentOperationId = operationID.String()
 	}
 	for _, id := range data.InventoryIDs {
 		request.InventoryIds = append(request.InventoryIds, id.String())
