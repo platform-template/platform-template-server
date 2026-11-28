@@ -1,12 +1,13 @@
 package public
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 
 	publicapi "access/api/server/publicapi"
 	"access/internal/access/app"
-	sessionapi "session/api/server/internalapi"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/logging"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -16,10 +17,14 @@ import (
 	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
 )
 
+const sessionCookieName = "session"
+
+type sessionTokenKey struct{}
+
 func Register(
 	svc *app.Service,
 	logger *slog.Logger,
-	_ sessionapi.SessionServiceClient,
+	sessions sessionResolver,
 ) (runtimehttp.RegisterFunc, error) {
 	spec, err := publicapi.GetSwagger()
 	if err != nil {
@@ -48,14 +53,42 @@ func Register(
 					next.ServeHTTP(w, r)
 				})
 			})
-			strict := publicapi.NewStrictHandlerWithOptions(NewHandler(svc), nil, publicapi.StrictHTTPServerOptions{
-				ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-					logger.ErrorContext(r.Context(), "echo failed", logging.Error(err))
-					http.Error(w, "internal server error", http.StatusInternalServerError)
+			router.Use(csrf)
+			strict := publicapi.NewStrictHandlerWithOptions(
+				NewHandler(svc, sessions),
+				[]publicapi.StrictMiddlewareFunc{withSessionToken},
+				publicapi.StrictHTTPServerOptions{
+					ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+						logger.ErrorContext(r.Context(), "public API request failed", logging.Error(err))
+						http.Error(w, "internal server error", http.StatusInternalServerError)
+					},
 				},
-			})
+			)
 			publicapi.HandlerFromMux(strict, router)
 		})
 		return nil
 	}, nil
+}
+
+func withSessionToken(next publicapi.StrictHandlerFunc, _ string) publicapi.StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		if cookie, err := r.Cookie(sessionCookieName); err == nil && cookie.Value != "" {
+			ctx = context.WithValue(ctx, sessionTokenKey{}, cookie.Value)
+		}
+		return next(ctx, w, r, request)
+	}
+}
+
+func csrf(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			parsed, err := url.Parse(origin)
+			if err != nil || parsed.Host != r.Host {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }

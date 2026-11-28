@@ -20,7 +20,92 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/echoResponseData"
+  /api/public/v1/resources/{resourceType}/{resourceId}/members:
+    post:
+      operationId: grantMember
+      parameters:
+        - $ref: "#/components/parameters/resourceType"
+        - $ref: "#/components/parameters/resourceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/memberRoleRequest"
+      responses:
+        "204":
+          description: Access granted
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
+  /api/public/v1/resources/{resourceType}/{resourceId}/members/{userId}:
+    put:
+      operationId: changeMemberRole
+      parameters:
+        - $ref: "#/components/parameters/resourceType"
+        - $ref: "#/components/parameters/resourceId"
+        - $ref: "#/components/parameters/userId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/roleRequest"
+      responses:
+        "204":
+          description: Role changed
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
+    delete:
+      operationId: revokeMember
+      parameters:
+        - $ref: "#/components/parameters/resourceType"
+        - $ref: "#/components/parameters/resourceId"
+        - $ref: "#/components/parameters/userId"
+      responses:
+        "204":
+          description: Access revoked
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
 components:
+  parameters:
+    resourceType:
+      name: resourceType
+      in: path
+      required: true
+      schema:
+        type: string
+    resourceId:
+      name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    userId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   schemas:
     echoRequest:
       type: object
@@ -36,3 +121,23 @@ components:
           type: string
       required:
         - operationID
+    memberRoleRequest:
+      type: object
+      required:
+        - userId
+        - role
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+    roleRequest:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          type: string
+          enum: [owner, editor, viewer]

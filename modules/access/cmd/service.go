@@ -11,11 +11,10 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	sessionapi "session/api/server/internalapi"
-
 	"access/internal/access/app"
 	"access/internal/access/config"
 	eventinfra "access/internal/access/infra/event"
+	sessionclient "access/internal/access/infra/grpc/session"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -58,7 +57,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("create session client: %w", err)
 	}
 	defer func() { err = errors.Join(err, sessionConn.Close()) }()
-	httpServer, err := newHTTPServer(logger, conf, svc, sessionapi.NewSessionServiceClient(sessionConn))
+	httpServer, err := newHTTPServer(logger, conf, svc, sessionclient.NewClient(sessionConn))
 	if err != nil {
 		return err
 	}
