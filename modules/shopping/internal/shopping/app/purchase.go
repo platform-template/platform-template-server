@@ -72,6 +72,71 @@ func (s *Service) ListDemands(ctx context.Context, owner, listID uuid.UUID) ([]*
 	return demands, nil
 }
 
+func (s *Service) UpdateManualDemand(
+	ctx context.Context,
+	owner, listID, demandID uuid.UUID,
+	quantity int64,
+) error {
+	if owner == uuid.Nil() || listID == uuid.Nil() || demandID == uuid.Nil() || quantity <= 0 {
+		return domain.ErrInvalidDemand
+	}
+	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		list, err := p.List(ctx).Get(owner, listID)
+		if err != nil {
+			return err
+		}
+		if list == nil {
+			return domain.ErrListNotFound
+		}
+		demand, err := p.Demand(ctx).Lock(listID, demandID)
+		if err != nil {
+			return err
+		}
+		if demand == nil {
+			return domain.ErrInvalidDemand
+		}
+		if err := demand.ChangeManualQuantity(quantity); err != nil {
+			return err
+		}
+		if err := p.Demand(ctx).Update(demand); err != nil {
+			return err
+		}
+		return s.recordDemandAudit(ctx, owner, demand, "shopping_demand.updated")
+	})
+}
+
+func (s *Service) DeleteManualDemand(
+	ctx context.Context,
+	owner, listID, demandID uuid.UUID,
+) error {
+	if owner == uuid.Nil() || listID == uuid.Nil() || demandID == uuid.Nil() {
+		return domain.ErrInvalidDemand
+	}
+	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		list, err := p.List(ctx).Get(owner, listID)
+		if err != nil {
+			return err
+		}
+		if list == nil {
+			return domain.ErrListNotFound
+		}
+		demand, err := p.Demand(ctx).Lock(listID, demandID)
+		if err != nil {
+			return err
+		}
+		if demand == nil {
+			return domain.ErrInvalidDemand
+		}
+		if err := demand.RemoveManual(); err != nil {
+			return err
+		}
+		if err := p.Demand(ctx).Update(demand); err != nil {
+			return err
+		}
+		return s.recordDemandAudit(ctx, owner, demand, "shopping_demand.deleted")
+	})
+}
+
 func (s *Service) ConfirmPurchase(
 	ctx context.Context,
 	owner, listID, purchaseID, demandID, inventoryID uuid.UUID,

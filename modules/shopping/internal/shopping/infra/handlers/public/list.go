@@ -174,6 +174,56 @@ func (h handler) ListDemands(
 	return publicapi.ListDemands200JSONResponse{Demands: result}, nil
 }
 
+func (h handler) UpdateManualDemand(
+	ctx context.Context,
+	req publicapi.UpdateManualDemandRequestObject,
+) (publicapi.UpdateManualDemandResponseObject, error) {
+	owner, err := authenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	listID, demandID, err := parseDemandIDs(req.Id, req.DemandId)
+	if err != nil || req.Body == nil || req.Body.Quantity <= 0 {
+		return publicapi.UpdateManualDemand400Response{}, nil
+	}
+	err = h.svc.UpdateManualDemand(ctx, owner, listID, demandID, req.Body.Quantity)
+	if errors.Is(err, domain.ErrListNotFound) || errors.Is(err, domain.ErrInvalidDemand) {
+		return publicapi.UpdateManualDemand404Response{}, nil
+	}
+	if errors.Is(err, domain.ErrAutomaticDemand) {
+		return publicapi.UpdateManualDemand400Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.UpdateManualDemand204Response{}, nil
+}
+
+func (h handler) DeleteManualDemand(
+	ctx context.Context,
+	req publicapi.DeleteManualDemandRequestObject,
+) (publicapi.DeleteManualDemandResponseObject, error) {
+	owner, err := authenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	listID, demandID, err := parseDemandIDs(req.Id, req.DemandId)
+	if err != nil {
+		return publicapi.DeleteManualDemand400Response{}, nil
+	}
+	err = h.svc.DeleteManualDemand(ctx, owner, listID, demandID)
+	if errors.Is(err, domain.ErrListNotFound) || errors.Is(err, domain.ErrInvalidDemand) {
+		return publicapi.DeleteManualDemand404Response{}, nil
+	}
+	if errors.Is(err, domain.ErrAutomaticDemand) {
+		return publicapi.DeleteManualDemand400Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.DeleteManualDemand204Response{}, nil
+}
+
 func (h handler) ConfirmPurchase(
 	ctx context.Context,
 	req publicapi.ConfirmPurchaseRequestObject,
@@ -209,4 +259,16 @@ func (h handler) ConfirmPurchase(
 		return nil, err
 	}
 	return publicapi.ConfirmPurchase202Response{}, nil
+}
+
+func parseDemandIDs(rawListID, rawDemandID string) (listID, demandID uuid.UUID, _ error) {
+	listID, err := uuid.Parse(rawListID)
+	if err != nil || listID == uuid.Nil() {
+		return uuid.Nil(), uuid.Nil(), domain.ErrInvalidDemand
+	}
+	demandID, err = uuid.Parse(rawDemandID)
+	if err != nil || demandID == uuid.Nil() {
+		return uuid.Nil(), uuid.Nil(), domain.ErrInvalidDemand
+	}
+	return listID, demandID, nil
 }

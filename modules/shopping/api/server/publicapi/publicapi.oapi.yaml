@@ -79,6 +79,29 @@ paths:
                     items: {$ref: '#/components/schemas/shoppingDemand'}
         '400': {description: Invalid identifier}
         '404': {description: List not found}
+  /api/public/v1/shopping-lists/{id}/demands/{demandId}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: demandId, in: path, required: true, schema: {type: string}}
+    patch:
+      operationId: updateManualDemand
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/manualDemandUpdateInput'}
+      responses:
+        '204': {description: Updated}
+        '400': {description: Invalid input or automatic demand}
+        '404': {description: List or demand not found}
+    delete:
+      operationId: deleteManualDemand
+      security: [{sessionCookie: []}]
+      responses:
+        '204': {description: Deleted}
+        '400': {description: Automatic demand cannot be deleted}
+        '404': {description: List or demand not found}
   /api/public/v1/shopping-lists/{id}/demands/{demandId}/purchases:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
@@ -128,6 +151,11 @@ components:
       required: [productId, quantity]
       properties:
         productId: {type: string}
+        quantity: {type: integer, format: int64, minimum: 1}
+    manualDemandUpdateInput:
+      type: object
+      required: [quantity]
+      properties:
         quantity: {type: integer, format: int64, minimum: 1}
     purchaseInput:
       type: object
