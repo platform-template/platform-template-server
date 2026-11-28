@@ -81,6 +81,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		svc,
 		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	)
+	svc = app.NewAccessRegisteringService(
+		svc,
+		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
+	)
 	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return fmt.Errorf("create session client: %w", err)

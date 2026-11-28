@@ -28,3 +28,15 @@ func (c *Client) CanEditInventory(ctx context.Context, userID, inventoryID uuid.
 	}
 	return response.GetAllowed(), nil
 }
+
+func (c *Client) RegisterOwner(ctx context.Context, listID, ownerID uuid.UUID) error {
+	_, err := c.api.RegisterOwner(ctx, &accessapi.RegisterOwnerRequest{
+		ResourceType: "shopping_list",
+		ResourceId:   listID.String(),
+		OwnerId:      ownerID.String(),
+	})
+	if err != nil {
+		return fmt.Errorf("register shopping list owner: %w", err)
+	}
+	return nil
+}

@@ -13,9 +13,19 @@ import (
 
 type fakeAPI struct {
 	accessapi.AccessServiceClient
-	request  *accessapi.CheckRequest
-	response *accessapi.CheckResponse
-	err      error
+	request              *accessapi.CheckRequest
+	registerOwnerRequest *accessapi.RegisterOwnerRequest
+	response             *accessapi.CheckResponse
+	err                  error
+}
+
+func (f *fakeAPI) RegisterOwner(
+	_ context.Context,
+	request *accessapi.RegisterOwnerRequest,
+	_ ...grpc.CallOption,
+) (*accessapi.RegisterOwnerResponse, error) {
+	f.registerOwnerRequest = request
+	return &accessapi.RegisterOwnerResponse{}, f.err
 }
 
 func (f *fakeAPI) Check(
@@ -39,4 +49,16 @@ func TestCanEditInventoryRequestsEditorAccess(t *testing.T) {
 	require.Equal(t, inventoryID.String(), api.request.GetResourceId())
 	require.Equal(t, userID.String(), api.request.GetUserId())
 	require.Equal(t, "editor", api.request.GetRequiredRole())
+}
+
+func TestRegisterOwnerUsesShoppingListResourceType(t *testing.T) {
+	api := &fakeAPI{}
+	ownerID, listID := uuid.New(), uuid.New()
+
+	err := NewClient(api).RegisterOwner(t.Context(), listID, ownerID)
+
+	require.NoError(t, err)
+	require.Equal(t, "shopping_list", api.registerOwnerRequest.GetResourceType())
+	require.Equal(t, listID.String(), api.registerOwnerRequest.GetResourceId())
+	require.Equal(t, ownerID.String(), api.registerOwnerRequest.GetOwnerId())
 }

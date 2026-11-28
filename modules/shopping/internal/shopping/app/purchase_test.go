@@ -24,6 +24,14 @@ type inventoryAccessChecker struct {
 	inventoryID uuid.UUID
 }
 
+type resourceOwnerRegistrar struct {
+	err error
+}
+
+func (r resourceOwnerRegistrar) RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error {
+	return r.err
+}
+
 func (c *inventoryAccessChecker) CanEditInventory(_ context.Context, userID, inventoryID uuid.UUID) (bool, error) {
 	c.userID = userID
 	c.inventoryID = inventoryID
@@ -61,4 +69,16 @@ func TestConfirmPurchaseRejectsInventoryWithoutEditorAccessBeforeUnitOfWork(t *t
 	require.ErrorIs(t, err, domain.ErrInventoryAccess)
 	require.Equal(t, owner, checker.userID)
 	require.Equal(t, inventoryID, checker.inventoryID)
+}
+
+func TestCreateListStopsWhenAccessRegistrationFails(t *testing.T) {
+	registrationErr := errors.New("access unavailable")
+	service := NewAccessRegisteringService(
+		NewService(nil, nil),
+		resourceOwnerRegistrar{err: registrationErr},
+	)
+
+	_, err := service.CreateList(t.Context(), uuid.New(), "Groceries")
+
+	require.ErrorIs(t, err, registrationErr)
 }
