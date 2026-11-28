@@ -11,8 +11,6 @@ routes:
     disableHostRewrite: true
     interceptors:
       - id: session
-      - id: authz
-        parameters: {module_key: notifications}
   - pattern: '^/notifications/api/.*$'
     rewrite:
       old: '^/notifications/(.*)$'
@@ -20,5 +18,3 @@ routes:
     target: notifications-service:8082
     interceptors:
       - id: session
-      - id: authz
-        parameters: {module_key: notifications}

@@ -8,7 +8,4 @@ routes:
       new: '/$1'
     target: bff-service:8082
     interceptors:
-      - id: bff-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
+      - id: session
