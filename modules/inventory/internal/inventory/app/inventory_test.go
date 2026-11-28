@@ -24,6 +24,18 @@ type ownerRegistrar struct {
 	err         error
 }
 
+type inventoryAccessChecker struct {
+	allowed     bool
+	err         error
+	userID      uuid.UUID
+	inventoryID uuid.UUID
+}
+
+func (c *inventoryAccessChecker) CanEditInventory(_ context.Context, userID, inventoryID uuid.UUID) (bool, error) {
+	c.userID, c.inventoryID = userID, inventoryID
+	return c.allowed, c.err
+}
+
 func (r *ownerRegistrar) RegisterOwner(_ context.Context, inventoryID, ownerID uuid.UUID) error {
 	r.inventoryID = inventoryID
 	r.ownerID = ownerID
@@ -74,4 +86,19 @@ func TestCreateOwnedInventoryStopsWhenAccessRegistrationFails(t *testing.T) {
 	_, err := service.CreateOwnedInventory(t.Context(), uuid.New(), "Kitchen")
 
 	require.ErrorIs(t, err, registrationErr)
+}
+
+func TestAllocateMealRejectsInventoryWithoutEditorAccessBeforeUnitOfWork(t *testing.T) {
+	checker := &inventoryAccessChecker{}
+	service := NewAccessCheckingService(NewService(nil, nil), checker)
+	actorID, inventoryID := uuid.New(), uuid.New()
+
+	err := service.AllocateMeal(t.Context(), MealAllocation{
+		PlanID: uuid.New(), ItemID: uuid.New(), Revision: uuid.New(), ActorID: actorID,
+		ShoppingListID: uuid.New(), InventoryIDs: []uuid.UUID{inventoryID},
+	})
+
+	require.ErrorIs(t, err, domain.ErrInventoryNotFound)
+	require.Equal(t, actorID, checker.userID)
+	require.Equal(t, inventoryID, checker.inventoryID)
 }

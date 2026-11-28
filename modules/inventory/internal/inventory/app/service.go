@@ -22,14 +22,24 @@ type ResourceOwnerRegistrar interface {
 	RegisterOwner(context.Context, uuid.UUID, uuid.UUID) error
 }
 
+type InventoryAccessChecker interface {
+	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	owners            ResourceOwnerRegistrar
+	access            InventoryAccessChecker
 }
 
 func NewAccessRegisteringService(svc *Service, owners ResourceOwnerRegistrar) *Service {
 	svc.owners = owners
+	return svc
+}
+
+func NewAccessCheckingService(svc *Service, access InventoryAccessChecker) *Service {
+	svc.access = access
 	return svc
 }
 

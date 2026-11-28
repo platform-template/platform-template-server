@@ -96,6 +96,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		svc,
 		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	)
+	svc = app.NewAccessCheckingService(
+		svc,
+		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
+	)
 	httpServer, err := newHTTPServer(logger, conf, svc,
 		sessionapi.NewSessionServiceClient(sessionConn), authzapi.NewAuthzServiceClient(authzConn))
 	if err != nil {

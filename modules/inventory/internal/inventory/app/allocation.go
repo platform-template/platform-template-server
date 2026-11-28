@@ -28,8 +28,11 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		request.ShoppingListID == uuid.Nil() {
 		return domain.ErrInvalidAllocation
 	}
+	if err := s.checkInventoryEditors(ctx, request.ActorID, request.InventoryIDs); err != nil {
+		return err
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		if err := requireInventoryOwners(ctx, p, request.ActorID, request.InventoryIDs); err != nil {
+		if err := requireInventories(ctx, p, request.InventoryIDs); err != nil {
 			return err
 		}
 		for _, item := range request.Items {
@@ -102,18 +105,37 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 	return nil
 }
 
-func requireInventoryOwners(
+func (s *Service) checkInventoryEditors(
 	ctx context.Context,
-	p *mysql.RepositoryProvider,
 	actor uuid.UUID,
 	inventoryIDs []uuid.UUID,
 ) error {
+	if s.access == nil {
+		return nil
+	}
 	for _, inventoryID := range inventoryIDs {
-		owned, err := p.InventoryOwnership(ctx).IsOwner(inventoryID, actor)
+		allowed, err := s.access.CanEditInventory(ctx, actor, inventoryID)
+		if err != nil {
+			return fmt.Errorf("check inventory access: %w", err)
+		}
+		if !allowed {
+			return domain.ErrInventoryNotFound
+		}
+	}
+	return nil
+}
+
+func requireInventories(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	inventoryIDs []uuid.UUID,
+) error {
+	for _, inventoryID := range inventoryIDs {
+		inventory, err := p.Inventory(ctx).GetByID(inventoryID)
 		if err != nil {
 			return err
 		}
-		if !owned {
+		if inventory == nil {
 			return domain.ErrInventoryNotFound
 		}
 	}
