@@ -249,6 +249,9 @@ func (h handler) ConfirmPurchase(
 		return publicapi.ConfirmPurchase400Response{}, nil
 	}
 	err = h.svc.ConfirmPurchase(ctx, owner, listID, operationID, demandID, inventoryID, req.Body.Quantity)
+	if errors.Is(err, domain.ErrInventoryAccess) {
+		return publicapi.ConfirmPurchase403Response{}, nil
+	}
 	if errors.Is(err, domain.ErrListNotFound) || errors.Is(err, domain.ErrInvalidDemand) {
 		return publicapi.ConfirmPurchase404Response{}, nil
 	}

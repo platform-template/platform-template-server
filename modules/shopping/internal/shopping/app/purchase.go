@@ -152,8 +152,18 @@ func (s *Service) ConfirmPurchase(
 		demandID == uuid.Nil() || inventoryID == uuid.Nil() || quantity <= 0 {
 		return domain.ErrInvalidPurchase
 	}
+	if s.inventoryAccess == nil {
+		return errors.New("inventory access checker is not configured")
+	}
+	allowed, err := s.inventoryAccess.CanEditInventory(ctx, owner, inventoryID)
+	if err != nil {
+		return fmt.Errorf("check inventory access: %w", err)
+	}
+	if !allowed {
+		return domain.ErrInventoryAccess
+	}
 	var purchase *domain.Purchase
-	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		list, err := p.List(ctx).Get(owner, listID)
 		if err != nil {
 			return err

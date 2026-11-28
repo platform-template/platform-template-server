@@ -20,10 +20,20 @@ type ProductChecker interface {
 	ProductExists(context.Context, uuid.UUID) (bool, error)
 }
 
+type InventoryAccessChecker interface {
+	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	products          ProductChecker
+	inventoryAccess   InventoryAccessChecker
+}
+
+func NewInventoryAccessCheckingService(svc *Service, inventoryAccess InventoryAccessChecker) *Service {
+	svc.inventoryAccess = inventoryAccess
+	return svc
 }
 
 func NewProductCheckingService(svc *Service, products ProductChecker) *Service {

@@ -1,0 +1,42 @@
+package access
+
+import (
+	"context"
+	"testing"
+	"uuid"
+
+	accessapi "access/api/server/internalapi"
+
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+)
+
+type fakeAPI struct {
+	accessapi.AccessServiceClient
+	request  *accessapi.CheckRequest
+	response *accessapi.CheckResponse
+	err      error
+}
+
+func (f *fakeAPI) Check(
+	_ context.Context,
+	request *accessapi.CheckRequest,
+	_ ...grpc.CallOption,
+) (*accessapi.CheckResponse, error) {
+	f.request = request
+	return f.response, f.err
+}
+
+func TestCanEditInventoryRequestsEditorAccess(t *testing.T) {
+	api := &fakeAPI{response: &accessapi.CheckResponse{Allowed: true}}
+	userID, inventoryID := uuid.New(), uuid.New()
+
+	allowed, err := NewClient(api).CanEditInventory(t.Context(), userID, inventoryID)
+
+	require.NoError(t, err)
+	require.True(t, allowed)
+	require.Equal(t, "inventory", api.request.GetResourceType())
+	require.Equal(t, inventoryID.String(), api.request.GetResourceId())
+	require.Equal(t, userID.String(), api.request.GetUserId())
+	require.Equal(t, "editor", api.request.GetRequiredRole())
+}

@@ -17,6 +17,19 @@ type productChecker struct {
 	id     uuid.UUID
 }
 
+type inventoryAccessChecker struct {
+	allowed     bool
+	err         error
+	userID      uuid.UUID
+	inventoryID uuid.UUID
+}
+
+func (c *inventoryAccessChecker) CanEditInventory(_ context.Context, userID, inventoryID uuid.UUID) (bool, error) {
+	c.userID = userID
+	c.inventoryID = inventoryID
+	return c.allowed, c.err
+}
+
 func (c *productChecker) ProductExists(_ context.Context, id uuid.UUID) (bool, error) {
 	c.id = id
 	return c.exists, c.err
@@ -36,4 +49,16 @@ func TestCreateManualDemandReturnsProductLookupFailure(t *testing.T) {
 	service := NewProductCheckingService(NewService(nil, nil), &productChecker{err: lookupErr})
 	_, err := service.CreateManualDemand(t.Context(), uuid.New(), uuid.New(), uuid.New(), 500)
 	require.ErrorIs(t, err, lookupErr)
+}
+
+func TestConfirmPurchaseRejectsInventoryWithoutEditorAccessBeforeUnitOfWork(t *testing.T) {
+	checker := &inventoryAccessChecker{}
+	service := NewInventoryAccessCheckingService(NewService(nil, nil), checker)
+	owner, inventoryID := uuid.New(), uuid.New()
+
+	err := service.ConfirmPurchase(t.Context(), owner, uuid.New(), uuid.New(), uuid.New(), inventoryID, 1)
+
+	require.ErrorIs(t, err, domain.ErrInventoryAccess)
+	require.Equal(t, owner, checker.userID)
+	require.Equal(t, inventoryID, checker.inventoryID)
 }

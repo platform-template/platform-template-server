@@ -14,10 +14,15 @@ type Env struct {
 	Relay     Relay     `envconfig:"relay"`
 	Session   Session   `envconfig:"session"`
 	Inventory Inventory `envconfig:"inventory"`
+	Access    Access    `envconfig:"access"`
 }
 
 type Inventory struct {
 	Address string `envconfig:"address" default:"inventory-service:8081"`
+}
+
+type Access struct {
+	Address string `envconfig:"address" default:"access-service:8081"`
 }
 
 type Session struct {
@@ -86,7 +91,7 @@ func (c Env) Validate() error {
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" ||
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
-		c.GRPC.Address == "" || c.Session.Address == "" || c.Inventory.Address == "" {
+		c.GRPC.Address == "" || c.Session.Address == "" || c.Inventory.Address == "" || c.Access.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
 	return nil

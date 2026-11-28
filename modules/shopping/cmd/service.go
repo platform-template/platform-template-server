@@ -1,6 +1,7 @@
 package main
 
 import (
+	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/config"
 	eventinfra "shopping/internal/shopping/infra/event"
+	accessclient "shopping/internal/shopping/infra/grpc/access"
 	inventoryclient "shopping/internal/shopping/infra/grpc/inventory"
 )
 
@@ -66,6 +68,18 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	svc = app.NewProductCheckingService(
 		svc,
 		inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
+	)
+	accessConn, err := grpc.NewClient(
+		conf.Access.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("create access client: %w", err)
+	}
+	defer func() { err = errors.Join(err, accessConn.Close()) }()
+	svc = app.NewInventoryAccessCheckingService(
+		svc,
+		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
 	)
 	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {

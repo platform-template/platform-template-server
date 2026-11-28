@@ -117,6 +117,7 @@ paths:
       responses:
         '202': {description: Accepted}
         '400': {description: Invalid input}
+        '403': {description: Inventory access denied}
         '404': {description: List or demand not found}
   /api/public/v1/echo:
     post:

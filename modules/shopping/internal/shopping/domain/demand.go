@@ -11,6 +11,7 @@ var (
 	ErrAutomaticDemand = errors.New("automatic demand cannot be manually modified")
 	ErrInvalidPurchase = errors.New("invalid purchase")
 	ErrDemandConflict  = errors.New("shopping demand conflict")
+	ErrInventoryAccess = errors.New("inventory access denied")
 )
 
 type Source struct {
