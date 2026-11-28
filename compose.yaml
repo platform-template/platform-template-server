@@ -1,6 +1,6 @@
 services:
   gateway:
-    image: ghcr.io/distributed-programming-2026/gateway:v0.0.1
+    image: ${LOCAL_GATEWAY_IMAGE:-distributed-programming-gateway:local}
     platform: linux/amd64
     environment:
       LOCAL_GATEWAY_CONFIG_HASH: ${LOCAL_GATEWAY_CONFIG_HASH:-}

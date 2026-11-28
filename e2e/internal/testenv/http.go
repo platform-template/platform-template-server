@@ -11,7 +11,7 @@ func (e *Environment) HTTPAddress(ctx context.Context, service string) (string, 
 }
 
 func (e *Environment) GatewayAddress(ctx context.Context) (string, error) {
-	addr, err := e.Address(ctx, "gateway", "8000/tcp")
+	addr, err := e.Address(ctx, "gateway", "80/tcp")
 	if err != nil {
 		return "", err
 	}

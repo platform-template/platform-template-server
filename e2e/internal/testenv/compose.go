@@ -48,7 +48,7 @@ func (e *Environment) start(ctx context.Context) error {
 }
 
 func (e *Environment) BootstrapSuperuser(ctx context.Context, userID string) error {
-	container, err := e.stack.ServiceContainer(ctx, "authz")
+	container, err := e.stack.ServiceContainer(ctx, "authz-service")
 	if err != nil {
 		return fmt.Errorf("find authz: %w", err)
 	}

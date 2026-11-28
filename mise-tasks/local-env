@@ -3,11 +3,13 @@
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def collect_gateway_config(root, modules):
@@ -48,6 +50,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["up", "down", "ps", "config", "logs"])
     parser.add_argument("--infra-only", action="store_true")
+    parser.add_argument("--debug-ports", action="store_true", help="Publish internal ports on loopback for debugging")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     modules = sorted(root.glob("modules/*/compose.yaml"), key=lambda path: (path.parent.name != "template", path.parent.name))
@@ -76,16 +79,42 @@ def main():
     for path in modules:
         command.extend(["-f", str(path)])
 
+    # Module Compose files are also used for individual development. The full
+    # environment must publish only the gateway by default.
+    config = json.loads(subprocess.check_output(command + ["config", "--format", "json"], cwd=root, env=env))
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml") as override:
+        override.write("services:\n")
+        for name, service in config["services"].items():
+            if name == "gateway" or not service.get("ports"):
+                continue
+            override.write(f"  {name}:\n")
+            if args.debug_ports:
+                ports = [dict(port, host_ip="127.0.0.1") for port in service["ports"]]
+                override.write(f"    ports: !override {json.dumps(ports)}\n")
+            else:
+                override.write("    ports: !reset []\n")
+        override.flush()
+        command.extend(["-f", override.name])
+        run_action(args, root, modules, env, command)
+
+
+def run_action(args, root, modules, env, command):
     def compose(*arguments, **kwargs):
         subprocess.run(command + list(arguments), cwd=root, env=env, check=True, **kwargs)
 
     if args.action == "up":
         if not args.infra_only:
-            # Validate with the exact image used at runtime, before starting
-            # infrastructure. No dependency on a sibling gateway checkout.
-            compose("run", "--rm", "--no-deps", "gateway", "--config", "/config", "check-config")
             architecture = subprocess.check_output(["docker", "info", "--format", "{{.Architecture}}"], env=env, text=True).strip()
             env["GOARCH"] = {"aarch64": "arm64", "x86_64": "amd64"}.get(architecture, architecture)
+            if not env.get("LOCAL_GATEWAY_IMAGE"):
+                gateway = root.parent / "gateway"
+                subprocess.run(["mise", "run", "build"], cwd=gateway, env=env, check=True)
+                subprocess.run(
+                    ["docker", "build", "--tag", "distributed-programming-gateway:local", "."],
+                    cwd=gateway, env=env, check=True,
+                )
+            # Validate with the exact image used at runtime before starting infrastructure.
+            compose("run", "--rm", "--no-deps", "gateway", "--config", "/config", "check-config")
             for path in modules:
                 subprocess.run(["mise", "run", f"//modules/{path.parent.name}:build"], cwd=root, env=env, check=True)
         compose("up", "-d", "--wait", "mysql", "rabbitmq")
@@ -98,9 +127,10 @@ def main():
         if not args.infra_only:
             compose("up", "-d", "--build", "--wait")
             print(f"gateway: HTTP={env.get('LOCAL_GATEWAY_PORT', '80')}, health={env.get('LOCAL_GATEWAY_HEALTH_PORT', '15000')}")
-            for path in modules:
-                prefix = path.parent.name.upper()
-                print(f"{path.parent.name}: gRPC={env[prefix + '_GRPC_PORT']}, HTTP={env[prefix + '_HTTP_PORT']}, consumer health={env[prefix + '_MESSAGE_HANDLER_PORT']}")
+            if args.debug_ports:
+                for path in modules:
+                    prefix = path.parent.name.upper()
+                    print(f"{path.parent.name}: gRPC={env[prefix + '_GRPC_PORT']}, HTTP={env[prefix + '_HTTP_PORT']}, consumer health={env[prefix + '_MESSAGE_HANDLER_PORT']}")
     elif args.action == "down":
         compose("down", "--remove-orphans")
     elif args.action == "logs":

@@ -23,8 +23,9 @@ Linux-бинарники через модульные задачи mise. Зат
 Корневой `compose.yaml` содержит gateway, MySQL и RabbitMQ. Каждый модуль описывает
 свои сервисы, очередь, настройки подключения и подготовку базы у себя.
 
-Gateway использует образ `ghcr.io/distributed-programming-2026/gateway:v0.0.1`
-(Linux/amd64; на ARM Docker использует эмуляцию). Общая конфигурация gateway
+По умолчанию Gateway собирается из соседнего репозитория `../gateway` в образ
+`distributed-programming-gateway:local`. При использовании заранее собранного
+совместимого образа задайте `LOCAL_GATEWAY_IMAGE`. Общая конфигурация gateway
 находится в `config/gateway/`, маршруты и объявления интерцепторов каждого
 модуля — в `modules/<name>/config/gateway/`.
 
@@ -65,12 +66,21 @@ mise run local-down
 `local-down` сохраняет volumes с данными. Имя Compose-проекта задаётся через
 `LOCAL_ENV_PROJECT` (по умолчанию `distributed-programming-local`).
 
-Для первого созданного модуля по умолчанию доступны gRPC на 8081, HTTP на 8082 и health consumer
-на 8083. Остальные модули получают следующие свободные порты по порядку имён;
-`local-up` печатает назначенные порты. Назначения можно задать явно через
-`<MODULE>_GRPC_PORT`, `<MODULE>_HTTP_PORT`, `<MODULE>_MESSAGE_HANDLER_PORT`.
-Инфраструктурные порты переопределяются через `LOCAL_MYSQL_PORT`, `LOCAL_AMQP_PORT`
-и `LOCAL_AMQP_MANAGEMENT_PORT`.
+По умолчанию публикуются только HTTP и health-порт Gateway. MySQL, RabbitMQ,
+внутренние HTTP и gRPC доступны только внутри Compose-сети.
+
+Для локальной отладки доверенного контура можно использовать:
+
+```sh
+mise run local-debug-config
+mise run local-debug-up
+```
+
+Отладочные порты привязываются к 127.0.0.1. Это привилегированный режим: прямые
+внутренние API обходят проверки Gateway, поэтому не предоставляйте к ним доступ
+недоверенным процессам. Назначения задаются через `<MODULE>_GRPC_PORT`,
+`<MODULE>_HTTP_PORT`, `<MODULE>_MESSAGE_HANDLER_PORT`, `LOCAL_MYSQL_PORT`,
+`LOCAL_AMQP_PORT` и `LOCAL_AMQP_MANAGEMENT_PORT`.
 
 ```sh
 curl -X POST localhost:8082/api/public/v1/echo \

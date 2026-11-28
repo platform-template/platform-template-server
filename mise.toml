@@ -40,6 +40,14 @@ run = "python3 mise-tasks/local-env ps"
 [tasks.local-config]
 run = "python3 mise-tasks/local-env config"
 
+[tasks.local-debug-up]
+description = "Start the local environment with loopback-only internal debug ports"
+run = "python3 mise-tasks/local-env up --debug-ports"
+
+[tasks.local-debug-config]
+description = "Show local configuration with loopback-only internal debug ports"
+run = "python3 mise-tasks/local-env config --debug-ports"
+
 [tasks.local-logs]
 run = "python3 mise-tasks/local-env logs"
 
@@ -51,7 +59,7 @@ set -eu
 arch=$(docker info --format '{''{.Architecture}''}')
 case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
 export GOARCH="$arch"
-for module in auth identity session authz; do
+for module in auth identity session authz access audit notifications inventory recipes mealplanner shopping bff; do
     mise run "//modules/$module:build"
     docker build --tag "distributed-programming-$module:e2e" "modules/$module"
 done

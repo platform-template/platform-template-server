@@ -3,126 +3,75 @@
 package e2e
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
-
-	authzapi "authz/api/server/internalapi"
 )
 
+const (
+	productPath   = "/inventory/api/public/v1/products"
+	bootstrapPath = "/bff/api/public/v1/bootstrap"
+	grantPath     = "/api/v1/authz/grants"
+)
+
+type bootstrapView struct {
+	UserID        string
+	Authenticated bool
+	Modules       []string
+	Superuser     bool
+}
+
 func TestAuthzGateway(t *testing.T) {
-	ctx, client, admin := scenario(t)
-	adminID := registeredUser(t, ctx, client, admin)
-	require.NoError(t, env.BootstrapSuperuser(ctx, adminID))
-	adminCookie := loggedIn(t, ctx, client, admin.Login, admin.Password)
-	_, _, user := scenario(t)
-	userID := registeredUser(t, ctx, client, user)
-	userCookie := loggedIn(t, ctx, client, user.Login, user.Password)
-	address, err := env.GatewayAddress(ctx)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	admin := adminUser(ctx, t)
+	user := createSystemUser(ctx, t, "SilverName")
+	c := newSystemHTTP(ctx, t)
+
+	c.expect(ctx, t, systemUser{}, http.MethodGet, productPath, nil, http.StatusUnauthorized)
+	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusForbidden)
+	c.expect(ctx, t, admin, http.MethodGet, productPath, nil, http.StatusOK)
+	// External identity headers cannot substitute for a session.
+	code, _, err := c.call(ctx, systemUser{}, http.MethodGet, productPath, nil,
+		http.Header{"X-Auth-User": []string{admin.id}})
 	require.NoError(t, err)
-	conn, err := env.GRPC(ctx, "authz")
-	require.NoError(t, err)
-	grpcClient := authzapi.NewAuthzServiceClient(conn)
-	userCtx := metadata.NewOutgoingContext(ctx, metadata.Pairs("session", userCookie.Value))
-	adminCtx := metadata.NewOutgoingContext(ctx, metadata.Pairs("session", adminCookie.Value))
-	list := func(ctx context.Context, id string) *authzapi.ListAccessResponse {
-		result, err := grpcClient.ListAccess(ctx, &authzapi.ListAccessRequest{UserId: id})
-		require.NoError(t, err)
-		return result
-	}
-	call := func(method, path string, cookie *http.Cookie, body any) int {
-		var encoded bytes.Buffer
-		if body != nil {
-			require.NoError(t, json.NewEncoder(&encoded).Encode(body))
-		}
-		request, err := http.NewRequestWithContext(ctx, method, address+path, &encoded)
-		require.NoError(t, err)
-		if body != nil {
-			request.Header.Set("Content-Type", "application/json")
-		}
-		if method == http.MethodPost || method == http.MethodDelete {
-			request.Header.Set("Origin", address)
-		}
-		if cookie != nil {
-			request.AddCookie(cookie)
-		}
-		response, err := http.DefaultClient.Do(request)
-		require.NoError(t, err)
-		defer response.Body.Close()
-		return response.StatusCode
-	}
-	statusCode := call(http.MethodGet, "/test/inventory", nil, nil)
-	require.Equal(t, 401, statusCode)
-	statusCode = call(http.MethodGet, "/test/inventory", &http.Cookie{Name: "session", Value: "invalid"}, nil)
-	require.Equal(t, 401, statusCode)
-	statusCode = call(http.MethodGet, "/test/inventory", userCookie, nil)
-	require.Equal(t, 403, statusCode)
-	statusCode = call(http.MethodGet, "/test/inventory", adminCookie, nil)
-	require.Equal(t, http.StatusNoContent, statusCode)
-	require.True(t, list(adminCtx, adminID).GetIsSuperuser())
-	require.False(t, list(userCtx, userID).GetIsSuperuser())
-	adminRole, err := grpcClient.IsSuperuser(adminCtx, &authzapi.IsSuperuserRequest{})
-	require.NoError(t, err)
-	require.True(t, adminRole.GetIsSuperuser())
-	userRole, err := grpcClient.IsSuperuser(userCtx, &authzapi.IsSuperuserRequest{})
-	require.NoError(t, err)
-	require.False(t, userRole.GetIsSuperuser())
-	_, err = grpcClient.IsSuperuser(ctx, &authzapi.IsSuperuserRequest{})
-	require.Equal(t, codes.Unauthenticated, status.Code(err))
-	body := map[string]string{"target_user_id": userID, "module_key": "inventory", "actor_id": adminID}
-	statusCode = call(http.MethodPost, "/api/v1/authz/grants", userCookie, body)
-	require.Equal(t, 403, statusCode)
-	statusCode = call(http.MethodPost, "/api/v1/authz/grants", adminCookie, body)
-	require.Equal(t, 204, statusCode)
-	before := list(userCtx, userID)
-	require.Len(t, before.GetGrants(), 1)
-	require.Equal(t, adminID, before.GetGrants()[0].GetGrantedBy())
-	statusCode = call(http.MethodPost, "/api/v1/authz/grants", adminCookie, body)
-	require.Equal(t, 204, statusCode)
-	require.Equal(t, before.GetGrants()[0].GetGrantedAt(), list(adminCtx, userID).GetGrants()[0].GetGrantedAt())
-	require.Equal(t, before.GetGrants()[0].GetGrantedBy(), list(adminCtx, userID).GetGrants()[0].GetGrantedBy())
-	checked, err := grpcClient.CheckAccess(
-		userCtx,
-		&authzapi.CheckAccessRequest{UserId: userID, ModuleKey: "inventory"},
-	)
-	require.NoError(t, err)
-	require.True(t, checked.GetAllowed())
-	_, err = grpcClient.ListAccess(userCtx, &authzapi.ListAccessRequest{UserId: adminID})
-	require.Equal(t, codes.PermissionDenied, status.Code(err))
-	statusCode = call(http.MethodGet, "/test/inventory", userCookie, nil)
-	require.Equal(t, http.StatusNoContent, statusCode)
-	path := "/api/v1/authz/grants/" + userID + "/inventory"
-	statusCode = call(http.MethodDelete, path, userCookie, nil)
-	require.Equal(t, 403, statusCode)
-	statusCode = call(http.MethodDelete, path, adminCookie, nil)
-	require.Equal(t, 204, statusCode)
-	statusCode = call(http.MethodDelete, path, adminCookie, nil)
-	require.Equal(t, 204, statusCode)
-	require.Empty(t, list(userCtx, userID).GetGrants())
-	statusCode = call(http.MethodGet, "/test/inventory", userCookie, nil)
-	require.Equal(t, 403, statusCode)
-	logout, err := client.LogoutWithResponse(ctx, withCookie(userCookie))
-	require.NoError(t, err)
-	require.Equal(t, 204, logout.StatusCode())
-	statusCode = call(http.MethodGet, "/test/inventory", userCookie, nil)
-	require.Equal(t, 401, statusCode)
-	for _, dependency := range []string{"session", "authz"} {
-		require.NoError(t, env.StopService(ctx, dependency))
-		t.Cleanup(func() { _ = env.StartService(context.Background(), dependency) })
-		statusCode = call(http.MethodGet, "/test/inventory", adminCookie, nil)
-		require.NotEqual(t, http.StatusNoContent, statusCode)
-		require.NoError(t, env.StartService(ctx, dependency))
-		require.Eventually(t, func() bool {
-			code := call(http.MethodGet, "/test/inventory", adminCookie, nil)
-			return code == http.StatusNoContent
-		}, 20*time.Second, 250*time.Millisecond)
+	require.Equal(t, http.StatusUnauthorized, code)
+
+	adminBootstrap := decodeJSON[bootstrapView](t, c.expect(ctx, t, admin, http.MethodGet, bootstrapPath, nil, 200))
+	require.True(t, adminBootstrap.Superuser)
+	require.Equal(t, admin.id, adminBootstrap.UserID)
+	grant := map[string]string{"target_user_id": user.id, "module_key": "inventory"}
+	c.expect(ctx, t, user, http.MethodPost, grantPath, grant, http.StatusForbidden)
+	c.expect(ctx, t, admin, http.MethodPost, grantPath, grant, http.StatusNoContent)
+	c.expect(ctx, t, admin, http.MethodPost, grantPath, grant, http.StatusNoContent)
+	view := decodeJSON[bootstrapView](t, c.expect(ctx, t, user, http.MethodGet, bootstrapPath, nil, 200))
+	require.False(t, view.Superuser)
+	require.Equal(t, user.id, view.UserID)
+	require.Equal(t, []string{"inventory"}, view.Modules)
+	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusOK)
+	c.expect(ctx, t, user, http.MethodPost, productPath,
+		map[string]string{"name": "Forbidden product", "unit": "g"}, http.StatusForbidden)
+	path := grantPath + "/" + user.id + "/inventory"
+	c.expect(ctx, t, user, http.MethodDelete, path, nil, http.StatusForbidden)
+	c.expect(ctx, t, admin, http.MethodDelete, path, nil, http.StatusNoContent)
+	c.expect(ctx, t, admin, http.MethodDelete, path, nil, http.StatusNoContent)
+	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusForbidden)
+	view = decodeJSON[bootstrapView](t, c.expect(ctx, t, user, http.MethodGet, bootstrapPath, nil, 200))
+	require.Empty(t, view.Modules)
+
+	for _, dependency := range []string{"session-service", "authz-service"} {
+		t.Run(dependency+" unavailable", func(t *testing.T) {
+			require.NoError(t, env.StopService(ctx, dependency))
+			t.Cleanup(func() { _ = env.StartService(context.Background(), dependency) })
+			code, _, err := c.call(ctx, admin, http.MethodGet, productPath, nil, nil)
+			require.NoError(t, err)
+			require.NotEqual(t, http.StatusOK, code)
+			require.NoError(t, env.StartService(ctx, dependency))
+			c.waitJSON(ctx, t, admin, productPath, func(_ *assert.CollectT, _ []byte) {})
+		})
 	}
 }

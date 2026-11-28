@@ -1,149 +1,480 @@
-x-mysql: &mysql
-  image: mysql:8.4
-  environment: &mysql-env
-    MYSQL_ROOT_PASSWORD: e2e-root
-    MYSQL_PASSWORD: e2e-password
-  ports:
-    - "3306"
-  healthcheck:
-    test:
-      - CMD-SHELL
-      - >-
-        mysql --protocol=tcp -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD
-        $$MYSQL_DATABASE -e 'SELECT 1' >/dev/null 2>&1
-    interval: 2s
-    timeout: 5s
-    retries: 60
-
+# Isolated test deployment. Only Gateway is published on the host.
 x-service: &service
-  labels:
-    e2e.http-health-port: "8082/tcp"
-  ports:
-    - "8081"
-    - "8082"
+  restart: "no"
 
 services:
-  auth-mysql:
-    <<: *mysql
+  mysql:
+    image: mysql:8.4
+    command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
     environment:
-      <<: *mysql-env
-      MYSQL_DATABASE: auth_test
-      MYSQL_USER: auth
-
-  identity-mysql:
-    <<: *mysql
-    environment:
-      <<: *mysql-env
-      MYSQL_DATABASE: identity_test
-      MYSQL_USER: identity
-
-  session-mysql:
-    <<: *mysql
-    environment:
-      <<: *mysql-env
-      MYSQL_DATABASE: session_test
-      MYSQL_USER: session
-
-  authz-mysql:
-    <<: *mysql
-    environment:
-      <<: *mysql-env
-      MYSQL_DATABASE: authz_test
-      MYSQL_USER: authz
+      MYSQL_ROOT_PASSWORD: e2e-root-password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--protocol=tcp", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    volumes:
+      - ../modules/auth/docker/mysql/init.sql:/docker-entrypoint-initdb.d/00-auth.sql:ro
+      - ../modules/identity/docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-identity.sql:ro
+      - ../modules/session/docker/mysql/init.sql:/docker-entrypoint-initdb.d/02-session.sql:ro
+      - ../modules/authz/docker/mysql/init.sql:/docker-entrypoint-initdb.d/03-authz.sql:ro
+      - ../modules/inventory/docker/mysql/init.sql:/docker-entrypoint-initdb.d/04-inventory.sql:ro
+      - ../modules/recipes/docker/mysql/init.sql:/docker-entrypoint-initdb.d/05-recipes.sql:ro
+      - ../modules/mealplanner/docker/mysql/init.sql:/docker-entrypoint-initdb.d/06-mealplanner.sql:ro
+      - ../modules/shopping/docker/mysql/init.sql:/docker-entrypoint-initdb.d/07-shopping.sql:ro
+      - ../modules/access/docker/mysql/init.sql:/docker-entrypoint-initdb.d/08-access.sql:ro
+      - ../modules/audit/docker/mysql/init.sql:/docker-entrypoint-initdb.d/09-audit.sql:ro
+      - ../modules/notifications/docker/mysql/init.sql:/docker-entrypoint-initdb.d/10-notifications.sql:ro
+      - ../modules/bff/docker/mysql/init.sql:/docker-entrypoint-initdb.d/11-bff.sql:ro
 
   rabbitmq:
     image: rabbitmq:4.1-alpine
     environment:
       RABBITMQ_DEFAULT_USER: e2e
       RABBITMQ_DEFAULT_PASS: e2e-password
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2 +A 4"
     healthcheck:
-      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 2s
       timeout: 5s
       retries: 60
 
-  identity:
-    <<: *service
-    image: distributed-programming-identity:e2e
-    environment:
-      IDENTITY_MYSQL_ADDRESS: identity-mysql:3306
-      IDENTITY_MYSQL_DATABASE: identity_test
-      IDENTITY_MYSQL_USER: identity
-      IDENTITY_MYSQL_PASSWORD: e2e-password
-      IDENTITY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-      IDENTITY_APP_GRACE_TIMEOUT: 2s
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      identity-mysql:
-        condition: service_healthy
-
-  session:
-    <<: *service
-    image: distributed-programming-session:e2e
-    environment:
-      SESSION_MYSQL_ADDRESS: session-mysql:3306
-      SESSION_MYSQL_DATABASE: session_test
-      SESSION_MYSQL_USER: session
-      SESSION_MYSQL_PASSWORD: e2e-password
-      SESSION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-      SESSION_APP_GRACE_TIMEOUT: 2s
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      session-mysql:
-        condition: service_healthy
-
-  auth:
+  auth-service:
     <<: *service
     image: distributed-programming-auth:e2e
+    command: [service]
     environment:
-      AUTH_MYSQL_ADDRESS: auth-mysql:3306
-      AUTH_MYSQL_DATABASE: auth_test
-      AUTH_MYSQL_USER: auth
-      AUTH_MYSQL_PASSWORD: e2e-password
-      AUTH_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-      AUTH_IDENTITY_ADDRESS: identity:8081
-      AUTH_SESSION_ADDRESS: session:8081
+      AUTH_MYSQL_ADDRESS: mysql:3306
       AUTH_APP_GRACE_TIMEOUT: 2s
+      AUTH_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+      AUTH_IDENTITY_ADDRESS: identity-service:8081
+      AUTH_SESSION_ADDRESS: session-service:8081
     depends_on:
+      mysql:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      auth-mysql:
-        condition: service_healthy
-      identity:
-        condition: service_started
-      session:
-        condition: service_started
 
-  authz:
+  identity-service:
+    <<: *service
+    image: distributed-programming-identity:e2e
+    command: [service]
+    environment:
+      IDENTITY_MYSQL_ADDRESS: mysql:3306
+      IDENTITY_APP_GRACE_TIMEOUT: 2s
+      IDENTITY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  identity-message-handler:
+    <<: *service
+    image: distributed-programming-identity:e2e
+    command: [message-handler]
+    environment:
+      IDENTITY_MYSQL_ADDRESS: mysql:3306
+      IDENTITY_APP_GRACE_TIMEOUT: 2s
+      IDENTITY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      identity-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  session-service:
+    <<: *service
+    image: distributed-programming-session:e2e
+    command: [service]
+    environment:
+      SESSION_MYSQL_ADDRESS: mysql:3306
+      SESSION_APP_GRACE_TIMEOUT: 2s
+      SESSION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  session-message-handler:
+    <<: *service
+    image: distributed-programming-session:e2e
+    command: [message-handler]
+    environment:
+      SESSION_MYSQL_ADDRESS: mysql:3306
+      SESSION_APP_GRACE_TIMEOUT: 2s
+      SESSION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      session-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  authz-service:
     <<: *service
     image: distributed-programming-authz:e2e
     command: [service]
     environment:
-      AUTHZ_MYSQL_ADDRESS: authz-mysql:3306
-      AUTHZ_MYSQL_DATABASE: authz_test
-      AUTHZ_MYSQL_USER: authz
-      AUTHZ_MYSQL_PASSWORD: e2e-password
-      AUTHZ_SESSION_ADDRESS: session:8081
+      AUTHZ_MYSQL_ADDRESS: mysql:3306
       AUTHZ_APP_GRACE_TIMEOUT: 2s
+      AUTHZ_SESSION_ADDRESS: session-service:8081
     depends_on:
-      authz-mysql:
+      mysql:
         condition: service_healthy
-      session:
+
+  inventory-service:
+    <<: *service
+    image: distributed-programming-inventory:e2e
+    command: [service]
+    environment:
+      INVENTORY_MYSQL_ADDRESS: mysql:3306
+      INVENTORY_APP_GRACE_TIMEOUT: 2s
+      INVENTORY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  inventory-message-handler:
+    <<: *service
+    image: distributed-programming-inventory:e2e
+    command: [message-handler]
+    environment:
+      INVENTORY_MYSQL_ADDRESS: mysql:3306
+      INVENTORY_APP_GRACE_TIMEOUT: 2s
+      INVENTORY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      inventory-service:
         condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  recipes-service:
+    <<: *service
+    image: distributed-programming-recipes:e2e
+    command: [service]
+    environment:
+      RECIPES_MYSQL_ADDRESS: mysql:3306
+      RECIPES_APP_GRACE_TIMEOUT: 2s
+      RECIPES_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  recipes-message-handler:
+    <<: *service
+    image: distributed-programming-recipes:e2e
+    command: [message-handler]
+    environment:
+      RECIPES_MYSQL_ADDRESS: mysql:3306
+      RECIPES_APP_GRACE_TIMEOUT: 2s
+      RECIPES_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      recipes-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  mealplanner-service:
+    <<: *service
+    image: distributed-programming-mealplanner:e2e
+    command: [service]
+    environment:
+      MEALPLANNER_MYSQL_ADDRESS: mysql:3306
+      MEALPLANNER_APP_GRACE_TIMEOUT: 2s
+      MEALPLANNER_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  mealplanner-message-handler:
+    <<: *service
+    image: distributed-programming-mealplanner:e2e
+    command: [message-handler]
+    environment:
+      MEALPLANNER_MYSQL_ADDRESS: mysql:3306
+      MEALPLANNER_APP_GRACE_TIMEOUT: 2s
+      MEALPLANNER_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mealplanner-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  shopping-service:
+    <<: *service
+    image: distributed-programming-shopping:e2e
+    command: [service]
+    environment:
+      SHOPPING_MYSQL_ADDRESS: mysql:3306
+      SHOPPING_APP_GRACE_TIMEOUT: 2s
+      SHOPPING_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  shopping-message-handler:
+    <<: *service
+    image: distributed-programming-shopping:e2e
+    command: [message-handler]
+    environment:
+      SHOPPING_MYSQL_ADDRESS: mysql:3306
+      SHOPPING_APP_GRACE_TIMEOUT: 2s
+      SHOPPING_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      shopping-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  access-service:
+    <<: *service
+    image: distributed-programming-access:e2e
+    command: [service]
+    environment:
+      ACCESS_MYSQL_ADDRESS: mysql:3306
+      ACCESS_APP_GRACE_TIMEOUT: 2s
+      ACCESS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  access-message-handler:
+    <<: *service
+    image: distributed-programming-access:e2e
+    command: [message-handler]
+    environment:
+      ACCESS_MYSQL_ADDRESS: mysql:3306
+      ACCESS_APP_GRACE_TIMEOUT: 2s
+      ACCESS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      access-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  audit-service:
+    <<: *service
+    image: distributed-programming-audit:e2e
+    command: [service]
+    environment:
+      AUDIT_MYSQL_ADDRESS: mysql:3306
+      AUDIT_APP_GRACE_TIMEOUT: 2s
+      AUDIT_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  audit-message-handler:
+    <<: *service
+    image: distributed-programming-audit:e2e
+    command: [message-handler]
+    environment:
+      AUDIT_MYSQL_ADDRESS: mysql:3306
+      AUDIT_APP_GRACE_TIMEOUT: 2s
+      AUDIT_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      audit-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  notifications-service:
+    <<: *service
+    image: distributed-programming-notifications:e2e
+    command: [service]
+    environment:
+      NOTIFICATIONS_MYSQL_ADDRESS: mysql:3306
+      NOTIFICATIONS_APP_GRACE_TIMEOUT: 2s
+      NOTIFICATIONS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+      NOTIFICATIONS_SESSION_ADDRESS: session-service:8081
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  notifications-message-handler:
+    <<: *service
+    image: distributed-programming-notifications:e2e
+    command: [message-handler]
+    environment:
+      NOTIFICATIONS_MYSQL_ADDRESS: mysql:3306
+      NOTIFICATIONS_APP_GRACE_TIMEOUT: 2s
+      NOTIFICATIONS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+      NOTIFICATIONS_SESSION_ADDRESS: session-service:8081
+    depends_on:
+      notifications-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  bff-service:
+    <<: *service
+    image: distributed-programming-bff:e2e
+    command: [service]
+    environment:
+      BFF_MYSQL_ADDRESS: mysql:3306
+      BFF_APP_GRACE_TIMEOUT: 2s
+      BFF_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  bff-message-handler:
+    <<: *service
+    image: distributed-programming-bff:e2e
+    command: [message-handler]
+    environment:
+      BFF_MYSQL_ADDRESS: mysql:3306
+      BFF_APP_GRACE_TIMEOUT: 2s
+      BFF_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+    depends_on:
+      bff-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
   gateway:
     image: distributed-programming-gateway:e2e
-    ports: ["8000", "15000"]
+    ports: ["127.0.0.1::80", "127.0.0.1::15000"]
     volumes:
-      - ./gateway.yaml:/config/gateway.yaml:ro
+      - ../config/gateway/gateway.yaml:/config/0000-root.yaml:ro
+      - ../modules/auth/config/gateway/routes.yaml:/config/auth-routes.yaml:ro
+      - ../modules/identity/config/gateway/routes.yaml:/config/identity-routes.yaml:ro
+      - ../modules/session/config/gateway/interceptor.yaml:/config/session-interceptor.yaml:ro
+      - ../modules/authz/config/gateway/interceptor.yaml:/config/authz-interceptor.yaml:ro
+      - ../modules/authz/config/gateway/routes.yaml:/config/authz-routes.yaml:ro
+      - ../modules/inventory/config/gateway/interceptor.yaml:/config/inventory-interceptor.yaml:ro
+      - ../modules/inventory/config/gateway/routes.yaml:/config/inventory-routes.yaml:ro
+      - ../modules/recipes/config/gateway/interceptor.yaml:/config/recipes-interceptor.yaml:ro
+      - ../modules/recipes/config/gateway/routes.yaml:/config/recipes-routes.yaml:ro
+      - ../modules/mealplanner/config/gateway/interceptor.yaml:/config/mealplanner-interceptor.yaml:ro
+      - ../modules/mealplanner/config/gateway/routes.yaml:/config/mealplanner-routes.yaml:ro
+      - ../modules/shopping/config/gateway/interceptor.yaml:/config/shopping-interceptor.yaml:ro
+      - ../modules/shopping/config/gateway/routes.yaml:/config/shopping-routes.yaml:ro
+      - ../modules/access/config/gateway/interceptor.yaml:/config/access-interceptor.yaml:ro
+      - ../modules/access/config/gateway/routes.yaml:/config/access-routes.yaml:ro
+      - ../modules/audit/config/gateway/interceptor.yaml:/config/audit-interceptor.yaml:ro
+      - ../modules/audit/config/gateway/routes.yaml:/config/audit-routes.yaml:ro
+      - ../modules/notifications/config/gateway/interceptor.yaml:/config/notifications-interceptor.yaml:ro
+      - ../modules/notifications/config/gateway/routes.yaml:/config/notifications-routes.yaml:ro
+      - ../modules/bff/config/gateway/interceptor.yaml:/config/bff-interceptor.yaml:ro
+      - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
     depends_on:
-      auth:
+      auth-service:
         condition: service_started
-      identity:
+      identity-service:
         condition: service_started
-      session:
+      session-service:
         condition: service_started
-      authz:
+      authz-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+      recipes-service:
+        condition: service_started
+      mealplanner-service:
+        condition: service_started
+      shopping-service:
+        condition: service_started
+      access-service:
+        condition: service_started
+      audit-service:
+        condition: service_started
+      notifications-service:
+        condition: service_started
+      bff-service:
+        condition: service_started
+
+  readiness:
+    image: python:3.12-alpine
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./readiness.py:/readiness.py:ro
+    healthcheck:
+      test: ["CMD", "python", "/readiness.py"]
+      interval: 2s
+      timeout: 15s
+      retries: 60
+    depends_on:
+      gateway:
+        condition: service_started
+      auth-service:
+        condition: service_started
+      identity-service:
+        condition: service_started
+      identity-message-handler:
+        condition: service_started
+      session-service:
+        condition: service_started
+      session-message-handler:
+        condition: service_started
+      authz-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+      inventory-message-handler:
+        condition: service_started
+      recipes-service:
+        condition: service_started
+      recipes-message-handler:
+        condition: service_started
+      mealplanner-service:
+        condition: service_started
+      mealplanner-message-handler:
+        condition: service_started
+      shopping-service:
+        condition: service_started
+      shopping-message-handler:
+        condition: service_started
+      access-service:
+        condition: service_started
+      access-message-handler:
+        condition: service_started
+      audit-service:
+        condition: service_started
+      audit-message-handler:
+        condition: service_started
+      notifications-service:
+        condition: service_started
+      notifications-message-handler:
+        condition: service_started
+      bff-service:
+        condition: service_started
+      bff-message-handler:
         condition: service_started
