@@ -1,0 +1,14 @@
+kind: gateway/service/v1
+name: access
+weight: 100
+routes:
+  - pattern: '^/access/api/.*$'
+    rewrite:
+      old: '^/access/(.*)$'
+      new: '/$1'
+    target: access-service:8082
+    interceptors:
+      - id: access-interceptor
+        processingMode:
+          requestHeaders: true
+          responseHeaders: true
