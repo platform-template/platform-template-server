@@ -43,6 +43,9 @@ type demandView struct {
 	ProductID string
 	Automatic bool
 	Remaining int64
+	Purchased int64
+	Pending   int64
+	Cancelled bool
 }
 type demandList struct {
 	Demands []demandView

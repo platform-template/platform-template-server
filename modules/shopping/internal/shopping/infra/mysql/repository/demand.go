@@ -51,7 +51,10 @@ func (r *demandRepository) List(listID uuid.UUID) ([]*domain.Demand, error) {
 	rows, err := r.client.QueryContext(
 		r.ctx,
 		"demand.list",
-		`SELECT id,product_id,required,purchased,cancelled,meal_plan_id,meal_item_id,revision FROM shopping_demands WHERE list_id = ? ORDER BY id`,
+		`SELECT id,product_id,required,purchased,cancelled,meal_plan_id,meal_item_id,revision,allocation_shortage,
+		 COALESCE((SELECT SUM(p.quantity) FROM shopping_purchases p
+		 WHERE p.demand_id = shopping_demands.id AND p.confirmed AND NOT p.replenished), 0)
+		 FROM shopping_demands WHERE list_id = ? ORDER BY id`,
 		listID[:],
 	)
 	if err != nil {
@@ -62,6 +65,8 @@ func (r *demandRepository) List(listID uuid.UUID) ([]*domain.Demand, error) {
 	for rows.Next() {
 		var raw, productID, planID, itemID, revision []byte
 		var required, purchased int64
+		var allocationShortage *int64
+		var pending int64
 		var cancelled bool
 		if err := rows.Scan(
 			&raw,
@@ -72,6 +77,8 @@ func (r *demandRepository) List(listID uuid.UUID) ([]*domain.Demand, error) {
 			&planID,
 			&itemID,
 			&revision,
+			&allocationShortage,
+			&pending,
 		); err != nil {
 			return nil, err
 		}
@@ -84,12 +91,14 @@ func (r *demandRepository) List(listID uuid.UUID) ([]*domain.Demand, error) {
 			return nil, err
 		}
 		data := domain.DemandData{
-			ID:        id,
-			ListID:    listID,
-			ProductID: product,
-			Required:  required,
-			Purchased: purchased,
-			Cancelled: cancelled,
+			ID:                 id,
+			ListID:             listID,
+			ProductID:          product,
+			Required:           required,
+			Purchased:          purchased,
+			AllocationShortage: allocationShortage,
+			Pending:            pending,
+			Cancelled:          cancelled,
 		}
 		if planID != nil || itemID != nil || revision != nil {
 			plan, err := parseBinaryUUID(planID)
@@ -122,15 +131,16 @@ func (r *demandRepository) Lock(listID, demandID uuid.UUID) (*domain.Demand, err
 func (r *demandRepository) get(listID, demandID uuid.UUID, lock string) (*domain.Demand, error) {
 	var productID []byte
 	var required, purchased int64
+	var allocationShortage *int64
 	var cancelled bool
 	var planID, itemID, revision []byte
 	err := r.client.QueryRowContext(
 		r.ctx,
 		"demand.get",
-		`SELECT product_id,required,purchased,cancelled,meal_plan_id,meal_item_id,revision FROM shopping_demands WHERE id = ? AND list_id = ?`+lock,
+		`SELECT product_id,required,purchased,cancelled,meal_plan_id,meal_item_id,revision,allocation_shortage FROM shopping_demands WHERE id = ? AND list_id = ?`+lock,
 		demandID[:],
 		listID[:],
-	).Scan(&productID, &required, &purchased, &cancelled, &planID, &itemID, &revision)
+	).Scan(&productID, &required, &purchased, &cancelled, &planID, &itemID, &revision, &allocationShortage)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -142,12 +152,13 @@ func (r *demandRepository) get(listID, demandID uuid.UUID, lock string) (*domain
 		return nil, err
 	}
 	data := domain.DemandData{
-		ID:        demandID,
-		ListID:    listID,
-		ProductID: product,
-		Required:  required,
-		Purchased: purchased,
-		Cancelled: cancelled,
+		ID:                 demandID,
+		ListID:             listID,
+		ProductID:          product,
+		Required:           required,
+		Purchased:          purchased,
+		AllocationShortage: allocationShortage,
+		Cancelled:          cancelled,
 	}
 	if planID != nil || itemID != nil || revision != nil {
 		plan, err := parseBinaryUUID(planID)
@@ -172,10 +183,11 @@ func (r *demandRepository) Update(demand *domain.Demand) error {
 	_, err := r.client.ExecContext(
 		r.ctx,
 		"demand.update",
-		`UPDATE shopping_demands SET required = ?, purchased = ?, cancelled = ? WHERE id = ? AND list_id = ?`,
+		`UPDATE shopping_demands SET required = ?, purchased = ?, cancelled = ?, allocation_shortage = ? WHERE id = ? AND list_id = ?`,
 		data.Required,
 		data.Purchased,
 		data.Cancelled,
+		data.AllocationShortage,
 		data.ID[:],
 		data.ListID[:],
 	)
@@ -301,7 +313,7 @@ func (r *demandRepository) CreateAutomatic(demand *domain.Demand) (bool, error) 
 	_, err := r.client.ExecContext(
 		r.ctx,
 		"demand.create",
-		`INSERT INTO shopping_demands (id,list_id,product_id,meal_plan_id,meal_item_id,revision,required,purchased,cancelled) VALUES (?, ?, ?, ?, ?, ?, ?, 0, FALSE)`,
+		`INSERT INTO shopping_demands (id,list_id,product_id,meal_plan_id,meal_item_id,revision,required,purchased,cancelled,allocation_shortage) VALUES (?, ?, ?, ?, ?, ?, ?, 0, FALSE, ?)`,
 		data.ID[:],
 		data.ListID[:],
 		data.ProductID[:],
@@ -309,6 +321,7 @@ func (r *demandRepository) CreateAutomatic(demand *domain.Demand) (bool, error) 
 		source.MealItemID[:],
 		source.Revision[:],
 		data.Required,
+		data.AllocationShortage,
 	)
 	var mysqlErr *driver.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
@@ -340,7 +353,7 @@ func (r *demandRepository) listBySource(listID uuid.UUID, source domain.Source, 
 	rows, err := r.client.QueryContext(
 		r.ctx,
 		"demand.list_source",
-		`SELECT id, product_id, required, purchased, cancelled FROM shopping_demands WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ? ORDER BY product_id`+lock,
+		`SELECT id, product_id, required, purchased, cancelled, allocation_shortage FROM shopping_demands WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ? ORDER BY product_id`+lock,
 		listID[:],
 		source.MealPlanID[:],
 		source.MealItemID[:],
@@ -354,8 +367,16 @@ func (r *demandRepository) listBySource(listID uuid.UUID, source domain.Source, 
 	for rows.Next() {
 		var idBytes, productBytes []byte
 		var required, purchased int64
+		var allocationShortage *int64
 		var cancelled bool
-		if err := rows.Scan(&idBytes, &productBytes, &required, &purchased, &cancelled); err != nil {
+		if err := rows.Scan(
+			&idBytes,
+			&productBytes,
+			&required,
+			&purchased,
+			&cancelled,
+			&allocationShortage,
+		); err != nil {
 			return nil, err
 		}
 		id, err := parseBinaryUUID(idBytes)
@@ -368,13 +389,14 @@ func (r *demandRepository) listBySource(listID uuid.UUID, source domain.Source, 
 		}
 		demand, err := domain.RestoreDemand(
 			domain.DemandData{
-				ID:        id,
-				ListID:    listID,
-				ProductID: product,
-				Required:  required,
-				Purchased: purchased,
-				Cancelled: cancelled,
-				Source:    &source,
+				ID:                 id,
+				ListID:             listID,
+				ProductID:          product,
+				Required:           required,
+				Purchased:          purchased,
+				AllocationShortage: allocationShortage,
+				Cancelled:          cancelled,
+				Source:             &source,
 			},
 		)
 		if err != nil {

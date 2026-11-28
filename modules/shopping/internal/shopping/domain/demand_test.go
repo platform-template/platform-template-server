@@ -27,7 +27,7 @@ func TestAutomaticDemandCancellationKeepsPurchaseAndSource(t *testing.T) {
 	changed, err := demand.ApplyPurchase(purchase)
 	require.NoError(t, err)
 	require.True(t, changed)
-	require.EqualValues(t, 6, demand.Remaining())
+	require.EqualValues(t, 10, demand.Remaining())
 	changed, err = demand.ApplyPurchase(purchase)
 	require.NoError(t, err)
 	require.False(t, changed)
@@ -124,4 +124,68 @@ func TestReconcileAutomaticKeepsConfirmedPurchase(t *testing.T) {
 	require.True(t, changed)
 	require.EqualValues(t, 4, demand.Data().Required)
 	require.Zero(t, demand.Remaining())
+}
+
+func TestAutomaticShortageDoesNotCountUnallocatedPurchases(t *testing.T) {
+	source := Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
+	demand, err := NewDemand(DemandData{
+		ID: uuid.New(), ListID: uuid.New(), ProductID: uuid.New(), Required: 400, Source: &source,
+	})
+	require.NoError(t, err)
+	for _, quantity := range []int64{250, 200} {
+		purchase, err := NewPurchase(PurchaseData{
+			ID: uuid.New(), DemandID: demand.Data().ID, ProductID: demand.Data().ProductID,
+			InventoryID: uuid.New(), Quantity: quantity,
+		})
+		require.NoError(t, err)
+		_, err = demand.ApplyPurchase(purchase)
+		require.NoError(t, err)
+	}
+	require.EqualValues(t, 450, demand.Data().Purchased)
+	require.EqualValues(t, 400, demand.Remaining())
+
+	_, err = demand.ReconcileAutomatic(150)
+	require.NoError(t, err)
+	require.EqualValues(t, 150, demand.Remaining())
+	restored, err := RestoreDemand(demand.Data())
+	require.NoError(t, err)
+	require.EqualValues(t, 150, restored.Remaining())
+
+	_, err = restored.ReconcileAutomatic(200)
+	require.ErrorIs(t, err, ErrDemandConflict)
+	_, err = restored.ReconcileAutomatic(0)
+	require.NoError(t, err)
+	require.Zero(t, restored.Remaining())
+}
+
+func TestClosedAutomaticDemandAcceptsSubsequentZeroShortage(t *testing.T) {
+	source := Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
+	demand, err := NewDemand(DemandData{
+		ID: uuid.New(), ListID: uuid.New(), ProductID: uuid.New(), Required: 10, Source: &source,
+	})
+	require.NoError(t, err)
+	changed, err := demand.ReconcileAutomatic(0)
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	changed, err = demand.ReconcileAutomatic(0)
+	require.NoError(t, err)
+	require.False(t, changed)
+	_, err = demand.ReconcileAutomatic(1)
+	require.ErrorIs(t, err, ErrDemandConflict)
+}
+
+func TestRestoreHistoricalDemandWithoutReliableShortage(t *testing.T) {
+	source := Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
+	demand, err := RestoreDemand(DemandData{
+		ID: uuid.New(), ListID: uuid.New(), ProductID: uuid.New(), Required: 400,
+		Purchased: 250, Source: &source,
+	})
+	require.NoError(t, err)
+	require.Nil(t, demand.Data().AllocationShortage)
+
+	changed, err := demand.ReconcileAutomatic(150)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.EqualValues(t, 150, *demand.Data().AllocationShortage)
 }

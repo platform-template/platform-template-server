@@ -21,20 +21,22 @@ type Source struct {
 }
 
 type DemandData struct {
-	ID        uuid.UUID
-	ListID    uuid.UUID
-	ProductID uuid.UUID
-	Required  int64
-	Purchased int64
-	Cancelled bool
-	Source    *Source
+	ID                 uuid.UUID
+	ListID             uuid.UUID
+	ProductID          uuid.UUID
+	Required           int64
+	Purchased          int64
+	AllocationShortage *int64
+	Pending            int64
+	Cancelled          bool
+	Source             *Source
 }
 
 type Demand struct{ data DemandData }
 
 func NewDemand(data DemandData) (*Demand, error) {
 	if data.ID == uuid.Nil() || data.ListID == uuid.Nil() || data.ProductID == uuid.Nil() || data.Required <= 0 ||
-		data.Purchased != 0 ||
+		data.Purchased != 0 || data.Pending != 0 || data.AllocationShortage != nil ||
 		data.Cancelled {
 		return nil, ErrInvalidDemand
 	}
@@ -44,20 +46,35 @@ func NewDemand(data DemandData) (*Demand, error) {
 			return nil, ErrInvalidDemand
 		}
 		data.Source = &source
+		shortage := data.Required
+		data.AllocationShortage = &shortage
 	}
 	return &Demand{data: data}, nil
 }
 func RestoreDemand(data DemandData) (*Demand, error) {
-	if data.Purchased < 0 {
+	if data.Purchased < 0 || data.Pending < 0 || data.Pending > data.Purchased ||
+		(data.AllocationShortage != nil && (data.Source == nil || *data.AllocationShortage < 0)) {
 		return nil, ErrInvalidDemand
 	}
 	purchased, cancelled := data.Purchased, data.Cancelled
+	pending, shortage := data.Pending, data.AllocationShortage
 	data.Purchased, data.Cancelled = 0, false
+	data.Pending, data.AllocationShortage = 0, nil
 	demand, err := NewDemand(data)
 	if err != nil {
 		return nil, err
 	}
 	demand.data.Purchased, demand.data.Cancelled = purchased, cancelled
+	demand.data.Pending = pending
+	// Historical rows with purchases do not retain the exact previous shortage.
+	// Without purchases the old required quantity is still authoritative.
+	if data.Source != nil && purchased > 0 {
+		demand.data.AllocationShortage = nil
+	}
+	if shortage != nil {
+		value := *shortage
+		demand.data.AllocationShortage = &value
+	}
 	return demand, nil
 }
 
@@ -67,10 +84,20 @@ func (d *Demand) Data() DemandData {
 		source := *result.Source
 		result.Source = &source
 	}
+	if result.AllocationShortage != nil {
+		shortage := *result.AllocationShortage
+		result.AllocationShortage = &shortage
+	}
 	return result
 }
 func (d *Demand) Remaining() int64 {
-	if d.data.Cancelled || d.data.Purchased >= d.data.Required {
+	if d.data.Cancelled {
+		return 0
+	}
+	if d.data.AllocationShortage != nil {
+		return *d.data.AllocationShortage
+	}
+	if d.data.Purchased >= d.data.Required {
 		return 0
 	}
 	return d.data.Required - d.data.Purchased
@@ -133,19 +160,30 @@ type DemandRepository interface {
 // ReconcileAutomatic makes an automatic demand match the unreserved quantity
 // from the latest allocation snapshot without discarding recorded purchases.
 func (d *Demand) ReconcileAutomatic(shortage int64) (bool, error) {
-	if d.data.Source == nil || shortage < 0 || d.data.Cancelled {
+	if d.data.Source == nil || shortage < 0 {
 		return false, ErrInvalidDemand
+	}
+	if d.data.Cancelled {
+		if shortage == 0 {
+			return false, nil
+		}
+		return false, ErrDemandConflict
+	}
+	if d.data.AllocationShortage != nil && shortage > *d.data.AllocationShortage {
+		return false, ErrDemandConflict
 	}
 	if shortage > math.MaxInt64-d.data.Purchased {
 		return false, ErrInvalidDemand
 	}
 	required := d.data.Purchased + shortage
+	shortageChanged := d.data.AllocationShortage == nil || *d.data.AllocationShortage != shortage
+	d.data.AllocationShortage = &shortage
 	if required == 0 {
 		d.data.Cancelled = true
 		return true, nil
 	}
 	if required == d.data.Required {
-		return false, nil
+		return shortageChanged, nil
 	}
 	d.data.Required = required
 	return true, nil

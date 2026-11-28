@@ -213,3 +213,55 @@ func TestItemReschedulePreservesRevisionAndReservations(t *testing.T) {
 	require.EqualValues(t, 1, data.ReservationVersion)
 	require.Equal(t, []Ingredient{{ProductID: product, Quantity: 2}}, data.Shortages)
 }
+
+func TestAllocationExtensionPreservesExistingReservations(t *testing.T) {
+	product, inventory, other, revision := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	item, err := NewItem(ItemData{
+		ID: uuid.New(), PlanID: uuid.New(), Kind: Product, ScheduledAt: time.Now(),
+		Ingredients:  []Ingredient{{ProductID: product, Quantity: 1000}},
+		InventoryIDs: []uuid.UUID{inventory, other}, ShoppingListID: uuid.New(), Revision: revision,
+	})
+	require.NoError(t, err)
+	first := AllocationLine{InventoryID: inventory, ReservationID: uuid.New(), ProductID: product, Quantity: 600}
+	_, err = item.ApplyAllocation(
+		revision,
+		1,
+		[]AllocationLine{first},
+		[]Ingredient{{ProductID: product, Quantity: 400}},
+	)
+	require.NoError(t, err)
+	replacement := first
+	replacement.Quantity = 850
+	_, err = item.ApplyAllocation(
+		revision,
+		2,
+		[]AllocationLine{replacement},
+		[]Ingredient{{ProductID: product, Quantity: 150}},
+	)
+	require.ErrorIs(t, err, ErrInvalidItem)
+	replacement = first
+	replacement.InventoryID = other
+	_, err = item.ApplyAllocation(
+		revision,
+		2,
+		[]AllocationLine{replacement},
+		[]Ingredient{{ProductID: product, Quantity: 400}},
+	)
+	require.ErrorIs(t, err, ErrInvalidItem)
+	second := AllocationLine{InventoryID: inventory, ReservationID: uuid.New(), ProductID: product, Quantity: 250}
+	third := AllocationLine{InventoryID: inventory, ReservationID: uuid.New(), ProductID: product, Quantity: 150}
+	changed, err := item.ApplyAllocation(revision, 3, []AllocationLine{first, second, third}, nil)
+	require.NoError(t, err)
+	require.True(t, changed)
+	changed, err = item.ApplyAllocation(
+		revision,
+		2,
+		[]AllocationLine{first, second},
+		[]Ingredient{{ProductID: product, Quantity: 150}},
+	)
+	require.NoError(t, err)
+	require.False(t, changed)
+	require.Equal(t, Ready, item.Data().State)
+	require.Len(t, item.Data().Allocations, 3)
+	require.EqualValues(t, 3, item.Data().ReservationVersion)
+}

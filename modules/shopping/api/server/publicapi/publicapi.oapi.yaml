@@ -193,13 +193,19 @@ components:
         status: {type: string, enum: [pending, replenished]}
     shoppingDemand:
       type: object
-      required: [id, productId, required, purchased, remaining, automatic]
+      required: [id, productId, required, purchased, remaining, automatic, pending, cancelled]
       properties:
         id: {type: string}
         productId: {type: string}
-        required: {type: integer, format: int64}
-        purchased: {type: integer, format: int64}
-        remaining: {type: integer, format: int64}
+        required: {type: integer, format: int64, description: "Manual target or historical total at the latest allocation snapshot"}
+        purchased: {type: integer, format: int64, description: "Total registered purchase quantity"}
+        remaining:
+          type: integer
+          format: int64
+          nullable: true
+          description: "Manual quantity still to purchase, or automatic shortage in the latest allocation snapshot. Null for historical automatic demands without a reliable snapshot. Not net of in-flight purchases."
+        pending: {type: integer, format: int64, description: "Registered quantity not yet acknowledged as replenished"}
+        cancelled: {type: boolean}
         automatic: {type: boolean}
     echoRequest:
       type: object

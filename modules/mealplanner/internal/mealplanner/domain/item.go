@@ -371,17 +371,27 @@ func (i *Item) ApplyAllocation(
 		allowed[inventoryID] = true
 	}
 	type reservationLine struct{ reservation, product uuid.UUID }
-	seen := make(map[reservationLine]bool)
+	seen := make(map[reservationLine]AllocationLine)
+	reservationInventories := make(map[uuid.UUID]uuid.UUID)
 	for _, line := range allocations {
 		key := reservationLine{line.ReservationID, line.ProductID}
 		quantity, ok := remaining[line.ProductID]
+		_, duplicate := seen[key]
+		inventory, bound := reservationInventories[line.ReservationID]
 		if !allowed[line.InventoryID] || line.ReservationID == uuid.Nil() || line.Quantity <= 0 || !ok ||
-			line.Quantity > quantity ||
-			seen[key] {
+			line.Quantity > quantity || duplicate || (bound && inventory != line.InventoryID) {
 			return false, ErrInvalidItem
 		}
 		remaining[line.ProductID] -= line.Quantity
-		seen[key] = true
+		seen[key] = line
+		reservationInventories[line.ReservationID] = line.InventoryID
+	}
+	// Extension snapshots are cumulative: a previously held reservation cannot
+	// disappear, move to another inventory, or change its quantity.
+	for _, previous := range i.data.Allocations {
+		if seen[reservationLine{previous.ReservationID, previous.ProductID}] != previous {
+			return false, ErrInvalidItem
+		}
 	}
 	if len(shortages) > 0 && !validIngredients(shortages) {
 		return false, ErrInvalidItem

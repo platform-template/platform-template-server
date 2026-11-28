@@ -164,7 +164,7 @@ func testShortageInbox(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&after),
 	)
-	require.Equal(t, before+1, after)
+	require.Equal(t, before+2, after)
 	cancellation, err := event.New(
 		ctx,
 		"mealplanner",
@@ -185,7 +185,7 @@ func testShortageInbox(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&after),
 	)
-	require.Equal(t, before+3, after)
+	require.Equal(t, before+4, after)
 	wrongSource := source
 	wrongSource.MealItemID = uuid.New()
 	require.ErrorIs(t, service.CancelShortages(ctx, owner, list, wrongSource), domain.ErrDemandConflict)

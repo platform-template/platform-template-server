@@ -22,12 +22,19 @@ func listOutput(list *domain.List) publicapi.ShoppingList {
 
 func demandOutput(demand *domain.Demand) publicapi.ShoppingDemand {
 	data := demand.Data()
+	remaining := demand.Remaining()
+	var remainingQuantity *int64
+	if data.Source == nil || data.Cancelled || data.AllocationShortage != nil {
+		remainingQuantity = &remaining
+	}
 	return publicapi.ShoppingDemand{
 		Id:        data.ID.String(),
 		ProductId: data.ProductID.String(),
 		Required:  data.Required,
 		Purchased: data.Purchased,
-		Remaining: demand.Remaining(),
+		Remaining: remainingQuantity,
+		Pending:   data.Pending,
+		Cancelled: data.Cancelled,
 		Automatic: data.Source != nil,
 	}
 }

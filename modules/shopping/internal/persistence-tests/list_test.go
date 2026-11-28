@@ -144,6 +144,9 @@ func TestShoppingLists(t *testing.T) {
 	t.Run("shortage inbox", func(t *testing.T) {
 		testShortageInbox(ctx, t, client, unit, service, owner, list.ID())
 	})
+	t.Run("purchase projection ordering", func(t *testing.T) {
+		testPurchaseProjectionOrdering(ctx, t, service, owner)
+	})
 }
 
 type existingProduct struct{}
