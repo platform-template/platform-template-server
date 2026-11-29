@@ -75,7 +75,7 @@ func (c systemHTTP) call(
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if method != http.MethodGet {
+	if method != http.MethodGet && len(headers.Values("Origin")) == 0 {
 		req.Header.Set("Origin", c.address)
 	}
 	if user.cookie != nil {

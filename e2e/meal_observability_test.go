@@ -94,6 +94,12 @@ func checkMealAuditAndNotifications(
 	require.NoError(t, err)
 	require.Equal(t, http.StatusForbidden, code)
 	c.expect(ctx, t, owner, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil, 404)
+	code, _, err = c.call(ctx, member, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil,
+		http.Header{"Origin": {"https://example.org"}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusForbidden, code)
+	beforeRead := decodeJSON[notificationList](t, c.expect(ctx, t, member, http.MethodGet, notificationsPath, nil, 200))
+	require.Contains(t, beforeRead.Notifications, ready)
 	c.expect(ctx, t, member, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil, 204)
 	c.expect(ctx, t, member, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil, 204)
 	c.waitJSON(ctx, t, member, notificationsPath, func(collected *assert.CollectT, data []byte) {

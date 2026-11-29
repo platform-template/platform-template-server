@@ -53,6 +53,12 @@ func TestResourceRolesInLists(t *testing.T) {
 			c.share(ctx, t, owner, member, tc.resourceType, id, "viewer")
 			require.Equal(t, []resource{{ID: id, Role: "viewer"}}, get(member))
 			memberPath := accessPath + "/" + tc.resourceType + "/" + id + "/members/" + member.id
+			change := map[string]string{"role": "editor"}
+			code, _, err := c.call(ctx, owner, http.MethodPut, memberPath, change,
+				http.Header{"Origin": {"https://example.org"}})
+			require.NoError(t, err)
+			require.Equal(t, http.StatusForbidden, code)
+			require.Equal(t, []resource{{ID: id, Role: "viewer"}}, get(member))
 			c.expect(ctx, t, owner, http.MethodPut, memberPath, map[string]string{"role": "editor"}, 204)
 			require.Equal(t, []resource{{ID: id, Role: "editor"}}, get(member))
 			c.expect(ctx, t, owner, http.MethodDelete, memberPath, nil, 204)
@@ -103,8 +109,13 @@ func TestBusinessGatewayIdentity(t *testing.T) {
 		map[string]string{"name": "Forbidden", "unit": "g"}, http.Header{"X-Auth-User": {admin.id}})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusForbidden, code)
-	code, _, err = c.call(ctx, owner, http.MethodPatch, inventoriesPath+"/"+inventory,
-		map[string]string{"name": "Forbidden"}, http.Header{"Origin": {"https://example.org"}})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusForbidden, code)
+	path := inventoriesPath + "/" + inventory
+	for _, origins := range [][]string{{"https://example.org"}, {c.address, "https://example.org"}} {
+		code, _, err = c.call(ctx, owner, http.MethodPatch, path,
+			map[string]string{"name": "Forbidden"}, http.Header{"Origin": origins})
+		require.NoError(t, err)
+		require.Equal(t, http.StatusForbidden, code)
+	}
+	resource := decodeJSON[struct{ Name string }](t, c.expect(ctx, t, owner, http.MethodGet, path, nil, 200))
+	require.Equal(t, "Холодос", resource.Name)
 }
