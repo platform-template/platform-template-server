@@ -17,12 +17,18 @@ type Client struct {
 
 func NewClient(client inventoryapi.InventoryServiceClient) *Client { return &Client{client: client} }
 func (c *Client) ProductExists(ctx context.Context, productID uuid.UUID) (bool, error) {
-	_, err := c.client.GetProduct(ctx, &inventoryapi.GetProductRequest{ProductId: productID.String()})
+	if productID == uuid.Nil() {
+		return false, nil
+	}
+	response, err := c.client.GetProduct(ctx, &inventoryapi.GetProductRequest{ProductId: productID.String()})
 	if status.Code(err) == codes.NotFound {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("get product: %w", err)
+	}
+	if response == nil || response.GetId() != productID.String() {
+		return false, fmt.Errorf("invalid catalog product response")
 	}
 	return true, nil
 }
