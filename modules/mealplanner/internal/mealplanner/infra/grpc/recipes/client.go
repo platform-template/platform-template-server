@@ -9,6 +9,9 @@ import (
 
 	"mealplanner/internal/mealplanner/domain"
 	recipesapi "recipes/api/server/internalapi"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 var ErrInvalidSnapshot = errors.New("invalid recipe snapshot")
@@ -32,6 +35,13 @@ func (c *Client) Snapshot(
 		&recipesapi.GetRecipeSnapshotRequest{UserId: userID.String(), RecipeId: recipeID.String(), Servings: servings},
 	)
 	if err != nil {
+		// Recipes deliberately hides missing and inaccessible recipes alike.
+		switch status.Code(err) {
+		case codes.NotFound, codes.PermissionDenied:
+			return domain.RecipeSnapshot{}, fmt.Errorf("get recipe snapshot: %w", domain.ErrResourceAccessDenied)
+		case codes.InvalidArgument:
+			return domain.RecipeSnapshot{}, fmt.Errorf("get recipe snapshot: %w", domain.ErrInvalidItem)
+		}
 		return domain.RecipeSnapshot{}, fmt.Errorf("get recipe snapshot: %w", err)
 	}
 	if response == nil || response.GetRecipeId() != recipeID.String() || response.GetServings() != servings ||

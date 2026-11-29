@@ -7,6 +7,10 @@ import (
 	"uuid"
 
 	inventoryapi "inventory/api/server/internalapi"
+	"mealplanner/internal/mealplanner/domain"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 var ErrInventoryNotAccessible = errors.New("inventory not accessible")
@@ -42,10 +46,13 @@ func (c *Client) CheckOwners(ctx context.Context, userID uuid.UUID, inventories 
 
 func (c *Client) ValidateProduct(ctx context.Context, productID uuid.UUID) error {
 	if productID == uuid.Nil() {
-		return errors.New("invalid product ID")
+		return domain.ErrInvalidItem
 	}
 	response, err := c.api.GetProduct(ctx, &inventoryapi.GetProductRequest{ProductId: productID.String()})
 	if err != nil {
+		if code := status.Code(err); code == codes.NotFound || code == codes.InvalidArgument {
+			return fmt.Errorf("get inventory product: %w", domain.ErrInvalidItem)
+		}
 		return fmt.Errorf("get inventory product: %w", err)
 	}
 	if response == nil || response.GetId() != productID.String() {

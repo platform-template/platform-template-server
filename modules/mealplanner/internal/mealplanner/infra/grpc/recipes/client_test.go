@@ -6,10 +6,13 @@ import (
 	"testing"
 	"uuid"
 
+	"mealplanner/internal/mealplanner/domain"
 	recipesapi "recipes/api/server/internalapi"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type fakeRecipes struct {
@@ -59,4 +62,27 @@ func TestSnapshot(t *testing.T) {
 	api.err = failure
 	_, err = client.Snapshot(t.Context(), user, recipe, 2)
 	require.ErrorIs(t, err, failure)
+}
+
+func TestSnapshotErrors(t *testing.T) {
+	for _, tc := range []struct {
+		code codes.Code
+		want error
+	}{
+		{codes.NotFound, domain.ErrResourceAccessDenied},
+		{codes.PermissionDenied, domain.ErrResourceAccessDenied},
+		{codes.InvalidArgument, domain.ErrInvalidItem},
+		{codes.Unavailable, nil},
+	} {
+		t.Run(tc.code.String(), func(t *testing.T) {
+			failure := status.Error(tc.code, "dependency response")
+			client := NewClient(&fakeRecipes{err: failure})
+			_, err := client.Snapshot(t.Context(), uuid.New(), uuid.New(), 1)
+			if tc.want == nil {
+				require.ErrorIs(t, err, failure)
+				return
+			}
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
 }

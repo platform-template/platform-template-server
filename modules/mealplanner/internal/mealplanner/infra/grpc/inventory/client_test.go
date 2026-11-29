@@ -7,10 +7,13 @@ import (
 	"uuid"
 
 	inventoryapi "inventory/api/server/internalapi"
+	"mealplanner/internal/mealplanner/domain"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 )
 
@@ -53,4 +56,30 @@ func TestCheckOwnersOverGRPC(t *testing.T) {
 	require.ErrorIs(t, client.CheckOwners(t.Context(), owner, nil), ErrInventoryNotAccessible)
 	server.Stop()
 	require.Error(t, client.CheckOwners(t.Context(), owner, []uuid.UUID{inventoryID}))
+}
+
+type productClient struct {
+	inventoryapi.InventoryServiceClient
+	err error
+}
+
+func (c productClient) GetProduct(
+	context.Context, *inventoryapi.GetProductRequest, ...grpc.CallOption,
+) (*inventoryapi.Product, error) {
+	return nil, c.err
+}
+
+func TestValidateProductErrors(t *testing.T) {
+	for _, code := range []codes.Code{codes.NotFound, codes.InvalidArgument, codes.Unavailable} {
+		t.Run(code.String(), func(t *testing.T) {
+			failure := status.Error(code, "dependency response")
+			client := NewClient(productClient{err: failure})
+			err := client.ValidateProduct(t.Context(), uuid.New())
+			if code == codes.Unavailable {
+				require.ErrorIs(t, err, failure)
+				return
+			}
+			require.ErrorIs(t, err, domain.ErrInvalidItem)
+		})
+	}
 }
