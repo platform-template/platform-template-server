@@ -13,7 +13,10 @@ import (
 	"bff/internal/bff/app"
 )
 
-const previewLimit = 20
+const (
+	previewLimit     = 20
+	maxResponseBytes = 8 << 20
+)
 
 type Client struct {
 	baseURL string
@@ -126,11 +129,13 @@ func (c *Client) get(ctx context.Context, token, path string, result any) error 
 	if response.StatusCode != http.StatusOK {
 		return app.ErrUnavailable
 	}
-	decoder := json.NewDecoder(io.LimitReader(response.Body, 8<<20))
+	// Read one extra byte so a truncated response cannot masquerade as EOF.
+	body := &io.LimitedReader{R: response.Body, N: maxResponseBytes + 1}
+	decoder := json.NewDecoder(body)
 	if err := decoder.Decode(result); err != nil {
 		return app.ErrUnavailable
 	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
+	if err := decoder.Decode(new(any)); err != io.EOF || body.N == 0 {
 		return app.ErrUnavailable
 	}
 	return nil

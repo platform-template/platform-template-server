@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -58,6 +59,7 @@ func TestClientRejectsInvalidResponses(t *testing.T) {
 		{"missing count", 200, `{}`, app.ErrUnavailable},
 		{"negative count", 200, `{"count":-1}`, app.ErrUnavailable},
 		{"trailing body", 200, `{"count":1}{}`, app.ErrUnavailable},
+		{"oversized trailing whitespace", 200, `{"count":1}` + strings.Repeat(" ", maxResponseBytes), app.ErrUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
