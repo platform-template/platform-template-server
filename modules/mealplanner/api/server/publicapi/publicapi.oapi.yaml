@@ -144,6 +144,7 @@ paths:
         '204': {description: Item rescheduled}
         '400': {description: Invalid item state or input}
         '404': {description: Plan or item not found}
+        '409': {description: Concurrent modification}
   /api/public/v1/meal-plans/{planId}/items/{itemId}/completion:
     parameters:
       - {name: planId, in: path, required: true, schema: {type: string}}
@@ -155,6 +156,7 @@ paths:
         '204': {description: Completion requested}
         '400': {description: Invalid state or identifier}
         '404': {description: Plan not found}
+        '409': {description: Concurrent modification}
   /api/public/v1/meal-plans/{planId}/items/{itemId}/cancellation:
     parameters:
       - {name: planId, in: path, required: true, schema: {type: string}}
@@ -166,6 +168,7 @@ paths:
         '204': {description: Cancellation requested}
         '400': {description: Invalid state or identifier}
         '404': {description: Plan not found}
+        '409': {description: Concurrent modification}
   /api/public/v1/echo:
     post:
       operationId: echo

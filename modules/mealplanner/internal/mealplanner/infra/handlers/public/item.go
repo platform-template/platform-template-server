@@ -208,6 +208,9 @@ func (h handler) RescheduleItem(
 	if errors.Is(err, domain.ErrInvalidItem) || errors.Is(err, domain.ErrInvalidTransition) {
 		return publicapi.RescheduleItem400Response{}, nil
 	}
+	if errors.Is(err, domain.ErrConcurrentUpdate) {
+		return publicapi.RescheduleItem409Response{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +246,7 @@ func (h handler) ListCalendar(
 	return publicapi.ListCalendar200JSONResponse{Items: result}, nil
 }
 
+//nolint:dupl // Each operation returns its own generated OpenAPI response types.
 func (h handler) CompleteItem(
 	ctx context.Context,
 	req publicapi.CompleteItemRequestObject,
@@ -263,12 +267,16 @@ func (h handler) CompleteItem(
 	if errors.Is(err, domain.ErrInvalidItem) || errors.Is(err, domain.ErrInvalidTransition) {
 		return publicapi.CompleteItem400Response{}, nil
 	}
+	if errors.Is(err, domain.ErrConcurrentUpdate) {
+		return publicapi.CompleteItem409Response{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 	return publicapi.CompleteItem204Response{}, nil
 }
 
+//nolint:dupl // Each operation returns its own generated OpenAPI response types.
 func (h handler) CancelItem(
 	ctx context.Context,
 	req publicapi.CancelItemRequestObject,
@@ -288,6 +296,9 @@ func (h handler) CancelItem(
 	}
 	if errors.Is(err, domain.ErrInvalidItem) || errors.Is(err, domain.ErrInvalidTransition) {
 		return publicapi.CancelItem400Response{}, nil
+	}
+	if errors.Is(err, domain.ErrConcurrentUpdate) {
+		return publicapi.CancelItem409Response{}, nil
 	}
 	if err != nil {
 		return nil, err

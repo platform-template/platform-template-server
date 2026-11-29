@@ -38,11 +38,12 @@ func (s *Service) RescheduleItem(ctx context.Context, actor, planID, itemID uuid
 		if item == nil {
 			return domain.ErrItemNotFound
 		}
-		if item.Data().ScheduledAt.Equal(scheduledAt.UTC()) {
-			return nil
-		}
+		previousTime := item.Data().ScheduledAt
 		if err := item.Reschedule(scheduledAt); err != nil {
 			return err
+		}
+		if previousTime.Equal(scheduledAt) {
+			return nil
 		}
 		if err := p.Item(ctx).Update(item, version); err != nil {
 			return err

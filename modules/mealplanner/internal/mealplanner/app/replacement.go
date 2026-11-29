@@ -89,11 +89,12 @@ func (s *Service) rescheduleRevision(
 	actor uuid.UUID,
 	scheduledAt time.Time,
 ) error {
-	if item.Data().ScheduledAt.Equal(scheduledAt) {
-		return nil
-	}
+	previousTime := item.Data().ScheduledAt
 	if err := item.Reschedule(scheduledAt); err != nil {
 		return err
+	}
+	if previousTime.Equal(scheduledAt) {
+		return nil
 	}
 	if err := p.Item(ctx).Update(item, version); err != nil {
 		return err
