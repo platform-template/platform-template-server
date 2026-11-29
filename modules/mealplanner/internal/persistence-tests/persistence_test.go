@@ -133,4 +133,5 @@ func TestMealPersistence(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, missing)
 	testPlanApplication(ctx, t, client, unit)
+	testHistoricalOwnerBackfill(ctx, t, client, unit)
 }

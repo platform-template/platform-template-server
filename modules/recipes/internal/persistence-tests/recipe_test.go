@@ -171,6 +171,7 @@ func TestRecipePersistence(t *testing.T) {
 		return nil
 	}))
 	testRecipeApplication(ctx, t, client, unit, first, second)
+	testHistoricalOwnerBackfill(ctx, t, client, unit)
 }
 
 type fakeCatalog struct{ products map[uuid.UUID]bool }

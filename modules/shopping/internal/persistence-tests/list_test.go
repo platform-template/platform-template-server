@@ -149,6 +149,7 @@ func TestShoppingLists(t *testing.T) {
 	t.Run("purchase projection ordering", func(t *testing.T) {
 		testPurchaseProjectionOrdering(ctx, t, service, owner)
 	})
+	testHistoricalOwnerBackfill(ctx, t, client, unit)
 }
 
 type existingProduct struct{}
