@@ -51,6 +51,7 @@ def main():
     parser.add_argument("action", choices=["up", "down", "ps", "config", "logs"])
     parser.add_argument("--infra-only", action="store_true")
     parser.add_argument("--debug-ports", action="store_true", help="Publish internal ports on loopback for debugging")
+    parser.add_argument("--format", choices=["yaml", "json"], default="yaml", help="Output format for config")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     modules = sorted(root.glob("modules/*/compose.yaml"), key=lambda path: (path.parent.name != "template", path.parent.name))
@@ -135,6 +136,8 @@ def run_action(args, root, modules, env, command):
         compose("down", "--remove-orphans")
     elif args.action == "logs":
         compose("logs", "--tail", "100", "-f")
+    elif args.action == "config":
+        compose("config", "--format", args.format)
     else:
         compose(args.action)
 
