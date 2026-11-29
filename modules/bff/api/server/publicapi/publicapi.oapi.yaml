@@ -90,11 +90,12 @@ components:
         unreadCount: {type: integer, format: int64, minimum: 0}
     homeResource:
       type: object
-      required: [module, id, name]
+      required: [module, id, name, role]
       properties:
         module: {type: string, enum: [inventory, recipes, shopping, mealplanner]}
         id: {type: string}
         name: {type: string}
+        role: {type: string, enum: [owner, editor, viewer]}
     profile:
       type: object
       required: [userId, firstName, lastName, middleName, login, email]

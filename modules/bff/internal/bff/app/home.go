@@ -11,6 +11,7 @@ type HomeResource struct {
 	Module string
 	ID     string
 	Name   string
+	Role   string
 }
 
 type HomeReader interface {

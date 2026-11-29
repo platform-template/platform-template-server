@@ -21,7 +21,7 @@ type homeReader struct {
 
 func (r homeReader) Resources(_ context.Context, token, module string) ([]HomeResource, error) {
 	r.calls <- token + ":" + module
-	return []HomeResource{{Module: module, ID: "id", Name: "name"}}, r.err
+	return []HomeResource{{Module: module, ID: "id", Name: "name", Role: "owner"}}, r.err
 }
 func (r homeReader) UnreadCount(_ context.Context, token string) (int64, error) {
 	r.calls <- token + ":notifications"

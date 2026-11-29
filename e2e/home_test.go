@@ -18,6 +18,7 @@ type homeResourceView struct {
 	Module string
 	ID     string
 	Name   string
+	Role   string
 }
 
 type homeView struct {
@@ -70,7 +71,9 @@ func TestHomeResourceAccess(t *testing.T) {
 	require.Len(t, home.Navigation, 1)
 	require.Equal(t, "inventory", home.Navigation[0].ID)
 	require.Equal(t, "/inventory", home.Navigation[0].Path)
-	require.Equal(t, []homeResourceView{{Module: "inventory", ID: shared, Name: "Общий холодос"}}, home.Resources)
+	require.Equal(t, []homeResourceView{
+		{Module: "inventory", ID: shared, Name: "Общий холодос", Role: "viewer"},
+	}, home.Resources)
 	c.waitJSON(ctx, t, member, homePath, func(collected *assert.CollectT, data []byte) {
 		require.EqualValues(collected, 1, decodeJSON[homeView](collected, data).UnreadCount)
 	})
@@ -81,6 +84,12 @@ func TestHomeResourceAccess(t *testing.T) {
 	c.expect(ctx, t, member, http.MethodPatch,
 		notificationsPath+"/"+notifications.Notifications[0].ID+"/read", nil, 204)
 	require.Zero(t, getHome(member).UnreadCount)
+	c.expect(ctx, t, owner, http.MethodPut, accessPath+"/inventory/"+shared+"/members/"+member.id,
+		map[string]string{"role": "editor"}, 204)
+	require.Equal(t, "editor", getHome(member).Resources[0].Role)
+	c.expect(ctx, t, owner, http.MethodPatch, inventoriesPath+"/"+shared,
+		map[string]string{"name": "Обновлённый холодос"}, 204)
+	require.Equal(t, "Обновлённый холодос", getHome(member).Resources[0].Name)
 	// Superuser does not inherit resource ownership.
 	for _, resource := range getHome(admin).Resources {
 		require.NotEqual(t, shared, resource.ID)

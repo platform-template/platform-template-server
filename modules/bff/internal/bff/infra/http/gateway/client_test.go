@@ -26,7 +26,7 @@ func TestClientForwardsSessionAndUsesPublicRoutes(t *testing.T) {
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			_, _ = fmt.Fprintf(w, `{"recipes":[{"id":%q,"name":"Soup","ingredients":[]}]}`, id)
+			_, _ = fmt.Fprintf(w, `{"recipes":[{"id":%q,"name":"Soup","role":"viewer","ingredients":[]}]}`, id)
 		case "/notifications/api/public/v1/notifications/unread-count":
 			_, _ = fmt.Fprint(w, `{"count":7}`)
 		default:
@@ -39,7 +39,7 @@ func TestClientForwardsSessionAndUsesPublicRoutes(t *testing.T) {
 
 	resources, err := client.Resources(t.Context(), "valid-token", "recipes")
 	require.NoError(t, err)
-	require.Equal(t, []app.HomeResource{{Module: "recipes", ID: id, Name: "Soup"}}, resources)
+	require.Equal(t, []app.HomeResource{{Module: "recipes", ID: id, Name: "Soup", Role: "viewer"}}, resources)
 	count, err := client.UnreadCount(t.Context(), "valid-token")
 	require.NoError(t, err)
 	require.EqualValues(t, 7, count)
@@ -69,6 +69,33 @@ func TestClientRejectsInvalidResponses(t *testing.T) {
 			require.NoError(t, err)
 			_, err = client.UnreadCount(t.Context(), "token")
 			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
+func TestClientRejectsInvalidResourceRoles(t *testing.T) {
+	id := uuid.New().String()
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"missing role", fmt.Sprintf(`{"inventories":[{"id":%q,"name":"Fridge"}]}`, id)},
+		{"unknown role", fmt.Sprintf(`{"inventories":[{"id":%q,"name":"Fridge","role":"admin"}]}`, id)},
+		{"duplicate resource", fmt.Sprintf(`{"inventories":[
+			{"id":%q,"name":"Fridge","role":"owner"},{"id":%q,"name":"Fridge","role":"viewer"}]}`, id, id)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = fmt.Fprint(w, tc.body)
+			}))
+			defer server.Close()
+			client, err := NewClient(server.URL)
+			require.NoError(t, err)
+
+			resources, err := client.Resources(t.Context(), "token", "inventory")
+
+			require.ErrorIs(t, err, app.ErrUnavailable)
+			require.Nil(t, resources)
 		})
 	}
 }

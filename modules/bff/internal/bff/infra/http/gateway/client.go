@@ -38,6 +38,7 @@ func NewClient(baseURL string) (*Client, error) {
 type resource struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Role string `json:"role"`
 }
 
 type resourceEndpoint struct {
@@ -69,12 +70,22 @@ func (c *Client) Resources(ctx context.Context, token, module string) ([]app.Hom
 		items = items[:previewLimit]
 	}
 	result := make([]app.HomeResource, 0, len(items))
+	seen := make(map[string]bool, len(items))
 	for _, item := range items {
 		id, err := uuid.Parse(item.ID)
 		if err != nil || id == uuid.Nil() || item.Name == "" {
 			return nil, app.ErrUnavailable
 		}
-		result = append(result, app.HomeResource{Module: module, ID: item.ID, Name: item.Name})
+		switch item.Role {
+		case "owner", "editor", "viewer":
+		default:
+			return nil, app.ErrUnavailable
+		}
+		if seen[id.String()] {
+			return nil, app.ErrUnavailable
+		}
+		seen[id.String()] = true
+		result = append(result, app.HomeResource{Module: module, ID: id.String(), Name: item.Name, Role: item.Role})
 	}
 	return result, nil
 }

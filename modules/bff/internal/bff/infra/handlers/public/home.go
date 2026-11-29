@@ -31,6 +31,7 @@ func (h handler) GetHome(
 			Id:     item.ID,
 			Module: publicapi.HomeResourceModule(item.Module),
 			Name:   item.Name,
+			Role:   publicapi.HomeResourceRole(item.Role),
 		})
 	}
 	return publicapi.GetHome200JSONResponse{
