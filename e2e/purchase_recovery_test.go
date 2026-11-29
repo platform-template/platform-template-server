@@ -215,4 +215,19 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 		require.Zero(collected, *purchase.ReservedQuantity)
 		require.Empty(collected, purchase.ReservationID)
 	})
+	// Subsequent planning and cancellation cannot rewrite the first meal's history.
+	c.waitJSON(ctx, t, owner, purchasePath, func(collected *assert.CollectT, data []byte) {
+		history := decodeJSON[purchaseHistoryView](collected, data)
+		require.Len(collected, history.Purchases, 2)
+		var reserved int64
+		for _, purchase := range history.Purchases {
+			require.Equal(collected, "replenished", purchase.Status)
+			require.Equal(collected, "resolved", purchase.AllocationStatus)
+			require.NotNil(collected, purchase.ReservedQuantity)
+			require.NotNil(collected, purchase.AllocationVersion)
+			require.NotEmpty(collected, purchase.ReservationID)
+			reserved += *purchase.ReservedQuantity
+		}
+		require.EqualValues(collected, 400, reserved)
+	})
 }

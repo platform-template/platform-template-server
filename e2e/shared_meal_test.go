@@ -212,6 +212,7 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 			decodeJSON[stockView](collected, data),
 		)
 	})
+	var attributed purchaseHistoryView
 	c.waitJSON(ctx, t, member, purchasePath, func(collected *assert.CollectT, data []byte) {
 		history := decodeJSON[purchaseHistoryView](collected, data)
 		require.Len(collected, history.Purchases, 2)
@@ -241,6 +242,7 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 		}
 		require.EqualValues(collected, 450, quantity)
 		require.EqualValues(collected, 400, reserved)
+		attributed = history
 	})
 	c.expect(ctx, t, member, http.MethodPost, itemPath+"/completion", nil, 204)
 	c.waitJSON(ctx, t, owner, itemPath, func(collected *assert.CollectT, data []byte) {
@@ -249,5 +251,12 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 	c.waitJSON(ctx, t, owner, stockPath, func(collected *assert.CollectT, data []byte) {
 		require.Equal(collected, stockView{Quantity: 50, Available: 50}, decodeJSON[stockView](collected, data))
 	})
+	// Completing a meal consumes stock, not the evidence of its purchase allocations.
+	completed := decodeJSON[mealView](t, c.expect(ctx, t, owner, http.MethodGet, itemPath, nil, 200))
+	require.Equal(t, ready.Revision, completed.Revision)
+	require.Equal(t, ready.ReservationVersion, completed.ReservationVersion)
+	require.ElementsMatch(t, ready.Allocations, completed.Allocations)
+	history := decodeJSON[purchaseHistoryView](t, c.expect(ctx, t, member, http.MethodGet, purchasePath, nil, 200))
+	require.ElementsMatch(t, attributed.Purchases, history.Purchases)
 	checkMealAuditAndNotifications(ctx, t, c, admin, owner, member, item.ID, demand.ID)
 }
