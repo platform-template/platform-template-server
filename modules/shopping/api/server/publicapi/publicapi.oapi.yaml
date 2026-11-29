@@ -159,7 +159,10 @@ components:
     shoppingList:
       type: object
       required: [id, name]
-      properties: {id: {type: string}, name: {type: string}}
+      properties:
+        id: {type: string}
+        name: {type: string}
+        role: {type: string, description: "Caller's resource role in list responses."}
     listInput:
       type: object
       required: [name]

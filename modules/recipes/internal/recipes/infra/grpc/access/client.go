@@ -6,6 +6,8 @@ import (
 	"uuid"
 
 	accessapi "access/api/server/internalapi"
+
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
 )
 
 type Client struct {
@@ -39,7 +41,7 @@ func (c *Client) check(ctx context.Context, userID, recipeID uuid.UUID, role str
 	return response.GetAllowed(), nil
 }
 
-func (c *Client) ListRecipes(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (c *Client) ListRecipes(ctx context.Context, userID uuid.UUID) (sharedaccess.ResourceRoles, error) {
 	response, err := c.api.ListResources(ctx, &accessapi.ListResourcesRequest{
 		UserId:       userID.String(),
 		ResourceType: recipeResourceType,
@@ -47,13 +49,8 @@ func (c *Client) ListRecipes(ctx context.Context, userID uuid.UUID) ([]uuid.UUID
 	if err != nil {
 		return nil, fmt.Errorf("list recipe access: %w", err)
 	}
-	ids := make([]uuid.UUID, 0, len(response.GetGrants()))
-	for _, grant := range response.GetGrants() {
-		id, err := uuid.Parse(grant.GetResourceId())
-		if err != nil || id == uuid.Nil() {
-			return nil, fmt.Errorf("invalid recipe access response")
-		}
-		ids = append(ids, id)
+	if response == nil {
+		return nil, fmt.Errorf("missing recipes access response")
 	}
-	return ids, nil
+	return sharedaccess.ParseRoles(response.GetGrants(), userID, recipeResourceType)
 }

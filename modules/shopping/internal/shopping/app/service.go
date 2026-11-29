@@ -6,6 +6,7 @@ import (
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"shopping/internal/shopping/domain"
@@ -27,7 +28,7 @@ type InventoryAccessChecker interface {
 type ShoppingListAccessChecker interface {
 	CanViewShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListShoppingLists(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListShoppingLists(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
 }
 
 type Service struct {

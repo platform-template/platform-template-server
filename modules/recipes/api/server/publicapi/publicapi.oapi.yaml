@@ -139,6 +139,7 @@ components:
           required: [id]
           properties:
             id: {type: string}
+            role: {type: string, description: "Caller's resource role in list responses."}
     echoRequest:
       type: object
       properties:

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	"shopping/internal/shopping/domain"
 
 	"github.com/stretchr/testify/require"
@@ -40,7 +42,7 @@ func (c *shoppingListAccessChecker) CanViewShoppingList(ctx context.Context, use
 	return c.CanEditShoppingList(ctx, userID, listID)
 }
 
-func (*shoppingListAccessChecker) ListShoppingLists(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (*shoppingListAccessChecker) ListShoppingLists(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error) {
 	return nil, nil
 }
 

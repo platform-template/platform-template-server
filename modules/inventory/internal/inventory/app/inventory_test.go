@@ -6,6 +6,8 @@ import (
 	"testing"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 
@@ -34,7 +36,7 @@ func (c *inventoryAccessChecker) CanViewInventory(ctx context.Context, userID, i
 	return c.CanEditInventory(ctx, userID, inventoryID)
 }
 
-func (c *inventoryAccessChecker) ListInventories(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (c *inventoryAccessChecker) ListInventories(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error) {
 	return nil, c.err
 }
 

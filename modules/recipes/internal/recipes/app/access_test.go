@@ -6,6 +6,8 @@ import (
 	"testing"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 
@@ -39,7 +41,9 @@ func (s recipeAccessStub) CanEditRecipe(context.Context, uuid.UUID, uuid.UUID) (
 	return s.allowed, s.err
 }
 
-func (recipeAccessStub) ListRecipes(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+func (recipeAccessStub) ListRecipes(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error) {
+	return nil, nil
+}
 
 func TestCreateRecipeReturnsPersistenceError(t *testing.T) {
 	persistenceErr := errors.New("persistence failed")

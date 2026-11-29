@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	recipesevents "recipes/api/events"
 	"recipes/internal/recipes/domain"
 	"recipes/internal/recipes/infra/mysql"
@@ -89,34 +91,49 @@ func (s *Service) ListRecipes(
 	ownerID uuid.UUID,
 	filter domain.RecipeFilter,
 ) ([]*domain.Recipe, error) {
+	items, _, err := s.ListRecipesWithRoles(ctx, ownerID, filter)
+	return items, err
+}
+
+func (s *Service) ListRecipesWithRoles(
+	ctx context.Context,
+	ownerID uuid.UUID,
+	filter domain.RecipeFilter,
+) ([]*domain.Recipe, sharedaccess.ResourceRoles, error) {
 	if ownerID == uuid.Nil() || filter.Limit < 0 || filter.Limit > 100 || filter.Offset < 0 {
-		return nil, domain.ErrInvalidRecipe
+		return nil, nil, domain.ErrInvalidRecipe
 	}
 	if filter.Limit == 0 {
 		filter.Limit = 20
 	}
-	var accessibleIDs []uuid.UUID
+	var roles sharedaccess.ResourceRoles
 	if s.access != nil {
 		var err error
-		accessibleIDs, err = s.access.ListRecipes(ctx, ownerID)
+		roles, err = s.access.ListRecipes(ctx, ownerID)
 		if err != nil {
-			return nil, fmt.Errorf("list recipe access: %w", err)
+			return nil, nil, fmt.Errorf("list recipe access: %w", err)
 		}
 	}
 	var recipes []*domain.Recipe
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		var err error
 		if s.access != nil {
-			recipes, err = p.Recipe(ctx).ListByIDs(accessibleIDs, filter)
+			recipes, err = p.Recipe(ctx).ListByIDs(roles.IDs(), filter)
 		} else {
 			recipes, err = p.Recipe(ctx).ListByOwner(ownerID, filter)
 		}
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list recipes: %w", err)
+		return nil, nil, fmt.Errorf("list recipes: %w", err)
 	}
-	return recipes, nil
+	if s.access == nil {
+		roles = make(sharedaccess.ResourceRoles, len(recipes))
+		for _, recipe := range recipes {
+			roles[recipe.Data().ID] = "owner"
+		}
+	}
+	return recipes, roles, nil
 }
 
 func (s *Service) ReviseRecipe(ctx context.Context, ownerID, recipeID uuid.UUID, data domain.RecipeData) error {

@@ -192,6 +192,7 @@ components:
       properties:
         id: {type: string}
         name: {type: string}
+        role: {type: string, description: "Caller's resource role in list responses."}
     planInput:
       type: object
       required: [name]

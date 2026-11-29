@@ -8,6 +8,7 @@ import (
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"google.golang.org/protobuf/proto"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"inventory/internal/inventory/domain"
@@ -21,7 +22,7 @@ type DispatcherFactory interface {
 type InventoryAccessChecker interface {
 	CanViewInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListInventories(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListInventories(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
 }
 
 type Service struct {

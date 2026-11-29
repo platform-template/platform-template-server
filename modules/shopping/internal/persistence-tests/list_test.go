@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	accessevents "access/api/events"
 	auditevents "audit/api/events"
 	shoppingapi "shopping/api/server/internalapi"
@@ -174,9 +176,9 @@ func (viewerAccess) CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (
 	return false, nil
 }
 
-func (v viewerAccess) ListShoppingLists(_ context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (v viewerAccess) ListShoppingLists(_ context.Context, userID uuid.UUID) (sharedaccess.ResourceRoles, error) {
 	if userID == v.userID {
-		return []uuid.UUID{v.listID}, nil
+		return sharedaccess.ResourceRoles{v.listID: "viewer"}, nil
 	}
 	return nil, nil
 }

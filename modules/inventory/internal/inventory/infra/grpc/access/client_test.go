@@ -80,7 +80,7 @@ func TestListInventoriesValidatesGrants(t *testing.T) {
 	ids, err := client.ListInventories(t.Context(), userID)
 
 	require.NoError(t, err)
-	require.Equal(t, []uuid.UUID{inventoryID}, ids)
+	require.Equal(t, "viewer", ids[inventoryID])
 	require.Equal(t, "inventory", api.listRequest.GetResourceType())
 	require.Equal(t, userID.String(), api.listRequest.GetUserId())
 

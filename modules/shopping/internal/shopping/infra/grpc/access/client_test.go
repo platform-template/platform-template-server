@@ -66,15 +66,17 @@ func TestCanEditShoppingListRequestsEditorAccess(t *testing.T) {
 }
 
 func TestListShoppingListsParsesAccessibleResourceIDs(t *testing.T) {
-	listID := uuid.New()
+	userID, listID := uuid.New(), uuid.New()
 	api := &fakeAPI{listResponse: &accessapi.ListResourcesResponse{
-		Grants: []*accessapi.ResourceGrant{{ResourceId: listID.String()}},
+		Grants: []*accessapi.ResourceGrant{
+			{ResourceId: listID.String(), UserId: userID.String(), ResourceType: "shopping_list", Role: "viewer"},
+		},
 	}}
 
-	listIDs, err := NewClient(api).ListShoppingLists(t.Context(), uuid.New())
+	listIDs, err := NewClient(api).ListShoppingLists(t.Context(), userID)
 
 	require.NoError(t, err)
-	require.Equal(t, []uuid.UUID{listID}, listIDs)
+	require.Equal(t, "viewer", listIDs[listID])
 }
 
 func TestCanViewShoppingListRequestsViewerAccess(t *testing.T) {

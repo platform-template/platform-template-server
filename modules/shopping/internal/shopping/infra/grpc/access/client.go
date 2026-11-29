@@ -6,6 +6,8 @@ import (
 	"uuid"
 
 	accessapi "access/api/server/internalapi"
+
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
 )
 
 type Client struct {
@@ -52,20 +54,15 @@ func (c *Client) checkShoppingList(ctx context.Context, userID, listID uuid.UUID
 	return response.GetAllowed(), nil
 }
 
-func (c *Client) ListShoppingLists(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (c *Client) ListShoppingLists(ctx context.Context, userID uuid.UUID) (sharedaccess.ResourceRoles, error) {
 	response, err := c.api.ListResources(ctx, &accessapi.ListResourcesRequest{
 		UserId: userID.String(), ResourceType: shoppingListResourceType,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list shopping list access: %w", err)
 	}
-	listIDs := make([]uuid.UUID, 0, len(response.GetGrants()))
-	for _, grant := range response.GetGrants() {
-		listID, err := uuid.Parse(grant.GetResourceId())
-		if err != nil || listID == uuid.Nil() {
-			return nil, fmt.Errorf("invalid shopping list access response")
-		}
-		listIDs = append(listIDs, listID)
+	if response == nil {
+		return nil, fmt.Errorf("missing shopping access response")
 	}
-	return listIDs, nil
+	return sharedaccess.ParseRoles(response.GetGrants(), userID, shoppingListResourceType)
 }

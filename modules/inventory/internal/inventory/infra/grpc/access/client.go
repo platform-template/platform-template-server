@@ -6,6 +6,8 @@ import (
 	"uuid"
 
 	accessapi "access/api/server/internalapi"
+
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
 )
 
 const inventoryResourceType = "inventory"
@@ -42,7 +44,7 @@ func (c *Client) check(ctx context.Context, userID, inventoryID uuid.UUID, role 
 	return response.GetAllowed(), nil
 }
 
-func (c *Client) ListInventories(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (c *Client) ListInventories(ctx context.Context, userID uuid.UUID) (sharedaccess.ResourceRoles, error) {
 	response, err := c.api.ListResources(ctx, &accessapi.ListResourcesRequest{
 		UserId:       userID.String(),
 		ResourceType: inventoryResourceType,
@@ -53,20 +55,5 @@ func (c *Client) ListInventories(ctx context.Context, userID uuid.UUID) ([]uuid.
 	if response == nil {
 		return nil, fmt.Errorf("missing inventory access response")
 	}
-
-	ids := make([]uuid.UUID, 0, len(response.GetGrants()))
-	for _, grant := range response.GetGrants() {
-		id, err := uuid.Parse(grant.GetResourceId())
-		if err != nil || id == uuid.Nil() || grant.GetUserId() != userID.String() ||
-			grant.GetResourceType() != inventoryResourceType {
-			return nil, fmt.Errorf("invalid inventory access response")
-		}
-		switch grant.GetRole() {
-		case "owner", "editor", "viewer":
-			ids = append(ids, id)
-		default:
-			return nil, fmt.Errorf("invalid inventory access role")
-		}
-	}
-	return ids, nil
+	return sharedaccess.ParseRoles(response.GetGrants(), userID, inventoryResourceType)
 }

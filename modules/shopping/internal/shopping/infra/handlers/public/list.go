@@ -47,13 +47,16 @@ func (h handler) ListLists(
 	if err != nil {
 		return nil, err
 	}
-	lists, err := h.svc.ListLists(ctx, owner)
+	lists, roles, err := h.svc.ListListsWithRoles(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
 	result := make([]publicapi.ShoppingList, 0, len(lists))
 	for _, list := range lists {
-		result = append(result, listOutput(list))
+		output := listOutput(list)
+		role := roles[list.ID()]
+		output.Role = &role
+		result = append(result, output)
 	}
 	return publicapi.ListLists200JSONResponse{Lists: result}, nil
 }

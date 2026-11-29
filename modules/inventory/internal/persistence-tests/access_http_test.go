@@ -12,6 +12,8 @@ import (
 	"testing"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
 	"inventory/internal/inventory/infra/handlers/public"
@@ -34,11 +36,11 @@ func (g *inventoryGrants) CanEditInventory(_ context.Context, userID, inventoryI
 	return userID == httpUserID && inventoryID == g.inventoryID && g.role == "editor", g.err
 }
 
-func (g *inventoryGrants) ListInventories(_ context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (g *inventoryGrants) ListInventories(_ context.Context, userID uuid.UUID) (sharedaccess.ResourceRoles, error) {
 	if userID != httpUserID || g.role == "" {
 		return nil, g.err
 	}
-	return []uuid.UUID{g.inventoryID}, g.err
+	return sharedaccess.ResourceRoles{g.inventoryID: g.role}, g.err
 }
 
 func TestSharedInventoryHTTP(t *testing.T) {
@@ -82,12 +84,14 @@ func TestSharedInventoryHTTP(t *testing.T) {
 
 		var list struct {
 			Inventories []struct {
-				ID string `json:"id"`
+				ID   string `json:"id"`
+				Role string `json:"role"`
 			} `json:"inventories"`
 		}
 		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &list))
 		require.Len(t, list.Inventories, 1)
 		require.Equal(t, shared.ID().String(), list.Inventories[0].ID)
+		require.Equal(t, "viewer", list.Inventories[0].Role)
 	})
 
 	t.Run("viewer can read but cannot replenish", func(t *testing.T) {

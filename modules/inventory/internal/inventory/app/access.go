@@ -5,36 +5,51 @@ import (
 	"fmt"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	"inventory/internal/inventory/domain"
 	"inventory/internal/inventory/infra/mysql"
 )
 
 func (s *Service) ListAccessibleInventories(ctx context.Context, userID uuid.UUID) ([]*domain.Inventory, error) {
+	items, _, err := s.ListAccessibleInventoriesWithRoles(ctx, userID)
+	return items, err
+}
+
+func (s *Service) ListAccessibleInventoriesWithRoles(
+	ctx context.Context,
+	userID uuid.UUID,
+) ([]*domain.Inventory, sharedaccess.ResourceRoles, error) {
 	if userID == uuid.Nil() {
-		return nil, domain.ErrInvalidInventory
+		return nil, nil, domain.ErrInvalidInventory
 	}
 	if s.access == nil {
-		return s.ListOwnedInventories(ctx, userID)
+		inventories, err := s.ListOwnedInventories(ctx, userID)
+		roles := make(sharedaccess.ResourceRoles, len(inventories))
+		for _, inventory := range inventories {
+			roles[inventory.ID()] = "owner"
+		}
+		return inventories, roles, err
 	}
 
-	ids, err := s.access.ListInventories(ctx, userID)
+	roles, err := s.access.ListInventories(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("list inventory access: %w", err)
+		return nil, nil, fmt.Errorf("list inventory access: %w", err)
 	}
-	if len(ids) == 0 {
-		return []*domain.Inventory{}, nil
+	if len(roles) == 0 {
+		return []*domain.Inventory{}, roles, nil
 	}
 
 	var inventories []*domain.Inventory
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		var err error
-		inventories, err = p.Inventory(ctx).ListByIDs(ids)
+		inventories, err = p.Inventory(ctx).ListByIDs(roles.IDs())
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list accessible inventories: %w", err)
+		return nil, nil, fmt.Errorf("list accessible inventories: %w", err)
 	}
-	return inventories, nil
+	return inventories, roles, nil
 }
 
 func (s *Service) CanViewInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {

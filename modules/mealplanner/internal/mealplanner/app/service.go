@@ -6,6 +6,7 @@ import (
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"mealplanner/internal/mealplanner/domain"
@@ -25,7 +26,7 @@ type DispatcherFactory interface {
 type MealPlanAccessChecker interface {
 	CanViewMealPlan(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditMealPlan(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListMealPlans(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListMealPlans(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
 }
 
 type Service struct {

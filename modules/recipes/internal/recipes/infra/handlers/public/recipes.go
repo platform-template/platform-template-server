@@ -85,13 +85,16 @@ func (h handler) ListRecipes(
 	if req.Params.Offset != nil {
 		filter.Offset = *req.Params.Offset
 	}
-	items, err := h.svc.ListRecipes(ctx, owner, filter)
+	items, roles, err := h.svc.ListRecipesWithRoles(ctx, owner, filter)
 	if err != nil {
 		return nil, err
 	}
 	result := make([]publicapi.Recipe, 0, len(items))
 	for _, item := range items {
-		result = append(result, recipeOutput(item))
+		output := recipeOutput(item)
+		role := roles[item.Data().ID]
+		output.Role = &role
+		result = append(result, output)
 	}
 	return publicapi.ListRecipes200JSONResponse{Recipes: result}, nil
 }

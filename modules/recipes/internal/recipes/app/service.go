@@ -6,6 +6,7 @@ import (
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"recipes/internal/recipes/domain"
@@ -23,7 +24,7 @@ type Catalog interface {
 type RecipeAccessChecker interface {
 	CanViewRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	CanEditRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListRecipes(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListRecipes(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
 }
 
 type Service struct {

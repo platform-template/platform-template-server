@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"uuid"
 
+	sharedaccess "github.com/distributed-programming-2026/lib/access"
+
 	auditevents "audit/api/events"
 	"shopping/internal/shopping/domain"
 	"shopping/internal/shopping/infra/mysql"
@@ -52,31 +54,45 @@ func (s *Service) CreateList(ctx context.Context, owner uuid.UUID, name string) 
 }
 
 func (s *Service) ListLists(ctx context.Context, owner uuid.UUID) ([]*domain.List, error) {
+	items, _, err := s.ListListsWithRoles(ctx, owner)
+	return items, err
+}
+
+func (s *Service) ListListsWithRoles(
+	ctx context.Context,
+	owner uuid.UUID,
+) ([]*domain.List, sharedaccess.ResourceRoles, error) {
 	if owner == uuid.Nil() {
-		return nil, domain.ErrInvalidList
+		return nil, nil, domain.ErrInvalidList
 	}
 	var plans []*domain.List
-	accessibleIDs := []uuid.UUID(nil)
+	var roles sharedaccess.ResourceRoles
 	if s.listAccess != nil {
 		var err error
-		accessibleIDs, err = s.listAccess.ListShoppingLists(ctx, owner)
+		roles, err = s.listAccess.ListShoppingLists(ctx, owner)
 		if err != nil {
-			return nil, fmt.Errorf("list shopping list access: %w", err)
+			return nil, nil, fmt.Errorf("list shopping list access: %w", err)
 		}
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var err error
 		if s.listAccess != nil {
-			plans, err = provider.List(ctx).ListByIDs(accessibleIDs)
+			plans, err = provider.List(ctx).ListByIDs(roles.IDs())
 		} else {
 			plans, err = provider.List(ctx).List(owner)
 		}
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list shopping lists: %w", err)
+		return nil, nil, fmt.Errorf("list shopping lists: %w", err)
 	}
-	return plans, nil
+	if s.listAccess == nil {
+		roles = make(sharedaccess.ResourceRoles, len(plans))
+		for _, plan := range plans {
+			roles[plan.ID()] = "owner"
+		}
+	}
+	return plans, roles, nil
 }
 
 func (s *Service) GetList(ctx context.Context, owner, planID uuid.UUID) (*domain.List, error) {

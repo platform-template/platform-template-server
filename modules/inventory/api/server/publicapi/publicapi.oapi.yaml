@@ -405,6 +405,9 @@ components:
           format: uuid
         name:
           type: string
+        role:
+          type: string
+          description: Caller's resource role, included in list responses.
     inventoryList:
       type: object
       required:

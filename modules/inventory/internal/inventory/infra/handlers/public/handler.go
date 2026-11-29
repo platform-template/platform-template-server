@@ -124,13 +124,16 @@ func (h handler) ListInventories(
 	if userID(ctx) == uuid.Nil() {
 		return publicapi.ListInventories401Response{}, nil
 	}
-	inventories, err := h.svc.ListAccessibleInventories(ctx, userID(ctx))
+	inventories, roles, err := h.svc.ListAccessibleInventoriesWithRoles(ctx, userID(ctx))
 	if err != nil {
 		return nil, err
 	}
 	result := publicapi.ListInventories200JSONResponse{Inventories: make([]publicapi.Inventory, 0, len(inventories))}
 	for _, inventory := range inventories {
-		result.Inventories = append(result.Inventories, inventoryResponse(inventory))
+		output := inventoryResponse(inventory)
+		role := roles[inventory.ID()]
+		output.Role = &role
+		result.Inventories = append(result.Inventories, output)
 	}
 	return result, nil
 }

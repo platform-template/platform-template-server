@@ -28,13 +28,16 @@ func (h handler) ListPlans(
 	if err != nil {
 		return nil, err
 	}
-	plans, err := h.svc.ListPlans(ctx, owner)
+	plans, roles, err := h.svc.ListPlansWithRoles(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
 	result := make([]publicapi.Plan, 0, len(plans))
 	for _, plan := range plans {
-		result = append(result, planOutput(plan))
+		output := planOutput(plan)
+		role := roles[plan.ID()]
+		output.Role = &role
+		result = append(result, output)
 	}
 	return publicapi.ListPlans200JSONResponse{Plans: result}, nil
 }
