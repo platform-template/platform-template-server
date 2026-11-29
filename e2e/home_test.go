@@ -53,6 +53,10 @@ func TestHomeResourceAccess(t *testing.T) {
 		return home
 	}
 	c.expect(ctx, t, systemUser{}, http.MethodGet, homePath, nil, 401)
+	code, _, err := c.call(ctx, systemUser{}, http.MethodGet, homePath, nil,
+		http.Header{"X-Auth-User": {admin.id}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnauthorized, code)
 	initial := getHome(member)
 	require.Equal(t, "SilverName", initial.Profile.FirstName)
 	require.Empty(t, initial.Navigation)
@@ -74,6 +78,15 @@ func TestHomeResourceAccess(t *testing.T) {
 	require.Equal(t, []homeResourceView{
 		{Module: "inventory", ID: shared, Name: "Общий холодос", Role: "viewer"},
 	}, home.Resources)
+	code, data, err := c.call(ctx, member, http.MethodGet, homePath, nil,
+		http.Header{"X-Auth-User": {owner.id, admin.id}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, code)
+	spoofed := decodeJSON[homeView](t, data)
+	require.Equal(t, home.Bootstrap, spoofed.Bootstrap)
+	require.Equal(t, home.Profile, spoofed.Profile)
+	require.Equal(t, home.Navigation, spoofed.Navigation)
+	require.Equal(t, home.Resources, spoofed.Resources)
 	c.waitJSON(ctx, t, member, homePath, func(collected *assert.CollectT, data []byte) {
 		require.EqualValues(collected, 1, decodeJSON[homeView](collected, data).UnreadCount)
 	})
@@ -90,6 +103,16 @@ func TestHomeResourceAccess(t *testing.T) {
 	c.expect(ctx, t, owner, http.MethodPatch, inventoriesPath+"/"+shared,
 		map[string]string{"name": "Обновлённый холодос"}, 204)
 	require.Equal(t, "Обновлённый холодос", getHome(member).Resources[0].Name)
+	// A resource grant does not replace the global permission to use its module.
+	c.expect(ctx, t, admin, http.MethodDelete, grantPath+"/"+member.id+"/inventory", nil, 204)
+	withoutModule := getHome(member)
+	require.Empty(t, withoutModule.Navigation)
+	require.Empty(t, withoutModule.Resources)
+	c.expect(ctx, t, member, http.MethodGet, inventoriesPath+"/"+shared, nil, 403)
+	c.grantModules(ctx, t, admin, member, "inventory")
+	require.Equal(t, []homeResourceView{
+		{Module: "inventory", ID: shared, Name: "Обновлённый холодос", Role: "editor"},
+	}, getHome(member).Resources)
 	// Superuser does not inherit resource ownership.
 	for _, resource := range getHome(admin).Resources {
 		require.NotEqual(t, shared, resource.ID)
