@@ -119,6 +119,37 @@ func TestRecipePersistence(t *testing.T) {
 		recipe = loaded
 		return nil
 	}))
+	t.Run("accessible page loads only its own ingredients", func(t *testing.T) {
+		other, err := domain.NewRecipe(domain.RecipeData{
+			ID:          uuid.New(),
+			Name:        "Яичница",
+			Servings:    1,
+			Ingredients: []domain.Ingredient{{ProductID: second, Quantity: 9}},
+		})
+		require.NoError(t, err)
+		require.NoError(t, execute(func(c context.Context, p *recipesmysql.RepositoryProvider) error {
+			return p.Recipe(c).Create(other)
+		}))
+		require.NoError(t, execute(func(c context.Context, p *recipesmysql.RepositoryProvider) error {
+			repo := p.Recipe(c)
+			ids := []uuid.UUID{other.Data().ID, recipe.Data().ID}
+			page, err := repo.ListByIDs(ids, domain.RecipeFilter{Limit: 2})
+			require.NoError(t, err)
+			require.Len(t, page, 2)
+			require.Equal(t, recipe.Data(), page[0].Data())
+			require.Equal(t, other.Data(), page[1].Data())
+			page, err = repo.ListByIDs(ids, domain.RecipeFilter{Limit: 1, Offset: 1})
+			require.NoError(t, err)
+			require.Len(t, page, 1)
+			require.Equal(t, other.Data(), page[0].Data())
+			page, err = repo.ListByIDs([]uuid.UUID{other.Data().ID}, domain.RecipeFilter{Limit: 2})
+			require.NoError(t, err)
+			require.Len(t, page, 1)
+			require.Equal(t, other.Data(), page[0].Data())
+			other.Archive()
+			return repo.Update(other)
+		}))
+	})
 	recipe.Archive()
 	require.NoError(
 		t,

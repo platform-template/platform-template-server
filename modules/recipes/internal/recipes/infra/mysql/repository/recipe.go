@@ -100,7 +100,11 @@ func (r *recipeRepository) GetByID(id uuid.UUID) (*domain.Recipe, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get recipe: %w", err)
 	}
-	return r.restore(data)
+	recipes, err := r.restoreAll([]domain.RecipeData{data})
+	if err != nil {
+		return nil, err
+	}
+	return recipes[0], nil
 }
 
 func (r *recipeRepository) List(filter domain.RecipeFilter) ([]*domain.Recipe, error) {
@@ -183,44 +187,60 @@ func (r *recipeRepository) queryRecipes(operation, query string, args ...any) ([
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("close recipes: %w", err)
 	}
-	recipes := make([]*domain.Recipe, 0, len(dataList))
-	for _, data := range dataList {
-		recipe, err := r.restore(data)
-		if err != nil {
-			return nil, err
-		}
-		recipes = append(recipes, recipe)
-	}
-	return recipes, nil
+	return r.restoreAll(dataList)
 }
 
-func (r *recipeRepository) restore(data domain.RecipeData) (*domain.Recipe, error) {
-	rows, err := r.client.QueryContext(r.ctx, "recipe.ingredients", `SELECT product_id, quantity
-		FROM recipe_ingredients WHERE recipe_id = ? ORDER BY product_id`, data.ID[:])
+func (r *recipeRepository) restoreAll(dataList []domain.RecipeData) ([]*domain.Recipe, error) {
+	recipes := make([]*domain.Recipe, 0, len(dataList))
+	if len(dataList) == 0 {
+		return recipes, nil
+	}
+	// Load ingredients only for the already filtered and paginated recipe IDs.
+	// This keeps the number of reads constant regardless of the page size.
+	index := make(map[uuid.UUID]int, len(dataList))
+	args := make([]any, 0, len(dataList))
+	for i := range dataList {
+		id := dataList[i].ID
+		index[id] = i
+		args = append(args, id[:])
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(args)), ",")
+	query := `SELECT recipe_id, product_id, quantity FROM recipe_ingredients
+		WHERE recipe_id IN (` + placeholders + `) ORDER BY recipe_id, product_id`
+	rows, err := r.client.QueryContext(r.ctx, "recipe.ingredients", query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("get recipe ingredients: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id []byte
+		var recipeID, productID []byte
 		var item domain.Ingredient
-		if err := rows.Scan(&id, &item.Quantity); err != nil {
+		if err := rows.Scan(&recipeID, &productID, &item.Quantity); err != nil {
 			return nil, fmt.Errorf("scan ingredient: %w", err)
 		}
-		if len(id) != 16 {
-			return nil, errors.New("invalid ingredient product ID")
+		if len(recipeID) != 16 || len(productID) != 16 {
+			return nil, errors.New("invalid ingredient identifiers")
 		}
-		copy(item.ProductID[:], id)
-		data.Ingredients = append(data.Ingredients, item)
+		var id uuid.UUID
+		copy(id[:], recipeID)
+		i, exists := index[id]
+		if !exists {
+			return nil, errors.New("ingredient belongs to an unexpected recipe")
+		}
+		copy(item.ProductID[:], productID)
+		dataList[i].Ingredients = append(dataList[i].Ingredients, item)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate ingredients: %w", err)
 	}
-	recipe, err := domain.RestoreRecipe(data)
-	if err != nil {
-		return nil, fmt.Errorf("restore recipe: %w", err)
+	for _, data := range dataList {
+		recipe, err := domain.RestoreRecipe(data)
+		if err != nil {
+			return nil, fmt.Errorf("restore recipe: %w", err)
+		}
+		recipes = append(recipes, recipe)
 	}
-	return recipe, nil
+	return recipes, nil
 }
 
 func validateStorage(data domain.RecipeData) error {
