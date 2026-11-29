@@ -104,11 +104,12 @@ func (s *Service) UpdateManualDemand(
 		if demand == nil {
 			return domain.ErrInvalidDemand
 		}
-		if demand.Data().Required == quantity {
-			return nil
-		}
+		previousQuantity := demand.Data().Required
 		if err := demand.ChangeManualQuantity(quantity); err != nil {
 			return err
+		}
+		if previousQuantity == quantity {
+			return nil
 		}
 		if err := p.Demand(ctx).Update(demand); err != nil {
 			return err

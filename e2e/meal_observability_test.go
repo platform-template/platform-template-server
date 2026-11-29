@@ -34,6 +34,8 @@ func checkMealAuditAndNotifications(
 ) {
 	t.Helper()
 	c.expect(ctx, t, member, http.MethodGet, auditPath, nil, 403)
+	c.expect(ctx, t, systemUser{}, http.MethodGet, auditPath, nil, 401)
+	c.expect(ctx, t, systemUser{}, http.MethodGet, notificationsPath, nil, 401)
 	for _, target := range []struct {
 		id, action string
 		count      int
@@ -81,6 +83,16 @@ func checkMealAuditAndNotifications(
 		require.NotEmpty(collected, ready.ID)
 	})
 	require.Nil(t, ready.ReadAt)
+	// Neither an external identity header nor an authenticated caller may read
+	// another user's notification.
+	code, _, err := c.call(ctx, owner, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil,
+		http.Header{"X-Auth-User": {member.id}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNotFound, code)
+	code, _, err = c.call(ctx, member, http.MethodGet, auditPath, nil,
+		http.Header{"X-Auth-User": {admin.id}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusForbidden, code)
 	c.expect(ctx, t, owner, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil, 404)
 	c.expect(ctx, t, member, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil, 204)
 	c.expect(ctx, t, member, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil, 204)

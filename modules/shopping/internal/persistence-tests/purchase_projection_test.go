@@ -34,6 +34,8 @@ func testPurchaseProjectionOrdering(ctx context.Context, t *testing.T, service *
 			require.NoError(t, err)
 			require.Len(t, demands, 1)
 			demandID := demands[0].Data().ID
+			require.ErrorIs(t, service.UpdateManualDemand(ctx, owner, list.ID(), demandID, demands[0].Data().Required),
+				domain.ErrAutomaticDemand)
 			first := domain.Replenishment{
 				OperationID: uuid.New(), InventoryID: inventory, ProductID: product, Quantity: 250,
 			}

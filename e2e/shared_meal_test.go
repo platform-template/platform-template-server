@@ -64,6 +64,7 @@ type demandView struct {
 	ID        string
 	ProductID string
 	Automatic bool
+	Required  int64
 	Remaining int64
 	Purchased int64
 	Pending   int64
@@ -169,6 +170,8 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 		demand = actual.Demands[0]
 	})
 	purchasePath := demandPath + "/" + demand.ID + "/purchases"
+	c.expect(ctx, t, member, http.MethodPatch, demandPath+"/"+demand.ID,
+		map[string]int64{"quantity": demand.Required}, http.StatusBadRequest)
 	operations := make(map[string]int64)
 	for _, quantity := range []int{250, 200} {
 		input := map[string]any{"operationId": uuid.NewString(), "inventoryId": inventory, "quantity": quantity}

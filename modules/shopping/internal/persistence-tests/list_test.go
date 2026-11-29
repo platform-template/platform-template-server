@@ -240,6 +240,16 @@ func testManualDemandAndPurchase(
 	require.NoError(t, err)
 	require.Len(t, history, 1)
 	require.True(t, history[0].Replenished)
+	require.NoError(t, service.UpdateManualDemand(ctx, owner, listID, demand.Data().ID, 5))
+	require.ErrorIs(t, service.UpdateManualDemand(ctx, owner, listID, demand.Data().ID, 2), domain.ErrInvalidDemand)
+	require.NoError(t, service.UpdateManualDemand(ctx, owner, listID, demand.Data().ID, 4))
+	require.NoError(t, service.DeleteManualDemand(ctx, owner, listID, demand.Data().ID))
+	require.ErrorIs(t, service.UpdateManualDemand(ctx, owner, listID, demand.Data().ID, 4), domain.ErrInvalidDemand)
+	history, err = service.ListPurchases(ctx, owner, listID, demand.Data().ID)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, operation, history[0].ID)
+	require.True(t, history[0].Replenished)
 }
 
 func testListOwnerGRPC(t *testing.T, service *app.Service, owner, stranger, list uuid.UUID) {
