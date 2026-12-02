@@ -22,7 +22,7 @@ func NewServer(c Config, registers ...RegisterFunc) (*Server, error) {
 		return nil, errors.New("gRPC grace timeout must be positive")
 	}
 
-	server := grpc.NewServer()
+	server := grpc.NewServer(grpc.ChainUnaryInterceptor(incomingRequestID))
 	for _, register := range registers {
 		if register == nil {
 			return nil, errors.New("gRPC register function must not be nil")

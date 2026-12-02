@@ -62,6 +62,11 @@ case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
 GOARCH="$arch" go build -trimpath -o dist/healthcheck ./lib/cmd/healthcheck
 '''
 
+[tasks.request-id-build]
+description = "Build the infrastructure request ID interceptor"
+env = { GOOS = "linux", CGO_ENABLED = "0" }
+run = "go build -trimpath -o lib/dist/requestid ./lib/cmd/requestid"
+
 [tasks.e2e-build]
 description = "Build service images for E2E tests"
 run = '''
@@ -71,6 +76,8 @@ arch=$(docker info --format '{''{.Architecture}''}')
 case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
 export GOARCH="$arch"
 mise run healthcheck-build
+mise run request-id-build
+docker build --tag distributed-programming-request-id:e2e -f lib/cmd/requestid/Dockerfile lib
 for module in auth identity session authz access audit notifications inventory recipes mealplanner shopping bff; do
     mise run "//modules/$module:build"
     docker build --tag "distributed-programming-$module:e2e" "modules/$module"

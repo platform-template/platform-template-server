@@ -12,6 +12,7 @@ import (
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
+	templateevents "template/api/events"
 	"template/internal/template/config"
 	eventhandler "template/internal/template/infra/handlers/events"
 )
@@ -43,5 +44,6 @@ func newMessageHandler(logger *slog.Logger, conf config.Env, db *database) (amqp
 		return nil, err
 	}
 
+	handler = domainevent.WithRequestID(handler, &templateevents.Echo{})
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

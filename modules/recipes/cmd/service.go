@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
+
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
 	grpcclient "google.golang.org/grpc"
@@ -54,7 +56,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	}
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
-	inventoryConn, err := grpcclient.NewClient(
+	inventoryConn, err := runtimegrpc.NewClient(
 		conf.Inventory.Address,
 		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
 	)
@@ -67,7 +69,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		dispatcherFactory,
 		catalog.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 	)
-	accessConn, err := grpcclient.NewClient(
+	accessConn, err := runtimegrpc.NewClient(
 		conf.Access.Address,
 		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
 	)

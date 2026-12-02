@@ -10,6 +10,8 @@ import (
 
 	"bff/internal/bff/app"
 
+	"github.com/distributed-programming-2026/lib/requestid"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -99,5 +101,29 @@ func TestClientRejectsInvalidResourceRoles(t *testing.T) {
 			require.ErrorIs(t, err, app.ErrUnavailable)
 			require.Nil(t, resources)
 		})
+	}
+}
+
+func TestClientPreservesRequestContext(t *testing.T) {
+	id := requestid.New()
+	for _, valid := range []bool{true, false} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			require.Equal(t, "signed-context", r.Header.Get(requestid.ForwardHeader))
+			require.Empty(t, r.Header.Get(requestid.Header))
+			if valid {
+				w.Header().Set(requestid.Header, id)
+			}
+			_, _ = fmt.Fprint(w, `{"count":7}`)
+		}))
+		client, err := NewClient(server.URL)
+		require.NoError(t, err)
+		count, err := client.UnreadCount(requestid.WithToken(t.Context(), id, "signed-context"), "token")
+		server.Close()
+		if valid {
+			require.NoError(t, err)
+			require.EqualValues(t, 7, count)
+		} else {
+			require.ErrorIs(t, err, app.ErrUnavailable)
+		}
 	}
 }

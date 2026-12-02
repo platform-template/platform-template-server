@@ -8,6 +8,8 @@ import (
 	inventoryapi "inventory/api/server/internalapi"
 	"log/slog"
 
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -56,7 +58,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
-	inventoryConn, err := grpc.NewClient(
+	inventoryConn, err := runtimegrpc.NewClient(
 		conf.Inventory.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
@@ -68,7 +70,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		svc,
 		inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 	)
-	accessConn, err := grpc.NewClient(
+	accessConn, err := runtimegrpc.NewClient(
 		conf.Access.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)

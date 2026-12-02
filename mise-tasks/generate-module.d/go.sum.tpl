@@ -31,8 +31,8 @@ github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.5 h1:gKrsmyhThoqULi
 github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.5/go.mod h1:pN2YaKSZMwvKjnirQCIbH9CJXKuN89+FctIMqMJgndY=
 github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.5 h1:2g8BemEkIIm2Th1cZgNb09WHWR6BHFmbByu4Z230rhI=
 github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.5/go.mod h1:uYzPUdUCU941DsCWzGJ8McR/DTck2uSedRJWxPUGHLo=
-github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.5 h1:PmMSlbn5/6WBzvAyX9W+q864F/I8DhAz10oSkUlKViI=
-github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.5/go.mod h1:UNWmHHdykfxwCywHYOz7meUwPLHiOEXYtmFZ/ZculF8=
+github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.6 h1:g3ttHgyrBwLy8dE+FYv3beSNBN4g/PTiBs9+N5Y4eR8=
+github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.6/go.mod h1:UNWmHHdykfxwCywHYOz7meUwPLHiOEXYtmFZ/ZculF8=
 github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.5 h1:6IWVBviEOZjjJJMcowYodpYMr7FzilBGPqQvKsLevxw=
 github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.5/go.mod h1:tjDFPP7iVCw1TkHOK00Tu8dUHh5VJ2AtCjsAI7vcfMc=
 github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.5 h1:fRUkvrcSU0V+/ElJoxM/wTmKn8K0GdAOwKGv/qhSNLk=

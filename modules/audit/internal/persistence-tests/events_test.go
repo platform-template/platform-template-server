@@ -10,6 +10,7 @@ import (
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
+	"github.com/distributed-programming-2026/lib/requestid"
 	"github.com/stretchr/testify/require"
 
 	auditcontract "audit/api/events"
@@ -23,12 +24,14 @@ func TestAuditEventInboxAtomicity(t *testing.T) {
 	service := app.NewService(unit, nil)
 	business := auditevents.NewHandler(slog.Default(), service)
 	actor, inventoryID := uuid.New(), uuid.New()
+	id := requestid.New()
 	envelope, err := event.New(t.Context(), "example", "AuditRecordRequested", &auditcontract.AuditRecordRequested{
 		TargetId:     inventoryID.String(),
 		TargetType:   "object",
 		Action:       "custom.created",
 		MetadataJson: []byte(`{"name":"Холодильник"}`),
 		ActorId:      actor.String(),
+		RequestId:    id,
 	})
 	require.NoError(t, err)
 	failure := errors.New("failure after audit insert")
@@ -67,6 +70,7 @@ func TestAuditEventInboxAtomicity(t *testing.T) {
 	require.Equal(t, inventoryID.String(), data.TargetID)
 	require.Equal(t, actor, *data.ActorID)
 	require.Equal(t, envelope.CorrelationID(), data.CorrelationID)
+	require.Equal(t, id, data.RequestID)
 	require.JSONEq(t, `{"name":"Холодильник"}`, string(data.Metadata))
 	require.NoError(
 		t,

@@ -2,6 +2,7 @@ package main
 
 import (
 	"log/slog"
+	sessionevents "session/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
@@ -47,5 +48,6 @@ func newMessageHandler(logger *slog.Logger, conf config.Env, db *database) (amqp
 		return nil, err
 	}
 
+	handler = domainevent.WithRequestID(handler, &sessionevents.Echo{})
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

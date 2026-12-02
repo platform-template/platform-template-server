@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	sessionapi "session/api/server/internalapi"
 
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -59,12 +61,18 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
-	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	sessionConn, err := runtimegrpc.NewClient(
+		conf.Session.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
 		return fmt.Errorf("create session client: %w", err)
 	}
 	defer func() { err = errors.Join(err, sessionConn.Close()) }()
-	authzConn, err := grpc.NewClient(conf.Authz.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	authzConn, err := runtimegrpc.NewClient(
+		conf.Authz.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
 		return fmt.Errorf("create authz client: %w", err)
 	}
@@ -73,7 +81,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		sessionclient.NewClient(sessionapi.NewSessionServiceClient(sessionConn)),
 		authzclient.NewClient(authzapi.NewAuthzServiceClient(authzConn)),
 	)
-	identityConn, err := grpc.NewClient(conf.Identity.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	identityConn, err := runtimegrpc.NewClient(
+		conf.Identity.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
 		return fmt.Errorf("create identity client: %w", err)
 	}

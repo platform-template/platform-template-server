@@ -9,6 +9,7 @@ routes:
     target: access-service:8082
     disableHostRewrite: true
     interceptors:
+      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: access}

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -14,12 +16,18 @@ import (
 )
 
 func newGRPCClients(conf config.Env) (app.IdentityClient, app.SessionClient, func() error, error) {
-	identityConn, err := grpc.NewClient(conf.Identity.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	identityConn, err := runtimegrpc.NewClient(
+		conf.Identity.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("connect identity: %w", err)
 	}
 
-	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	sessionConn, err := runtimegrpc.NewClient(
+		conf.Session.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
 		_ = identityConn.Close()
 		return nil, nil, nil, fmt.Errorf("connect session: %w", err)

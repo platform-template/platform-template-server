@@ -11,6 +11,11 @@ paths:
       security:
         - sessionCookie: []
       parameters:
+        - name: requestId
+          in: query
+          schema:
+            type: string
+            format: uuid
         - name: actorId
           in: query
           schema:
@@ -139,6 +144,8 @@ components:
         targetId:
           type: string
         correlationId:
+          type: string
+        requestId:
           type: string
         metadata: {}
         occurredAt:

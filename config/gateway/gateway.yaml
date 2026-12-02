@@ -3,7 +3,7 @@ port: 80
 healthzPort: 15000
 gatewayHealthHost: 0
 internalHeaders:
-  headers: [X-Auth-User]
+  headers: [X-Auth-User, X-Request-ID, X-Internal-Request-Context]
 proxyTimeouts:
   timeout: 10s
   idleTimeout: 10s

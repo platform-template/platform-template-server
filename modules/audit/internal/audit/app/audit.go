@@ -19,6 +19,7 @@ type RecordAuditEntryInput struct {
 	TargetType    string
 	TargetID      string
 	CorrelationID string
+	RequestID     string
 	Metadata      json.RawMessage
 	OccurredAt    time.Time
 }
@@ -32,6 +33,7 @@ func (s *Service) RecordAuditEntry(ctx context.Context, input RecordAuditEntryIn
 		TargetType:    input.TargetType,
 		TargetID:      input.TargetID,
 		CorrelationID: input.CorrelationID,
+		RequestID:     input.RequestID,
 		Metadata:      input.Metadata,
 		OccurredAt:    input.OccurredAt,
 	})

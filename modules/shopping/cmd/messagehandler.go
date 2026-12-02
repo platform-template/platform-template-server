@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
+
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/urfave/cli/v3"
 	"google.golang.org/grpc"
@@ -47,7 +49,7 @@ func messageHandler(ctx context.Context, logger *slog.Logger, conf config.Env) (
 	if err != nil {
 		return err
 	}
-	accessConn, err := grpc.NewClient(
+	accessConn, err := runtimegrpc.NewClient(
 		conf.Access.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)

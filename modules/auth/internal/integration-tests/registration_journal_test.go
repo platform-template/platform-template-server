@@ -6,6 +6,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/requestid"
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/require"
 
@@ -108,7 +109,8 @@ func TestRegistrationJournal(t *testing.T) {
 	})
 
 	t.Run("unfinished transaction survives journal recreation", func(t *testing.T) {
-		ctx := t.Context()
+		id := requestid.New()
+		ctx := requestid.With(t.Context(), id)
 
 		transactionID := uuid.New()
 		userID := uuid.New()
@@ -122,7 +124,7 @@ func TestRegistrationJournal(t *testing.T) {
 
 		recoveredJournal, recoveredLeases := newRegistrationJournal(t)
 
-		pending, err := recoveredJournal.ListPending(ctx)
+		pending, err := recoveredJournal.ListPending(t.Context())
 		require.NoError(t, err)
 
 		var found bool
@@ -131,6 +133,7 @@ func TestRegistrationJournal(t *testing.T) {
 			if tx.TransactionID == transactionID {
 				found = true
 				require.Equal(t, userID, tx.UserID)
+				require.Equal(t, id, tx.RequestID)
 				require.Equal(t, app.RegistrationCommitDecided, tx.State)
 			}
 		}

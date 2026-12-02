@@ -196,3 +196,5 @@ mise run //modules/audit:integration-tests
 Задача mise собирает Linux-бинарник и Docker-образ. Testcontainers запускает
 сервис и consumer из этого образа вместе с MySQL и RabbitMQ в отдельной сети.
 Тестовый MySQL-пароль содержит специальные символы для проверки DSN.
+
+Записи аудита новых событий содержат `requestId` — исходный UUID HTTP-запроса; фильтр `requestId` позволяет найти связанные записи разных модулей. Поле `correlationId` SDK и уникальный `eventId` остаются независимыми. Исторические записи без Request ID не изменяются.

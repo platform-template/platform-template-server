@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
+
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
 	grpcclient "google.golang.org/grpc"
@@ -57,7 +59,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	if accessAddress == "" {
 		accessAddress = "access-service:8081"
 	}
-	accessConn, err := grpcclient.NewClient(
+	accessConn, err := runtimegrpc.NewClient(
 		accessAddress,
 		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
 	)

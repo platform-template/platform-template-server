@@ -8,6 +8,8 @@ import (
 	"uuid"
 
 	"auth/internal/auth/app"
+
+	"github.com/distributed-programming-2026/lib/requestid"
 )
 
 type LeaseStore struct {
@@ -47,18 +49,20 @@ INSERT INTO registration_transactions (
     state,
     lease_owner,
     lease_until,
-    lease_epoch
+    lease_epoch,
+    request_id
 )
 VALUES (
     ?, ?, 'PREPARING', ?,
     DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ? MICROSECOND),
-    1
+    1, ?
 )
 `,
 		transactionID.String(),
 		userID.String(),
 		ownerID.String(),
 		microseconds,
+		requestid.ID(ctx),
 	)
 	if err != nil {
 		return app.RegistrationLease{},

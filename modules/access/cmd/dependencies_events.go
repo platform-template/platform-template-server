@@ -1,6 +1,7 @@
 package main
 
 import (
+	accessevents "access/api/events"
 	"log/slog"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
@@ -55,5 +56,10 @@ func newMessageHandler(
 		return nil, err
 	}
 
+	handler = domainevent.WithRequestID(
+		handler,
+		&accessevents.Echo{},
+		&accessevents.ResourceOwnerRegistrationRequested{},
+	)
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

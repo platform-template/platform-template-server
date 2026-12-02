@@ -25,6 +25,7 @@ type RegistrationTransaction struct {
 	TransactionID uuid.UUID
 	UserID        uuid.UUID
 	State         RegistrationState
+	RequestID     string
 }
 
 type RegistrationJournal interface {

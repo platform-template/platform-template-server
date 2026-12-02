@@ -1,6 +1,7 @@
 package main
 
 import (
+	auditevents "audit/api/events"
 	"log/slog"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
@@ -50,5 +51,6 @@ func newMessageHandler(logger *slog.Logger, conf config.Env, db *database) (amqp
 		return nil, err
 	}
 
+	handler = domainevent.WithRequestID(handler, &auditevents.Echo{}, &auditevents.AuditRecordRequested{})
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

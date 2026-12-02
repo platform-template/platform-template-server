@@ -36,7 +36,7 @@ func (c *RegistrationCoordinator) withLease(
 
 			case <-ticker.C:
 				renewCtx, cancel := context.WithTimeout(
-					context.Background(),
+					context.WithoutCancel(ctx),
 					registrationLeaseOperationTTL,
 				)
 
@@ -72,7 +72,7 @@ func (c *RegistrationCoordinator) withLease(
 	renewErr := <-renewDone
 
 	releaseCtx, cancel := context.WithTimeout(
-		context.Background(),
+		context.WithoutCancel(ctx),
 		registrationLeaseOperationTTL,
 	)
 	_, _ = c.leases.Release(releaseCtx, lease)

@@ -29,6 +29,9 @@ func (h handler) ListAuditEntries(
 ) (publicapi.ListAuditEntriesResponseObject, error) {
 	params := req.Params
 	filter := domain.AuditFilter{From: params.From, To: params.To}
+	if params.RequestId != nil {
+		filter.RequestID = params.RequestId.String()
+	}
 	if params.ActorId != nil {
 		actor := uuid.UUID(*params.ActorId)
 		filter.ActorID = &actor
@@ -101,6 +104,9 @@ func auditEntryResponse(entry *domain.AuditEntry) publicapi.AuditEntry {
 	}
 	if data.TargetID != "" {
 		response.TargetId = &data.TargetID
+	}
+	if data.RequestID != "" {
+		response.RequestId = &data.RequestID
 	}
 	if data.CorrelationID != "" {
 		response.CorrelationId = &data.CorrelationID

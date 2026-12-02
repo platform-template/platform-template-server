@@ -37,8 +37,8 @@ func (r *auditRepository) Append(entry *domain.AuditEntry) error {
 	}
 	_, err := r.client.ExecContext(r.ctx, "audit.append", `
 INSERT INTO audit_entries (event_id, actor_id, module_key, action, target_type,
-    target_id, correlation_id, metadata, occurred_at, recorded_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    target_id, correlation_id, request_id, metadata, occurred_at, recorded_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		data.EventID,
 		actorID,
 		data.ModuleKey,
@@ -46,6 +46,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		data.TargetType,
 		data.TargetID,
 		data.CorrelationID,
+		data.RequestID,
 		string(data.Metadata),
 		data.OccurredAt.Truncate(time.Microsecond),
 		data.RecordedAt.Truncate(time.Microsecond),
@@ -96,7 +97,7 @@ func validateAuditStorage(data domain.AuditEntryData) error {
 func (r *auditRepository) GetByEventID(eventID string) (*domain.AuditEntry, error) {
 	row := r.client.QueryRowContext(r.ctx, "audit.get_by_event_id", `
 SELECT event_id, actor_id, module_key, action, target_type, target_id,
-    correlation_id, metadata, occurred_at, recorded_at
+    correlation_id, request_id, metadata, occurred_at, recorded_at
 FROM audit_entries WHERE event_id = ?`, eventID)
 	entry, err := scanAuditEntry(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -119,7 +120,7 @@ func (r *auditRepository) List(filter domain.AuditFilter) ([]*domain.AuditEntry,
 		filter.Limit = 20
 	}
 	query := `SELECT event_id, actor_id, module_key, action, target_type, target_id,
-    correlation_id, metadata, occurred_at, recorded_at FROM audit_entries WHERE 1=1`
+    correlation_id, request_id, metadata, occurred_at, recorded_at FROM audit_entries WHERE 1=1`
 	args := make([]any, 0, 8)
 	if filter.ActorID != nil {
 		query += ` AND actor_id = ?`
@@ -136,6 +137,10 @@ func (r *auditRepository) List(filter domain.AuditFilter) ([]*domain.AuditEntry,
 	if filter.TargetType != "" {
 		query += ` AND target_type = ?`
 		args = append(args, filter.TargetType)
+	}
+	if filter.RequestID != "" {
+		query += ` AND request_id = ?`
+		args = append(args, filter.RequestID)
 	}
 	if filter.TargetID != "" {
 		query += ` AND target_id = ?`
@@ -185,6 +190,7 @@ func scanAuditEntry(row rowScanner) (*domain.AuditEntry, error) {
 		&data.TargetType,
 		&data.TargetID,
 		&data.CorrelationID,
+		&data.RequestID,
 		&metadata,
 		&occurredAt,
 		&recordedAt,

@@ -68,13 +68,13 @@ func (j *RegistrationJournal) Get(
 	ctx context.Context,
 	transactionID uuid.UUID,
 ) (app.RegistrationTransaction, error) {
-	var userIDString, state string
+	var userIDString, state, requestID string
 
 	err := j.db.QueryRowContext(ctx, `
-SELECT user_id, state
+SELECT user_id, state, request_id
 FROM registration_transactions
 WHERE transaction_id = ?
-`, transactionID.String()).Scan(&userIDString, &state)
+`, transactionID.String()).Scan(&userIDString, &state, &requestID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.RegistrationTransaction{}, app.ErrRegistrationNotFound
@@ -94,6 +94,7 @@ WHERE transaction_id = ?
 		TransactionID: transactionID,
 		UserID:        userID,
 		State:         app.RegistrationState(state),
+		RequestID:     requestID,
 	}, nil
 }
 
@@ -101,7 +102,7 @@ func (j *RegistrationJournal) ListPending(
 	ctx context.Context,
 ) ([]app.RegistrationTransaction, error) {
 	rows, err := j.db.QueryContext(ctx, `
-SELECT transaction_id, user_id, state
+SELECT transaction_id, user_id, state, request_id
 FROM registration_transactions
 WHERE state IN (?, ?, ?)
 ORDER BY created_at, transaction_id
@@ -118,12 +119,13 @@ ORDER BY created_at, transaction_id
 	var transactions []app.RegistrationTransaction
 
 	for rows.Next() {
-		var transactionIDString, userIDString, state string
+		var transactionIDString, userIDString, state, requestID string
 
 		if err := rows.Scan(
 			&transactionIDString,
 			&userIDString,
 			&state,
+			&requestID,
 		); err != nil {
 			return nil, fmt.Errorf("registration journal: scan: %w", err)
 		}
@@ -142,6 +144,7 @@ ORDER BY created_at, transaction_id
 			TransactionID: transactionID,
 			UserID:        userID,
 			State:         app.RegistrationState(state),
+			RequestID:     requestID,
 		})
 	}
 

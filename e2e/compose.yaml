@@ -16,6 +16,12 @@ x-service: &service
     retries: 60
 
 services:
+  request-id:
+    <<: *service
+    image: distributed-programming-request-id:e2e
+    environment:
+      REQUEST_ID_SIGNING_KEY: ${REQUEST_ID_SIGNING_KEY:-}
+
   mysql:
     image: mysql:8.4
     command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
@@ -389,6 +395,7 @@ services:
     volumes:
       - *healthcheck-binary
       - ../config/gateway/gateway.yaml:/config/0000-root.yaml:ro
+      - ../config/gateway/request-id.yaml:/config/request-id.yaml:ro
       - ../modules/auth/config/gateway/routes.yaml:/config/auth-routes.yaml:ro
       - ../modules/identity/config/gateway/routes.yaml:/config/identity-routes.yaml:ro
       - ../modules/session/config/gateway/interceptor.yaml:/config/session-interceptor.yaml:ro
@@ -411,6 +418,8 @@ services:
       - ../modules/bff/config/gateway/interceptor.yaml:/config/bff-interceptor.yaml:ro
       - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
     depends_on:
+      request-id:
+        condition: service_healthy
       auth-service:
         condition: service_healthy
       identity-service:

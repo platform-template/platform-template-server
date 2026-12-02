@@ -7,4 +7,5 @@ routes:
     target: identity-service:8082
     disableHostRewrite: true
     interceptors:
+      - id: request-id
       - id: session

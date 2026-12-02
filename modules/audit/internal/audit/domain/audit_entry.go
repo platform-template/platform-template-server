@@ -23,6 +23,7 @@ type AuditEntryData struct {
 	TargetType    string
 	TargetID      string
 	CorrelationID string
+	RequestID     string
 	Metadata      json.RawMessage
 	OccurredAt    time.Time
 	RecordedAt    time.Time
@@ -42,6 +43,12 @@ func RestoreAuditEntry(data AuditEntryData) (*AuditEntry, error) {
 		(data.ActorID != nil && *data.ActorID == uuid.Nil()) ||
 		data.OccurredAt.IsZero() || data.RecordedAt.IsZero() {
 		return nil, ErrInvalidAuditEntry
+	}
+	if data.RequestID != "" {
+		id, err := uuid.Parse(data.RequestID)
+		if err != nil || id == uuid.Nil() || id.String() != data.RequestID {
+			return nil, ErrInvalidAuditEntry
+		}
 	}
 	if len(data.Metadata) == 0 {
 		data.Metadata = json.RawMessage(`{}`)

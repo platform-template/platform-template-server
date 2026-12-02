@@ -1,6 +1,7 @@
 package main
 
 import (
+	bffevents "bff/api/events"
 	"log/slog"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
@@ -48,5 +49,6 @@ func newMessageHandler(logger *slog.Logger, conf config.Env, db *database) (amqp
 		return nil, err
 	}
 
+	handler = domainevent.WithRequestID(handler, &bffevents.Echo{})
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

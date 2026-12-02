@@ -1,7 +1,10 @@
 package main
 
 import (
+	inventoryevents "inventory/api/events"
 	"log/slog"
+	mealplannerevents "mealplanner/api/events"
+	shoppingevents "shopping/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
@@ -55,5 +58,13 @@ func newMessageHandler(
 		return nil, err
 	}
 
+	handler = domainevent.WithRequestID(
+		handler,
+		&shoppingevents.Echo{},
+		&inventoryevents.AllocationCompleted{},
+		&inventoryevents.StockReplenished{},
+		&inventoryevents.PurchaseAllocationResolved{},
+		&mealplannerevents.MealCancellationRequested{},
+	)
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

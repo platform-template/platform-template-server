@@ -62,15 +62,22 @@ func newSystemHTTP(ctx context.Context, t *testing.T) systemHTTP {
 func (c systemHTTP) call(
 	ctx context.Context, user systemUser, method, path string, body any, headers http.Header,
 ) (int, []byte, error) {
+	code, data, _, err := c.callWithHeaders(ctx, user, method, path, body, headers)
+	return code, data, err
+}
+
+func (c systemHTTP) callWithHeaders(
+	ctx context.Context, user systemUser, method, path string, body any, headers http.Header,
+) (int, []byte, http.Header, error) {
 	var encoded bytes.Buffer
 	if body != nil {
 		if err := json.NewEncoder(&encoded).Encode(body); err != nil {
-			return 0, nil, err
+			return 0, nil, nil, err
 		}
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.address+path, &encoded)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -88,11 +95,11 @@ func (c systemHTTP) call(
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(res.Body)
-	return res.StatusCode, data, err
+	return res.StatusCode, data, res.Header.Clone(), err
 }
 
 func (c systemHTTP) expect(

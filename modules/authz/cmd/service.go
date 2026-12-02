@@ -53,7 +53,7 @@ func serve(
 	); err != nil {
 		return err
 	}
-	connection, err := grpc.NewClient(
+	connection, err := grpcserverruntime.NewClient(
 		conf.Session.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)

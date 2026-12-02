@@ -6,6 +6,7 @@ import (
 )
 
 type AuditFilter struct {
+	RequestID  string
 	ActorID    *uuid.UUID
 	ModuleKey  string
 	Action     string

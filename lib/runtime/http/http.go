@@ -28,6 +28,7 @@ func NewServer(c Config, registers ...RegisterFunc) (*Server, error) {
 	}
 
 	router := chi.NewRouter()
+	router.Use(withRequestID)
 	router.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})

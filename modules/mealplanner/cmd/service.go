@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	recipesapi "recipes/api/server/internalapi"
 
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -58,7 +60,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
-	accessConn, err := grpc.NewClient(conf.Access.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	accessConn, err := runtimegrpc.NewClient(
+		conf.Access.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
 		return fmt.Errorf("create access client: %w", err)
 	}
@@ -68,7 +73,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return err
 	}
 	svc = app.NewAccessCheckingService(svc, accessClient)
-	inventoryConn, err := grpc.NewClient(
+	inventoryConn, err := runtimegrpc.NewClient(
 		conf.Inventory.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
@@ -76,7 +81,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("create inventory client: %w", err)
 	}
 	defer func() { err = errors.Join(err, inventoryConn.Close()) }()
-	recipesConn, err := grpc.NewClient(conf.Recipes.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	recipesConn, err := runtimegrpc.NewClient(
+		conf.Recipes.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
 		return fmt.Errorf("create recipes client: %w", err)
 	}

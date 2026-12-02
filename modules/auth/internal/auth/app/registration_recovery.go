@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/distributed-programming-2026/lib/requestid"
 )
 
 func (c *RegistrationCoordinator) finishAbort(
@@ -55,8 +57,9 @@ func (c *RegistrationCoordinator) RecoverPending(
 			return errors.Join(recoveryErr, err)
 		}
 
+		txCtx := requestid.With(ctx, pendingTx.RequestID)
 		lease, acquired, err := c.leases.Acquire(
-			ctx,
+			txCtx,
 			pendingTx.TransactionID,
 			registrationLeaseTTL,
 		)
@@ -77,13 +80,15 @@ func (c *RegistrationCoordinator) RecoverPending(
 			continue
 		}
 
-		err = c.withLease(ctx, lease, func(ctx context.Context) error {
+		err = c.withLease(txCtx, lease, func(ctx context.Context) error {
 			// После Acquire перечитываем состояние.
 			// Снимок ListPending мог устареть.
 			tx, err := c.journal.Get(ctx, lease.TransactionID)
 			if err != nil {
 				return fmt.Errorf("read acquired transaction: %w", err)
 			}
+
+			ctx = requestid.With(ctx, tx.RequestID)
 
 			switch tx.State {
 			case RegistrationPreparing:

@@ -7,6 +7,7 @@ routes:
     target: authz-service:8082
     disableHostRewrite: true
     interceptors:
+      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: authz, superuser: "true"}
@@ -15,6 +16,7 @@ routes:
     target: authz-service:8082
     disableHostRewrite: true
     interceptors:
+      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: authz, superuser: "true"}

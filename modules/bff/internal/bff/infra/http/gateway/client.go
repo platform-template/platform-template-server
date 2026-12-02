@@ -11,6 +11,8 @@ import (
 	"uuid"
 
 	"bff/internal/bff/app"
+
+	"github.com/distributed-programming-2026/lib/requestid"
 )
 
 const (
@@ -118,11 +120,17 @@ func (c *Client) get(ctx context.Context, token, path string, result any) error 
 	}
 	req.AddCookie(cookie)
 	req.Header.Set("Accept", "application/json")
+	if token := requestid.Token(ctx); token != "" {
+		req.Header.Set(requestid.ForwardHeader, token)
+	}
 	response, err := c.http.Do(req)
 	if err != nil {
 		return app.ErrUnavailable
 	}
 	defer response.Body.Close()
+	if requestid.Token(ctx) != "" && response.Header.Get(requestid.Header) != requestid.ID(ctx) {
+		return app.ErrUnavailable
+	}
 	if response.StatusCode == http.StatusUnauthorized {
 		return app.ErrUnauthenticated
 	}

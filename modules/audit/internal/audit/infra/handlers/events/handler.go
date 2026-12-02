@@ -41,7 +41,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	}
 	input := app.RecordAuditEntryInput{EventID: envelope.ID(), ModuleKey: envelope.Producer(), Action: payload.Action,
 		TargetType: payload.TargetType, TargetID: payload.TargetId, Metadata: payload.MetadataJson,
-		CorrelationID: envelope.CorrelationID(), OccurredAt: envelope.OccurredAt()}
+		CorrelationID: envelope.CorrelationID(), RequestID: payload.GetRequestId(), OccurredAt: envelope.OccurredAt()}
 	if payload.ActorId != "" {
 		id, err := uuid.Parse(payload.ActorId)
 		if err != nil || id == uuid.Nil() {

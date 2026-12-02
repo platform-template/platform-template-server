@@ -6,6 +6,7 @@ option go_package = "/.;shoppingevents";
 message Echo {
   string ID = 1;
   string Body = 2;
+  string request_id = 100;
 }
 message ShortagesCancelled {
  string plan_id = 1;
@@ -13,6 +14,7 @@ message ShortagesCancelled {
  string revision = 3;
  string actor_id = 4;
  string shopping_list_id = 5;
+  string request_id = 100;
 }
 message PurchaseConfirmed {
  string purchase_id = 1;
@@ -25,4 +27,5 @@ message PurchaseConfirmed {
  string meal_plan_id = 8;
  string meal_item_id = 9;
  string revision = 10;
+  string request_id = 100;
 }
