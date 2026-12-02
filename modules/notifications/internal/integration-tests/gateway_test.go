@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	api "github.com/distributed-programming-2026/lib/gateway/interceptor"
 	"github.com/stretchr/testify/require"
@@ -46,13 +45,30 @@ func TestGatewayInterceptor(t *testing.T) {
 		decision.GetContinueResponse().GetHeaderMutation().GetSet()[0].GetValues(),
 	)
 
-	// Run the same generated route and interceptor configuration as local-up.
-	configuration := "kind: gateway/v1\nport: 8000\nhealthzPort: 15000\ngatewayHealthHost: 0\n"
-	for _, name := range []string{"routes.yaml", "interceptor.yaml"} {
-		data, err := os.ReadFile("../../config/gateway/" + name)
-		require.NoError(t, err)
-		configuration += "---\n" + string(data)
-	}
+	// The demo interceptor is tested in isolation. Production routes now
+	// require the real Session and Authz services, covered separately by E2E.
+	data, err := os.ReadFile("../../config/gateway/interceptor.yaml")
+	require.NoError(t, err)
+	configuration := `kind: gateway/v1
+port: 8000
+healthzPort: 15000
+gatewayHealthHost: 0
+---
+kind: gateway/service/v1
+name: notifications-demo
+routes:
+  - pattern: '^/notifications/api/public/v1/echo$'
+    rewrite:
+      old: '^/notifications/(.*)$'
+      new: '/$1'
+    target: notifications-service:8082
+    interceptors:
+      - id: notifications-interceptor
+        processingMode:
+          requestHeaders: true
+          responseHeaders: true
+---
+` + string(data)
 	proxy, err := testEnv.startContainer(ctx, testcontainers.ContainerRequest{
 		Image:        "ghcr.io/distributed-programming-2026/gateway:v0.0.1",
 		ExposedPorts: []string{"8000/tcp", "15000/tcp"},
@@ -76,30 +92,6 @@ func TestGatewayInterceptor(t *testing.T) {
 	require.Equal(t, moduleID, response.HTTPResponse.Header.Get("X-Demo-Interceptor"))
 	require.NotNil(t, response.JSON200)
 	waitHandled(t, checkEcho(t, response.JSON200.OperationID, "through gateway"), 1)
-
-	unauthorized, err := client.ListNotificationsWithResponse(ctx, nil,
-		func(_ context.Context, request *http.Request) error {
-			request.Header.Set("X-Demo-Deny", "true")
-			request.Header.Set("X-User-ID", "550e8400-e29b-41d4-a716-446655440000")
-			return nil
-		},
-	)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusUnauthorized, unauthorized.StatusCode())
-	require.Empty(t, unauthorized.HTTPResponse.Header.Get("X-Demo-Interceptor"))
-
-	_, token := newSession(t, uuid.New())
-	authorized, err := client.ListNotificationsWithResponse(ctx, nil,
-		func(_ context.Context, request *http.Request) error {
-			request.Header.Set("Cookie", "session="+token)
-			request.Header.Set("X-Demo-Deny", "true")
-			return nil
-		},
-	)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, authorized.StatusCode())
-	require.NotNil(t, authorized.JSON200)
-	require.Empty(t, authorized.JSON200.Notifications)
 
 	denied, err := client.EchoWithResponse(ctx, publicapi.EchoJSONRequestBody{Body: "denied by gateway"},
 		func(_ context.Context, request *http.Request) error {

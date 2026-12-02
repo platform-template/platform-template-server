@@ -11,7 +11,6 @@ import (
 	publicapi "access/api/server/publicapi"
 	"access/internal/access/app"
 	"access/internal/access/domain"
-	sessiongrpc "access/internal/access/infra/grpc/session"
 
 	"github.com/stretchr/testify/require"
 )
@@ -43,20 +42,13 @@ func (s *stubService) ListMembers(context.Context, uuid.UUID, domain.Resource) (
 	return s.grants, s.err
 }
 
-type stubSessions struct {
-	userID uuid.UUID
-	err    error
-}
-
-func (s stubSessions) Resolve(context.Context, string) (uuid.UUID, error) { return s.userID, s.err }
-
-func TestGrantMemberUsesSessionActor(t *testing.T) {
+func TestGrantMemberUsesGatewayActor(t *testing.T) {
 	actorID := uuid.New()
 	memberID := uuid.New()
 	resourceID := uuid.New()
 	svc := &stubService{}
-	handler := NewHandler(svc, stubSessions{userID: actorID})
-	ctx := context.WithValue(t.Context(), sessionTokenKey{}, "session-token")
+	handler := NewHandler(svc)
+	ctx := context.WithValue(t.Context(), userIDKey{}, actorID)
 
 	response, err := handler.GrantMember(ctx, publicapi.GrantMemberRequestObject{
 		ResourceType: string(domain.InventoryResource),
@@ -75,8 +67,8 @@ func TestGrantMemberUsesSessionActor(t *testing.T) {
 	require.Equal(t, resourceID, svc.access.Resource.ID)
 }
 
-func TestGrantMemberRejectsMissingOrInvalidSession(t *testing.T) {
-	handler := NewHandler(&stubService{}, stubSessions{err: sessiongrpc.ErrInvalidSession})
+func TestGrantMemberRejectsMissingOrInvalidActor(t *testing.T) {
+	handler := NewHandler(&stubService{})
 	request := publicapi.GrantMemberRequestObject{
 		ResourceType: string(domain.InventoryResource),
 		ResourceId:   publicapi.ResourceId(uuid.New()),
@@ -90,7 +82,7 @@ func TestGrantMemberRejectsMissingOrInvalidSession(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, publicapi.GrantMember401Response{}, response)
 
-	response, err = handler.GrantMember(context.WithValue(t.Context(), sessionTokenKey{}, "token"), request)
+	response, err = handler.GrantMember(context.WithValue(t.Context(), userIDKey{}, uuid.Nil()), request)
 	require.NoError(t, err)
 	require.IsType(t, publicapi.GrantMember401Response{}, response)
 }
@@ -98,7 +90,6 @@ func TestGrantMemberRejectsMissingOrInvalidSession(t *testing.T) {
 func TestGrantMemberMapsAccessErrors(t *testing.T) {
 	handler := NewHandler(
 		&stubService{err: domain.ErrAccessDenied},
-		stubSessions{userID: uuid.New()},
 	)
 	request := publicapi.GrantMemberRequestObject{
 		ResourceType: string(domain.InventoryResource),
@@ -109,12 +100,12 @@ func TestGrantMemberMapsAccessErrors(t *testing.T) {
 		},
 	}
 
-	response, err := handler.GrantMember(context.WithValue(t.Context(), sessionTokenKey{}, "token"), request)
+	response, err := handler.GrantMember(context.WithValue(t.Context(), userIDKey{}, uuid.New()), request)
 	require.NoError(t, err)
 	require.IsType(t, publicapi.GrantMember403Response{}, response)
 
-	handler = NewHandler(&stubService{err: errors.New("storage unavailable")}, stubSessions{userID: uuid.New()})
-	response, err = handler.GrantMember(context.WithValue(t.Context(), sessionTokenKey{}, "token"), request)
+	handler = NewHandler(&stubService{err: errors.New("storage unavailable")})
+	response, err = handler.GrantMember(context.WithValue(t.Context(), userIDKey{}, uuid.New()), request)
 	require.NoError(t, err)
 	require.IsType(t, publicapi.GrantMember500Response{}, response)
 }
@@ -125,10 +116,10 @@ func TestListResourcesReturnsCurrentUserGrants(t *testing.T) {
 	require.NoError(t, err)
 	grant, err := domain.NewGrant(resource, actorID, domain.Editor, uuid.New(), time.Now())
 	require.NoError(t, err)
-	handler := NewHandler(&stubService{grants: []*domain.Grant{grant}}, stubSessions{userID: actorID})
+	handler := NewHandler(&stubService{grants: []*domain.Grant{grant}})
 
 	response, err := handler.ListResources(
-		context.WithValue(t.Context(), sessionTokenKey{}, "token"),
+		context.WithValue(t.Context(), userIDKey{}, actorID),
 		publicapi.ListResourcesRequestObject{ResourceType: string(domain.InventoryResource)},
 	)
 
@@ -143,11 +134,10 @@ func TestListResourcesReturnsCurrentUserGrants(t *testing.T) {
 func TestListMembersMapsDeniedAccess(t *testing.T) {
 	handler := NewHandler(
 		&stubService{err: domain.ErrAccessDenied},
-		stubSessions{userID: uuid.New()},
 	)
 
 	response, err := handler.ListMembers(
-		context.WithValue(t.Context(), sessionTokenKey{}, "token"),
+		context.WithValue(t.Context(), userIDKey{}, uuid.New()),
 		publicapi.ListMembersRequestObject{
 			ResourceType: string(domain.InventoryResource),
 			ResourceId:   publicapi.ResourceId(uuid.New()),

@@ -2,17 +2,12 @@ package public
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
-	"time"
-	"uuid"
 
 	publicapi "notifications/api/server/publicapi"
 	"notifications/internal/notifications/app"
-	sessiongrpc "notifications/internal/notifications/infra/grpc/session"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/logging"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -22,13 +17,9 @@ import (
 	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
 )
 
-type sessionResolver interface {
-	Resolve(context.Context, string) (uuid.UUID, error)
-}
-
 type userIDKey struct{}
 
-func Register(svc *app.Service, logger *slog.Logger, sessions sessionResolver) (runtimehttp.RegisterFunc, error) {
+func Register(svc *app.Service, logger *slog.Logger) (runtimehttp.RegisterFunc, error) {
 	spec, err := publicapi.GetSpec()
 	if err != nil {
 		return nil, err
@@ -39,7 +30,7 @@ func Register(svc *app.Service, logger *slog.Logger, sessions sessionResolver) (
 	}
 	return func(router chi.Router) error {
 		router.Group(func(router chi.Router) {
-			router.Use(authenticateNotifications(sessions))
+			router.Use(authenticateNotifications)
 			router.Use(func(next http.Handler) http.Handler {
 				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					route, params, err := validatorRouter.FindRoute(r)
@@ -72,44 +63,23 @@ func Register(svc *app.Service, logger *slog.Logger, sessions sessionResolver) (
 	}, nil
 }
 
-func authenticateNotifications(sessions sessionResolver) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			path := r.URL.Path
-			base := "/api/public/v1/notifications"
-			if path != base && !strings.HasPrefix(path, base+"/") {
-				next.ServeHTTP(w, r)
-				return
-			}
-			cookie, err := r.Cookie("session")
-			if err != nil || cookie.Value == "" {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-			userID, err := sessions.Resolve(ctx, cookie.Value)
-			cancel()
-			if errors.Is(err, sessiongrpc.ErrInvalidSession) {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-			if err != nil || userID == uuid.Nil() {
-				http.Error(w, "authentication unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			if r.Method == http.MethodPatch && r.Header.Get("Origin") != "" {
-				origin, err := url.Parse(r.Header.Get("Origin"))
-				if err != nil || origin.Host != r.Host {
-					http.Error(w, "forbidden", http.StatusForbidden)
-					return
-				}
-			}
-			if r.Method == http.MethodPatch && r.ContentLength != 0 {
-				http.Error(w, "invalid request", http.StatusBadRequest)
-				return
-			}
-			ctx = context.WithValue(r.Context(), userIDKey{}, userID)
-			next.ServeHTTP(w, r.WithContext(ctx))
-		})
-	}
+func authenticateNotifications(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		const base = "/api/public/v1/notifications"
+		if r.URL.Path != base && !strings.HasPrefix(r.URL.Path, base+"/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		userID, status := runtimehttp.GatewayUser(r)
+		if status != 0 {
+			http.Error(w, http.StatusText(status), status)
+			return
+		}
+		if r.Method == http.MethodPatch && r.ContentLength != 0 {
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		ctx := context.WithValue(r.Context(), userIDKey{}, userID)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }

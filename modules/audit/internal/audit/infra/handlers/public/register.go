@@ -1,17 +1,9 @@
 package public
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
-
-	authzapi "authz/api/server/internalapi"
-
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
 
 	publicapi "audit/api/server/publicapi"
 	"audit/internal/audit/app"
@@ -27,7 +19,6 @@ import (
 func Register(
 	svc *app.Service,
 	logger *slog.Logger,
-	authz authzapi.AuthzServiceClient,
 ) (runtimehttp.RegisterFunc, error) {
 	spec, err := publicapi.GetSwagger()
 	if err != nil {
@@ -39,7 +30,7 @@ func Register(
 	}
 	return func(router chi.Router) error {
 		router.Group(func(router chi.Router) {
-			router.Use(authorizeAudit(authz))
+			router.Use(authorizeAudit)
 			router.Use(func(next http.Handler) http.Handler {
 				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					route, params, err := validatorRouter.FindRoute(r)
@@ -72,36 +63,16 @@ func Register(
 	}, nil
 }
 
-func authorizeAudit(authz authzapi.AuthzServiceClient) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != "/api/public/v1/audit/entries" &&
-				!strings.HasPrefix(r.URL.Path, "/api/public/v1/audit/entries/") {
-				next.ServeHTTP(w, r)
+func authorizeAudit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		const base = "/api/public/v1/audit/entries"
+		if r.URL.Path == base || strings.HasPrefix(r.URL.Path, base+"/") {
+			_, status := runtimehttp.GatewayUser(r)
+			if status != 0 {
+				http.Error(w, http.StatusText(status), status)
 				return
 			}
-			cookie, err := r.Cookie("session")
-			if err != nil || cookie.Value == "" {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-			defer cancel()
-			ctx = metadata.NewOutgoingContext(ctx, metadata.Pairs("session", cookie.Value))
-			response, err := authz.IsSuperuser(ctx, &authzapi.IsSuperuserRequest{})
-			if status.Code(err) == codes.Unauthenticated {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
-				return
-			}
-			if err != nil || response == nil {
-				http.Error(w, "authorization unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			if !response.GetIsSuperuser() {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
+		}
+		next.ServeHTTP(w, r)
+	})
 }

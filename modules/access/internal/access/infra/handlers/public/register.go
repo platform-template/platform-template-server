@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"net/url"
+	"strings"
 
 	publicapi "access/api/server/publicapi"
 	"access/internal/access/app"
@@ -17,14 +17,11 @@ import (
 	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
 )
 
-const sessionCookieName = "session"
-
-type sessionTokenKey struct{}
+type userIDKey struct{}
 
 func Register(
 	svc *app.Service,
 	logger *slog.Logger,
-	sessions sessionResolver,
 ) (runtimehttp.RegisterFunc, error) {
 	spec, err := publicapi.GetSwagger()
 	if err != nil {
@@ -53,10 +50,10 @@ func Register(
 					next.ServeHTTP(w, r)
 				})
 			})
-			router.Use(csrf)
+			router.Use(authorizeAccess)
 			strict := publicapi.NewStrictHandlerWithOptions(
-				NewHandler(svc, sessions),
-				[]publicapi.StrictMiddlewareFunc{withSessionToken},
+				NewHandler(svc),
+				nil,
 				publicapi.StrictHTTPServerOptions{
 					ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 						logger.ErrorContext(r.Context(), "public API request failed", logging.Error(err))
@@ -70,25 +67,24 @@ func Register(
 	}, nil
 }
 
-func withSessionToken(next publicapi.StrictHandlerFunc, _ string) publicapi.StrictHandlerFunc {
-	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		if cookie, err := r.Cookie(sessionCookieName); err == nil && cookie.Value != "" {
-			ctx = context.WithValue(ctx, sessionTokenKey{}, cookie.Value)
-		}
-		return next(ctx, w, r, request)
-	}
-}
-
-func csrf(next http.Handler) http.Handler {
+func authorizeAccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := r.Header.Get("Origin")
-		if origin != "" {
-			parsed, err := url.Parse(origin)
-			if err != nil || parsed.Host != r.Host {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
-			}
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead || r.URL.Path == "/api/public/v1/echo") &&
+			!runtimehttp.ValidOrigin(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
 		}
-		next.ServeHTTP(w, r)
+		const base = "/api/public/v1/resources"
+		if r.URL.Path != base && !strings.HasPrefix(r.URL.Path, base+"/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		userID, status := runtimehttp.GatewayUser(r)
+		if status != 0 {
+			http.Error(w, http.StatusText(status), status)
+			return
+		}
+		ctx := context.WithValue(r.Context(), userIDKey{}, userID)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

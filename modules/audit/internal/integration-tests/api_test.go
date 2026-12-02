@@ -123,7 +123,7 @@ func TestInvalidHTTPRequests(t *testing.T) {
 	}
 }
 
-func TestAuditBackendFailsClosedWithoutAuthz(t *testing.T) {
+func TestAuditBackendRequiresGatewayIdentity(t *testing.T) {
 	client := &http.Client{Timeout: 6 * time.Second}
 	for _, test := range []struct {
 		name   string
@@ -132,9 +132,9 @@ func TestAuditBackendFailsClosedWithoutAuthz(t *testing.T) {
 	}{
 		{name: "missing session", status: http.StatusUnauthorized},
 		{
-			name:   "authz unavailable",
+			name:   "cookie without gateway identity",
 			token:  "unverified",
-			status: http.StatusServiceUnavailable,
+			status: http.StatusUnauthorized,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

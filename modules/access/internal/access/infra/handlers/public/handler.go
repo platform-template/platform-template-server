@@ -9,14 +9,7 @@ import (
 	publicapi "access/api/server/publicapi"
 	"access/internal/access/app"
 	"access/internal/access/domain"
-	sessiongrpc "access/internal/access/infra/grpc/session"
 )
-
-var errAuthentication = errors.New("authentication failed")
-
-type sessionResolver interface {
-	Resolve(context.Context, string) (uuid.UUID, error)
-}
 
 type service interface {
 	Echo(context.Context, string) (uuid.UUID, error)
@@ -26,25 +19,21 @@ type service interface {
 	ListMembers(context.Context, uuid.UUID, domain.Resource) ([]*domain.Grant, error)
 }
 
-func NewHandler(svc service, sessions sessionResolver) publicapi.StrictServerInterface {
-	return &handler{
-		svc:      svc,
-		sessions: sessions,
-	}
+func NewHandler(svc service) publicapi.StrictServerInterface {
+	return &handler{svc: svc}
 }
 
 type handler struct {
-	svc      service
-	sessions sessionResolver
+	svc service
 }
 
 func (h handler) ListResources(
 	ctx context.Context,
 	req publicapi.ListResourcesRequestObject,
 ) (publicapi.ListResourcesResponseObject, error) {
-	actorID, err := h.actor(ctx)
-	if err != nil {
-		return listResourcesAuthenticationError(err), nil
+	actorID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || actorID == uuid.Nil() {
+		return publicapi.ListResources401Response{}, nil
 	}
 	resourceType, err := domain.NewResourceType(req.ResourceType)
 	if err != nil {
@@ -67,9 +56,9 @@ func (h handler) ListMembers(
 	ctx context.Context,
 	req publicapi.ListMembersRequestObject,
 ) (publicapi.ListMembersResponseObject, error) {
-	actorID, err := h.actor(ctx)
-	if err != nil {
-		return listMembersAuthenticationError(err), nil
+	actorID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || actorID == uuid.Nil() {
+		return publicapi.ListMembers401Response{}, nil
 	}
 	resource, err := parseResource(req.ResourceType, uuid.UUID(req.ResourceId))
 	if err != nil {
@@ -98,9 +87,9 @@ func (h handler) GrantMember(
 	if req.Body == nil {
 		return publicapi.GrantMember400Response{}, nil
 	}
-	actorID, err := h.actor(ctx)
-	if err != nil {
-		return grantAuthenticationError(err), nil
+	actorID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || actorID == uuid.Nil() {
+		return publicapi.GrantMember401Response{}, nil
 	}
 	resource, role, err := parseResourceAndRole(
 		req.ResourceType,
@@ -127,9 +116,9 @@ func (h handler) ChangeMemberRole(
 	if req.Body == nil {
 		return publicapi.ChangeMemberRole400Response{}, nil
 	}
-	actorID, err := h.actor(ctx)
-	if err != nil {
-		return changeAuthenticationError(err), nil
+	actorID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || actorID == uuid.Nil() {
+		return publicapi.ChangeMemberRole401Response{}, nil
 	}
 	resource, role, err := parseResourceAndRole(
 		req.ResourceType,
@@ -153,9 +142,9 @@ func (h handler) RevokeMember(
 	ctx context.Context,
 	req publicapi.RevokeMemberRequestObject,
 ) (publicapi.RevokeMemberResponseObject, error) {
-	actorID, err := h.actor(ctx)
-	if err != nil {
-		return revokeAuthenticationError(err), nil
+	actorID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || actorID == uuid.Nil() {
+		return publicapi.RevokeMember401Response{}, nil
 	}
 	resource, err := parseResource(req.ResourceType, uuid.UUID(req.ResourceId))
 	if err != nil {
@@ -165,18 +154,6 @@ func (h handler) RevokeMember(
 		return revokeOperationError(err), nil
 	}
 	return publicapi.RevokeMember204Response{}, nil
-}
-
-func (h handler) actor(ctx context.Context) (uuid.UUID, error) {
-	token, _ := ctx.Value(sessionTokenKey{}).(string)
-	if token == "" {
-		return uuid.Nil(), errAuthentication
-	}
-	userID, err := h.sessions.Resolve(ctx, token)
-	if errors.Is(err, sessiongrpc.ErrInvalidSession) {
-		return uuid.Nil(), errAuthentication
-	}
-	return userID, err
 }
 
 func parseResourceAndRole(rawType string, resourceID uuid.UUID, rawRole string) (domain.Resource, domain.Role, error) {
@@ -197,41 +174,6 @@ func parseResource(rawType string, resourceID uuid.UUID) (domain.Resource, error
 		return domain.Resource{}, err
 	}
 	return domain.NewResource(resourceType, resourceID)
-}
-
-func grantAuthenticationError(err error) publicapi.GrantMemberResponseObject {
-	if errors.Is(err, errAuthentication) {
-		return publicapi.GrantMember401Response{}
-	}
-	return publicapi.GrantMember403Response{}
-}
-
-func changeAuthenticationError(err error) publicapi.ChangeMemberRoleResponseObject {
-	if errors.Is(err, errAuthentication) {
-		return publicapi.ChangeMemberRole401Response{}
-	}
-	return publicapi.ChangeMemberRole403Response{}
-}
-
-func revokeAuthenticationError(err error) publicapi.RevokeMemberResponseObject {
-	if errors.Is(err, errAuthentication) {
-		return publicapi.RevokeMember401Response{}
-	}
-	return publicapi.RevokeMember403Response{}
-}
-
-func listResourcesAuthenticationError(err error) publicapi.ListResourcesResponseObject {
-	if errors.Is(err, errAuthentication) {
-		return publicapi.ListResources401Response{}
-	}
-	return publicapi.ListResources500Response{}
-}
-
-func listMembersAuthenticationError(err error) publicapi.ListMembersResponseObject {
-	if errors.Is(err, errAuthentication) {
-		return publicapi.ListMembers401Response{}
-	}
-	return publicapi.ListMembers500Response{}
 }
 
 func grantOperationError(err error) publicapi.GrantMemberResponseObject {

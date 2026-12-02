@@ -328,7 +328,6 @@ services:
       NOTIFICATIONS_MYSQL_ADDRESS: mysql:3306
       NOTIFICATIONS_APP_GRACE_TIMEOUT: 2s
       NOTIFICATIONS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-      NOTIFICATIONS_SESSION_ADDRESS: session-service:8081
     depends_on:
       mysql:
         condition: service_healthy
@@ -343,7 +342,6 @@ services:
       NOTIFICATIONS_MYSQL_ADDRESS: mysql:3306
       NOTIFICATIONS_APP_GRACE_TIMEOUT: 2s
       NOTIFICATIONS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-      NOTIFICATIONS_SESSION_ADDRESS: session-service:8081
     depends_on:
       notifications-service:
         condition: service_healthy

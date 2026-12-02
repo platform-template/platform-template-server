@@ -17,7 +17,6 @@ import (
 	"access/internal/access/config"
 	eventinfra "access/internal/access/infra/event"
 	identityclient "access/internal/access/infra/grpc/identity"
-	sessionclient "access/internal/access/infra/grpc/session"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -61,12 +60,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	}
 	defer func() { err = errors.Join(err, identityConn.Close()) }()
 	svc = app.NewUserCheckingService(svc, identityclient.NewClient(identityapi.NewIdentityServiceClient(identityConn)))
-	sessionConn, err := grpc.NewClient(conf.Session.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return fmt.Errorf("create session client: %w", err)
-	}
-	defer func() { err = errors.Join(err, sessionConn.Close()) }()
-	httpServer, err := newHTTPServer(logger, conf, svc, sessionclient.NewClient(sessionConn))
+	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
 		return err
 	}

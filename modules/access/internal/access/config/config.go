@@ -13,15 +13,10 @@ type Env struct {
 	MySQL    MySQL    `envconfig:"mysql"`
 	AMQP     AMQP     `envconfig:"amqp"`
 	Relay    Relay    `envconfig:"relay"`
-	Session  Session  `envconfig:"session"`
 }
 
 type Identity struct {
 	Address string `envconfig:"address" default:"identity-service:8081"`
-}
-
-type Session struct {
-	Address string `envconfig:"address" default:"session-service:8081"`
 }
 
 type App struct {
@@ -86,7 +81,6 @@ func (c Env) Validate() error {
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
 		c.GRPC.Address == "" ||
-		c.Session.Address == "" ||
 		c.Identity.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}

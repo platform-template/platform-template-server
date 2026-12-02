@@ -45,13 +45,30 @@ func TestGatewayInterceptor(t *testing.T) {
 		decision.GetContinueResponse().GetHeaderMutation().GetSet()[0].GetValues(),
 	)
 
-	// Run the same generated route and interceptor configuration as local-up.
-	configuration := "kind: gateway/v1\nport: 8000\nhealthzPort: 15000\ngatewayHealthHost: 0\n"
-	for _, name := range []string{"routes.yaml", "interceptor.yaml"} {
-		data, err := os.ReadFile("../../config/gateway/" + name)
-		require.NoError(t, err)
-		configuration += "---\n" + string(data)
-	}
+	// The demo interceptor is tested in isolation. Production routes now
+	// require the real Session and Authz services, covered separately by E2E.
+	data, err := os.ReadFile("../../config/gateway/interceptor.yaml")
+	require.NoError(t, err)
+	configuration := `kind: gateway/v1
+port: 8000
+healthzPort: 15000
+gatewayHealthHost: 0
+---
+kind: gateway/service/v1
+name: audit-demo
+routes:
+  - pattern: '^/audit/api/public/v1/echo$'
+    rewrite:
+      old: '^/audit/(.*)$'
+      new: '/$1'
+    target: audit-service:8082
+    interceptors:
+      - id: audit-interceptor
+        processingMode:
+          requestHeaders: true
+          responseHeaders: true
+---
+` + string(data)
 	proxy, err := testEnv.startContainer(ctx, testcontainers.ContainerRequest{
 		Image:        "ghcr.io/distributed-programming-2026/gateway:v0.0.1",
 		ExposedPorts: []string{"8000/tcp", "15000/tcp"},

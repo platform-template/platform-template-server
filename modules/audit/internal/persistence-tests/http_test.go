@@ -1,7 +1,6 @@
 package persistence_tests
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -12,45 +11,15 @@ import (
 	"time"
 	"uuid"
 
-	authzapi "authz/api/server/internalapi"
-
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
-	"google.golang.org/grpc/status"
 
 	"audit/internal/audit/app"
 	"audit/internal/audit/infra/handlers/public"
 	auditmysql "audit/internal/audit/infra/mysql"
 )
-
-type testAuthz struct{ authzapi.AuthzServiceClient }
-
-func (testAuthz) IsSuperuser(
-	ctx context.Context,
-	_ *authzapi.IsSuperuserRequest,
-	_ ...grpc.CallOption,
-) (*authzapi.IsSuperuserResponse, error) {
-	values, _ := metadata.FromOutgoingContext(ctx)
-	tokens := values.Get("session")
-	if len(tokens) != 1 {
-		return nil, status.Error(codes.Unauthenticated, "invalid")
-	}
-	switch tokens[0] {
-	case "admin":
-		return &authzapi.IsSuperuserResponse{IsSuperuser: true}, nil
-	case "ordinary":
-		return &authzapi.IsSuperuserResponse{}, nil
-	case "revoked":
-		return nil, status.Error(codes.Unauthenticated, "revoked")
-	default:
-		return nil, status.Error(codes.Unavailable, "unavailable")
-	}
-}
 
 func TestAuditHTTP(t *testing.T) {
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(testClient), auditmysql.NewRepositoryProvider)
@@ -69,19 +38,19 @@ func TestAuditHTTP(t *testing.T) {
 	}
 	_, err := svc.RecordAuditEntry(t.Context(), input)
 	require.NoError(t, err)
-	register, err := public.Register(svc, slog.New(slog.NewTextHandler(io.Discard, nil)), testAuthz{})
+	register, err := public.Register(svc, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	require.NoError(t, err)
 	router := chi.NewRouter()
 	require.NoError(t, register(router))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
-	request := func(path, token string) (int, []byte) {
+	request := func(path, identity string) (int, []byte) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+path, http.NoBody)
 		require.NoError(t, err)
-		if token != "" {
-			req.Header.Set("Cookie", "session="+token)
+		if identity != "" {
+			req.Header.Set("X-Auth-User", identity)
 		}
 		req.Header.Set("X-User-ID", uuid.New().String())
 		response, err := server.Client().Do(req)
@@ -93,25 +62,24 @@ func TestAuditHTTP(t *testing.T) {
 	}
 	base := "/api/public/v1/audit/entries"
 	accessCases := []struct {
-		token  string
-		status int
+		identity string
+		status   int
 	}{
 		{"", 401},
-		{"revoked", 401},
-		{"ordinary", 403},
-		{"offline", 503},
+		{"invalid", 401},
+		{uuid.Nil().String(), 401},
 	}
 	for _, path := range []string{base, base + "/by-event-id?eventId=missing"} {
 		for _, test := range accessCases {
-			statusCode, _ := request(path, test.token)
+			statusCode, _ := request(path, test.identity)
 			require.Equal(t, test.status, statusCode)
 		}
 	}
 	for _, query := range []string{"?actorId=bad", "?from=bad", "?limit=101", "?offset=-1"} {
-		statusCode, _ := request(base+query, "admin")
+		statusCode, _ := request(base+query, actor.String())
 		require.Equal(t, http.StatusBadRequest, statusCode)
 	}
-	statusCode, body := request(base+"?actorId="+actor.String()+"&limit=1", "admin")
+	statusCode, body := request(base+"?actorId="+actor.String()+"&limit=1", actor.String())
 	require.Equal(t, http.StatusOK, statusCode)
 	var result struct {
 		Entries []struct {
@@ -123,7 +91,7 @@ func TestAuditHTTP(t *testing.T) {
 	require.Len(t, result.Entries, 1)
 	require.Equal(t, input.EventID, result.Entries[0].EventID)
 	require.Equal(t, true, result.Entries[0].Metadata["ok"])
-	statusCode, body = request(base+"/by-event-id?eventId="+url.QueryEscape(input.EventID), "admin")
+	statusCode, body = request(base+"/by-event-id?eventId="+url.QueryEscape(input.EventID), actor.String())
 	require.Equal(t, http.StatusOK, statusCode)
 	var entry map[string]any
 	require.NoError(t, json.Unmarshal(body, &entry))
@@ -140,14 +108,14 @@ func TestAuditHTTP(t *testing.T) {
 	}
 	_, err = svc.RecordAuditEntry(t.Context(), emptyInput)
 	require.NoError(t, err)
-	statusCode, body = request(base+"/by-event-id?eventId="+url.QueryEscape(emptyInput.EventID), "admin")
+	statusCode, body = request(base+"/by-event-id?eventId="+url.QueryEscape(emptyInput.EventID), actor.String())
 	require.Equal(t, http.StatusOK, statusCode)
 	entry = nil
 	require.NoError(t, json.Unmarshal(body, &entry))
 	for _, field := range []string{"actorId", "targetType", "targetId", "correlationId"} {
 		require.NotContains(t, entry, field)
 	}
-	statusCode, body = request(base+"?moduleKey=http_test", "admin")
+	statusCode, body = request(base+"?moduleKey=http_test", actor.String())
 	require.Equal(t, http.StatusOK, statusCode)
 	var list struct {
 		Entries []map[string]any `json:"entries"`
@@ -164,9 +132,9 @@ func TestAuditHTTP(t *testing.T) {
 		}
 	}
 	require.True(t, foundEmpty)
-	statusCode, _ = request(base+"/by-event-id?eventId=missing", "admin")
+	statusCode, _ = request(base+"/by-event-id?eventId=missing", actor.String())
 	require.Equal(t, http.StatusNotFound, statusCode)
-	_, body = request(base+"?actorId="+uuid.New().String(), "admin")
+	_, body = request(base+"?actorId="+uuid.New().String(), actor.String())
 	require.NoError(t, json.Unmarshal(body, &result))
 	require.NotNil(t, result.Entries)
 	require.Empty(t, result.Entries)

@@ -85,7 +85,7 @@ func TestInvalidHTTPRequests(t *testing.T) {
 	}
 }
 
-func TestNotificationsBackendRequiresSession(t *testing.T) {
+func TestNotificationsBackendRequiresGatewayIdentity(t *testing.T) {
 	client, err := publicapi.NewClientWithResponses("http://" + testEnv.conf.HTTP.Address)
 	require.NoError(t, err)
 

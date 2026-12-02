@@ -24,16 +24,14 @@ func GatewayUser(r *http.Request) (userID uuid.UUID, status int) {
 	if err != nil || user == uuid.Nil() {
 		return uuid.Nil(), http.StatusUnauthorized
 	}
-	if !validOrigin(r) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && !ValidOrigin(r) {
 		return uuid.Nil(), http.StatusForbidden
 	}
 	return user, 0
 }
 
-func validOrigin(r *http.Request) bool {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
-		return true
-	}
+// ValidOrigin also supports services that enforce Origin on safe methods.
+func ValidOrigin(r *http.Request) bool {
 	origins := r.Header.Values("Origin")
 	if len(origins) == 0 || (len(origins) == 1 && origins[0] == "") {
 		return true
