@@ -1,0 +1,23 @@
+syntax = "proto3";
+package authInternalAPI;
+
+option go_package = "/.;authinternalapi";
+
+service RegistrationParticipantService {
+  rpc PrepareRegistration(PrepareRegistrationRequest) returns (RegistrationTransactionResponse);
+  rpc CommitRegistration(RegistrationTransactionRequest) returns (RegistrationTransactionResponse);
+  rpc RollbackRegistration(RegistrationTransactionRequest) returns (RegistrationTransactionResponse);
+}
+
+message PrepareRegistrationRequest {
+  string transaction_id = 1;
+  string user_id = 2;
+  string login = 3;
+  string password = 4;
+}
+
+message RegistrationTransactionRequest {
+  string transaction_id = 1;
+}
+
+message RegistrationTransactionResponse {}
