@@ -1,0 +1,55 @@
+services:
+  subscription-service:
+    image: distributed-programming-subscription:local
+    build:
+      context: ./modules/subscription
+      dockerfile: Dockerfile
+    environment:
+      SUBSCRIPTION_MYSQL_ADDRESS: mysql:3306
+      SUBSCRIPTION_TEMPORAL_ADDRESS: temporal:7233
+      SUBSCRIPTION_AMQP_URL: amqp://local:local@rabbitmq:5672/
+    ports:
+      - "${SUBSCRIPTION_GRPC_PORT:-8081}:8081"
+      - "${SUBSCRIPTION_HTTP_PORT:-8082}:8082"
+    depends_on:
+      temporal:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  subscription-message-handler:
+    image: distributed-programming-subscription:local
+    command: [message-handler]
+    environment:
+      SUBSCRIPTION_MYSQL_ADDRESS: mysql:3306
+      SUBSCRIPTION_AMQP_URL: amqp://local:local@rabbitmq:5672/
+    ports:
+      - "${SUBSCRIPTION_MESSAGE_HANDLER_PORT:-8083}:8082"
+    depends_on:
+      subscription-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+  subscription-worker:
+    image: distributed-programming-subscription:local
+    command: [worker]
+    environment:
+      SUBSCRIPTION_MYSQL_ADDRESS: mysql:3306
+      SUBSCRIPTION_AMQP_URL: amqp://local:local@rabbitmq:5672/
+      SUBSCRIPTION_TEMPORAL_ADDRESS: temporal:7233
+      SUBSCRIPTION_AUTHZ_ADDRESS: authz-service:8081
+    depends_on:
+      subscription-service:
+        condition: service_started
+      temporal:
+        condition: service_healthy
+      authz-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy

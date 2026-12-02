@@ -1,0 +1,115 @@
+openapi: 3.0.0
+info:
+  version: 1.0.0
+  title: Subscription service public API
+  x-api-identifier: subscriptionpublicapi
+paths:
+  /api/public/v1/echo:
+    post:
+      operationId: echo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/echoRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/echoResponseData"
+  /api/public/v1/subscriptions:
+    post:
+      operationId: startSubscription
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string}
+      responses:
+        '202': {description: Workflow accepted}
+        '400': {description: Invalid subscription ID}
+        '401': {description: Authentication required}
+        '503': {description: Workflow unavailable}
+  /api/public/v1/subscriptions/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getSubscription
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Durable subscription state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/subscription'}
+        '400': {description: Invalid subscription ID}
+        '401': {description: Authentication required}
+        '404': {description: Subscription not found}
+        '503': {description: Subscription unavailable}
+  /api/public/v1/users/{userId}/subscriptions/{id}/payment:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      operationId: decidePayment
+      security: [{sessionCookie: []}]
+      description: Superuser confirms or declines a simulated payment; no money is charged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved]
+              properties:
+                approved: {type: boolean}
+      responses:
+        '202': {description: Decision signal accepted}
+        '400': {description: Invalid request}
+        '401': {description: Authentication required}
+        '403': {description: Superuser required}
+        '404': {description: Subscription not found}
+        '409': {description: Payment decision already closed}
+        '503': {description: Workflow unavailable}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+  schemas:
+    subscription:
+      type: object
+      required: [id, status, modules, notificationQueued]
+      properties:
+        id: {type: string}
+        status:
+          type: string
+          enum: [pending_payment, declined, activating, active, compensating, refunded, expired]
+        expiresAt: {type: string, format: date-time}
+        modules:
+          type: array
+          items: {type: string}
+        notificationQueued: {type: boolean}
+    echoRequest:
+      type: object
+      properties:
+        body:
+          type: string
+      required:
+        - body
+    echoResponseData:
+      type: object
+      properties:
+        operationID:
+          type: string
+      required:
+        - operationID

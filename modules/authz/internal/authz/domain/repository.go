@@ -1,11 +1,19 @@
 package domain
 
-import "uuid"
+import (
+	"time"
+	"uuid"
+)
 
 type ModuleGrantRepository interface {
 	Store(*ModuleGrant) error
 	FindByUserIDAndModuleKey(uuid.UUID, ModuleKey) (*ModuleGrant, error)
 	FindAllByUserID(uuid.UUID) ([]*ModuleGrant, error)
+	FindEffectiveByUserIDAndModuleKey(
+		uuid.UUID,
+		ModuleKey,
+	) (*ModuleGrant, error)
+	FindAllEffectiveByUserID(uuid.UUID) ([]*ModuleGrant, error)
 	Delete(uuid.UUID, ModuleKey) error
 }
 
@@ -17,4 +25,13 @@ type SystemRoleRepository interface {
 
 type InitialSuperuserRepository interface {
 	Bootstrap(*SystemRoleAssignment) error
+}
+
+type EntitlementRepository interface {
+	Grant(
+		user, source uuid.UUID,
+		modules []ModuleKey,
+		expiresAt, grantedAt time.Time,
+	) error
+	Revoke(user, source uuid.UUID, at time.Time) error
 }

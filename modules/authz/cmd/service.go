@@ -96,6 +96,10 @@ func serve(
 					svc,
 				),
 			)
+			internalapi.RegisterEntitlementServiceServer(
+				server,
+				internalhandler.NewEntitlementHandler(svc),
+			)
 			internalapi.RegisterAuthzServiceServer(
 				server,
 				internalhandler.NewHandler(

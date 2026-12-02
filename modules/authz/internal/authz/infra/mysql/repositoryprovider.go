@@ -36,3 +36,9 @@ func (p *RepositoryProvider) InitialSuperuser(
 ) domain.InitialSuperuserRepository {
 	return repository.NewInitialSuperuserRepository(ctx, p.client)
 }
+
+func (p *RepositoryProvider) Entitlement(
+	ctx context.Context,
+) domain.EntitlementRepository {
+	return repository.NewEntitlementRepository(ctx, p.client)
+}

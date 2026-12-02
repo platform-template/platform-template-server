@@ -78,7 +78,7 @@ export GOARCH="$arch"
 mise run healthcheck-build
 mise run request-id-build
 docker build --tag distributed-programming-request-id:e2e -f lib/cmd/requestid/Dockerfile lib
-for module in auth identity session authz access audit notifications inventory recipes mealplanner shopping bff; do
+for module in auth identity session authz access audit notifications inventory recipes mealplanner shopping bff subscription; do
     mise run "//modules/$module:build"
     docker build --tag "distributed-programming-$module:e2e" "modules/$module"
 done

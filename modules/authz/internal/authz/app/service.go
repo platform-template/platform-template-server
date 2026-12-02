@@ -117,7 +117,7 @@ func (s *Service) CheckAccess(
 				return err
 			}
 			grant, err := provider.ModuleGrant(ctx).
-				FindByUserIDAndModuleKey(userID, moduleKey)
+				FindEffectiveByUserIDAndModuleKey(userID, moduleKey)
 			granted = grant != nil
 			return err
 		},
@@ -143,7 +143,7 @@ func (s *Service) ListAccess(
 				return err
 			}
 			stored, err := provider.ModuleGrant(ctx).
-				FindAllByUserID(userID)
+				FindAllEffectiveByUserID(userID)
 			if err != nil {
 				return err
 			}

@@ -1,0 +1,36 @@
+kind: gateway/service/v1
+name: subscription
+weight: 100
+routes:
+  - pattern: '^/subscription/api/public/v1/echo$'
+    rewrite:
+      old: '^/subscription/(.*)$'
+      new: '/$1'
+    target: subscription-service:8082
+    interceptors:
+      - id: request-id
+      - id: subscription-interceptor
+        processingMode:
+          requestHeaders: true
+          responseHeaders: true
+  - pattern: '^/subscription/api/public/v1/subscriptions(?:/[^/]+)?$'
+    rewrite:
+      old: '^/subscription/(.*)$'
+      new: '/$1'
+    target: subscription-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: request-id
+      - id: session
+  - pattern: '^/subscription/api/public/v1/users/[^/]+/subscriptions/[^/]+/payment$'
+    allowedMethods: [POST]
+    rewrite:
+      old: '^/subscription/(.*)$'
+      new: '/$1'
+    target: subscription-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: request-id
+      - id: session
+      - id: authz
+        parameters: {module_key: subscription, superuser: "true"}

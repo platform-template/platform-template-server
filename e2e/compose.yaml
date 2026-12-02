@@ -16,6 +16,38 @@ x-service: &service
     retries: 60
 
 services:
+  temporal-postgres:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=50"]
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal-local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  temporal:
+    image: temporalio/auto-setup:1.29.1
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal-local
+      POSTGRES_SEEDS: temporal-postgres
+      NUM_HISTORY_SHARDS: 4
+      DEFAULT_NAMESPACE_RETENTION: 168h
+      GOMAXPROCS: 2
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "namespace", "describe", "--namespace", "default", "--address", "temporal:7233"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
   request-id:
     <<: *service
     image: distributed-programming-request-id:e2e
@@ -45,6 +77,7 @@ services:
       - ../modules/audit/docker/mysql/init.sql:/docker-entrypoint-initdb.d/09-audit.sql:ro
       - ../modules/notifications/docker/mysql/init.sql:/docker-entrypoint-initdb.d/10-notifications.sql:ro
       - ../modules/bff/docker/mysql/init.sql:/docker-entrypoint-initdb.d/11-bff.sql:ro
+      - ../modules/subscription/docker/mysql/init.sql:/docker-entrypoint-initdb.d/12-subscription.sql:ro
 
   rabbitmq:
     image: rabbitmq:4.1-alpine
@@ -381,9 +414,54 @@ services:
     depends_on:
       bff-service:
         condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+      subscription-worker:
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+
+  subscription-service:
+    <<: *service
+    image: distributed-programming-subscription:e2e
+    command: [service]
+    environment: &subscription-env
+      SUBSCRIPTION_MYSQL_ADDRESS: mysql:3306
+      SUBSCRIPTION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
+      SUBSCRIPTION_APP_GRACE_TIMEOUT: 2s
+      SUBSCRIPTION_TEMPORAL_ADDRESS: temporal:7233
+      SUBSCRIPTION_TEMPORAL_PAYMENT_TIMEOUT: 30s
+      SUBSCRIPTION_TEMPORAL_SUBSCRIPTION_DURATION: 30s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+
+  subscription-worker:
+    <<: *service
+    image: distributed-programming-subscription:e2e
+    command: [worker]
+    environment: *subscription-env
+    depends_on:
+      subscription-service:
+        condition: service_healthy
+      authz-service:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+
+  subscription-message-handler:
+    <<: *service
+    image: distributed-programming-subscription:e2e
+    command: [message-handler]
+    environment: *subscription-env
+    depends_on:
+      subscription-service:
         condition: service_healthy
 
   gateway:
@@ -417,6 +495,8 @@ services:
       - ../modules/notifications/config/gateway/routes.yaml:/config/notifications-routes.yaml:ro
       - ../modules/bff/config/gateway/interceptor.yaml:/config/bff-interceptor.yaml:ro
       - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
+      - ../modules/subscription/config/gateway/routes.yaml:/config/subscription-routes.yaml:ro
+      - ../modules/subscription/config/gateway/interceptor.yaml:/config/subscription-interceptor.yaml:ro
     depends_on:
       request-id:
         condition: service_healthy

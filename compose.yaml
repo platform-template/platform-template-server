@@ -1,4 +1,38 @@
 services:
+  temporal-postgres:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=50"]
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal-local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    volumes:
+      - temporal-data:/var/lib/postgresql/data
+
+  temporal:
+    image: temporalio/auto-setup:1.29.1
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal-local
+      POSTGRES_SEEDS: temporal-postgres
+      NUM_HISTORY_SHARDS: 4
+      DEFAULT_NAMESPACE_RETENTION: 168h
+      GOMAXPROCS: 2
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "namespace", "describe", "--namespace", "default", "--address", "temporal:7233"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
   request-id:
     image: distributed-programming-request-id:local
     build:
@@ -61,3 +95,4 @@ services:
 volumes:
   mysql-data:
   rabbitmq-data:
+  temporal-data:

@@ -14,5 +14,6 @@ use (
 	./modules/recipes
 	./modules/session
 	./modules/shopping
+	./modules/subscription
 	lib
 )

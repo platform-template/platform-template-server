@@ -78,6 +78,18 @@ func clearTables(t *testing.T) {
 	t.Helper()
 	_, err := testClient.ExecContext(
 		t.Context(),
+		"test.authz.clear_entitlement_modules",
+		"DELETE FROM entitlement_modules",
+	)
+	require.NoError(t, err)
+	_, err = testClient.ExecContext(
+		t.Context(),
+		"test.authz.clear_entitlement_sources",
+		"DELETE FROM entitlement_sources",
+	)
+	require.NoError(t, err)
+	_, err = testClient.ExecContext(
+		t.Context(),
 		"test.authz.clear_grants",
 		"DELETE FROM module_grants",
 	)

@@ -59,12 +59,37 @@ WHERE user_id = ? AND module_key = ?
 func (r *moduleGrantRepository) FindAllByUserID(
 	userID uuid.UUID,
 ) ([]*domain.ModuleGrant, error) {
+	return r.findAll(userID, "module_grants")
+}
+
+func (r *moduleGrantRepository) FindAllEffectiveByUserID(
+	userID uuid.UUID,
+) ([]*domain.ModuleGrant, error) {
+	return r.findAll(userID, "effective_module_grants")
+}
+
+func (r *moduleGrantRepository) FindEffectiveByUserIDAndModuleKey(
+	userID uuid.UUID,
+	moduleKey domain.ModuleKey,
+) (*domain.ModuleGrant, error) {
+	return r.findOne(
+		"authz.module_grant.effective_find",
+		`SELECT user_id, module_key, granted_by, granted_at FROM effective_module_grants WHERE user_id = ? AND module_key = ?`,
+		userID.String(),
+		moduleKey.String(),
+	)
+}
+
+func (r *moduleGrantRepository) findAll(
+	userID uuid.UUID,
+	table string,
+) ([]*domain.ModuleGrant, error) {
 	rows, err := r.client.QueryContext(
 		r.ctx,
-		"authz.module_grant.find_all",
+		"authz.module_grant.find_all."+table,
 		`
 SELECT user_id, module_key, granted_by, granted_at
-FROM module_grants
+FROM `+table+`
 WHERE user_id = ?
 ORDER BY module_key
 `,

@@ -39,3 +39,20 @@ message IsSuperuserRequest {}
 message IsSuperuserResponse {
   bool is_superuser = 1;
 }
+
+// Only trusted internal business services may issue or revoke a source grant.
+service EntitlementService {
+  rpc Grant(GrantEntitlementRequest) returns (EntitlementResponse);
+  rpc Revoke(RevokeEntitlementRequest) returns (EntitlementResponse);
+}
+message GrantEntitlementRequest {
+  string user_id = 1;
+  string source_id = 2;
+  repeated string module_keys = 3;
+  string expires_at = 4;
+}
+message RevokeEntitlementRequest {
+  string user_id = 1;
+  string source_id = 2;
+}
+message EntitlementResponse {}
