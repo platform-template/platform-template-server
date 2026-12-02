@@ -3,13 +3,16 @@ package grpc
 import (
 	"context"
 	"net"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	api "github.com/distributed-programming-2026/lib/gateway/interceptor"
 	"github.com/distributed-programming-2026/lib/requestid"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
@@ -64,4 +67,60 @@ func TestGatewayInterceptorContext(t *testing.T) {
 		return nil, nil
 	})
 	require.NoError(t, err)
+}
+
+// Each connection attempt receives the logical endpoint rather than a cached IP.
+func TestClientReconnectsUsingLogicalEndpoint(t *testing.T) {
+	const address = "localhost:8081"
+	startServer := func(status healthpb.HealthCheckResponse_ServingStatus) (*grpc.Server, *bufconn.Listener) {
+		listener := bufconn.Listen(1024 * 1024)
+		server := grpc.NewServer()
+		service := health.NewServer()
+		service.SetServingStatus("", status)
+		healthpb.RegisterHealthServer(server, service)
+		go func() { _ = server.Serve(listener) }()
+		t.Cleanup(func() {
+			server.Stop()
+			_ = listener.Close()
+		})
+		return server, listener
+	}
+	first, firstListener := startServer(healthpb.HealthCheckResponse_SERVING)
+	_, secondListener := startServer(healthpb.HealthCheckResponse_NOT_SERVING)
+	var restarted atomic.Bool
+	targets := make(chan string, 4)
+	client, err := NewClient(address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithContextDialer(func(ctx context.Context, target string) (net.Conn, error) {
+			select {
+			case targets <- target:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+			if restarted.Load() {
+				return secondListener.DialContext(ctx)
+			}
+			return firstListener.DialContext(ctx)
+		}))
+	require.NoError(t, err)
+	defer client.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	healthClient := healthpb.NewHealthClient(client)
+	response, err := healthClient.Check(ctx, &healthpb.HealthCheckRequest{})
+	require.NoError(t, err)
+	require.Equal(t, healthpb.HealthCheckResponse_SERVING, response.Status)
+	restarted.Store(true)
+	first.Stop()
+	response, err = healthClient.Check(ctx, &healthpb.HealthCheckRequest{}, grpc.WaitForReady(true))
+	require.NoError(t, err)
+	require.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, response.Status)
+	for range 2 {
+		select {
+		case target := <-targets:
+			require.Equal(t, address, target)
+		case <-ctx.Done():
+			t.Fatal("missing dial target")
+		}
+	}
 }

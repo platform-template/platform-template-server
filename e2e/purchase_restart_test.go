@@ -19,9 +19,17 @@ func TestMealPurchaseSurvivesServiceRestart(t *testing.T) {
 	admin := adminUser(ctx, t)
 	owner := createSystemUser(ctx, t, "Cook")
 	c := newSystemHTTP(ctx, t)
-	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
+	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping", "recipes")
 	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
 		map[string]string{"name": "Restart rice " + uuid.NewString(), "unit": "g"}, 201)).ID
+	createRecipe := func(name string) {
+		t.Helper()
+		c.createResource(ctx, t, owner, recipesPath, map[string]any{
+			"name": name, "description": "", "instructions": "Cook", "servings": 1,
+			"ingredients": []map[string]any{{"productId": product, "quantity": 100}},
+		})
+	}
+	createRecipe("Before restart")
 	inventory := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Stock"})
 	list := c.createResource(ctx, t, owner, shoppingListsPath, map[string]string{"name": "Shopping"})
 	plan := c.createResource(ctx, t, owner, plansPath, map[string]string{"name": "Plan"})
@@ -91,6 +99,7 @@ func TestMealPurchaseSurvivesServiceRestart(t *testing.T) {
 	c.waitJSON(ctx, t, owner, purchasePath, func(a *assert.CollectT, data []byte) {
 		require.Equal(a, pending, decodeJSON[purchaseHistoryView](a, data))
 	})
+	createRecipe("After restart")
 	c.expect(ctx, t, owner, http.MethodPost, purchasePath, purchase, 202)
 	for _, name := range consumers {
 		require.NoError(t, env.StartService(ctx, name))

@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"net"
 
 	api "github.com/distributed-programming-2026/lib/gateway/interceptor"
 	"github.com/distributed-programming-2026/lib/requestid"
@@ -12,6 +13,19 @@ import (
 // NewClient keeps the standard gRPC client and attaches the platform's
 // transport-wide unary metadata propagation.
 func NewClient(target string, options ...grpc.DialOption) (*grpc.ClientConn, error) {
+	// Keep the logical endpoint on each reconnect. The default DNS resolver
+	// can cache a container IP which Docker assigns to another service after
+	// a restart. A successful TCP connection to that IP does not trigger
+	// re-resolution. Dial the original hostname instead.
+	if _, _, err := net.SplitHostPort(target); err == nil {
+		target = "passthrough:///" + target
+		dialer := &net.Dialer{}
+		options = append(
+			[]grpc.DialOption{grpc.WithContextDialer(func(ctx context.Context, address string) (net.Conn, error) {
+				return dialer.DialContext(ctx, "tcp", address)
+			})},
+			options...)
+	}
 	options = append(options, grpc.WithChainUnaryInterceptor(outgoingRequestID))
 	return grpc.NewClient(target, options...)
 }
