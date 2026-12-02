@@ -1,6 +1,19 @@
 # Isolated test deployment. Only Gateway is published on the host.
 x-service: &service
   restart: "no"
+  volumes:
+    - &healthcheck-binary
+      type: bind
+      source: ../dist/healthcheck
+      target: /healthcheck
+      read_only: true
+      bind:
+        create_host_path: false
+  healthcheck: &healthcheck
+    test: ["CMD", "/healthcheck", "http://127.0.0.1:8082/healthz"]
+    interval: 2s
+    timeout: 3s
+    retries: 60
 
 services:
   mysql:
@@ -79,7 +92,7 @@ services:
       IDENTITY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       identity-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -109,7 +122,7 @@ services:
       SESSION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       session-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -151,7 +164,7 @@ services:
       INVENTORY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       inventory-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -181,7 +194,7 @@ services:
       RECIPES_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       recipes-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -211,7 +224,7 @@ services:
       MEALPLANNER_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       mealplanner-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -241,7 +254,7 @@ services:
       SHOPPING_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       shopping-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -271,7 +284,7 @@ services:
       ACCESS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       access-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -301,7 +314,7 @@ services:
       AUDIT_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       audit-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -333,7 +346,7 @@ services:
       NOTIFICATIONS_SESSION_ADDRESS: session-service:8081
     depends_on:
       notifications-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -363,7 +376,7 @@ services:
       BFF_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       bff-service:
-        condition: service_started
+        condition: service_healthy
       mysql:
         condition: service_healthy
       rabbitmq:
@@ -372,7 +385,11 @@ services:
   gateway:
     image: distributed-programming-gateway:e2e
     ports: ["127.0.0.1::80", "127.0.0.1::15000"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/healthcheck", "http://127.0.0.1:15000/readyz"]
     volumes:
+      - *healthcheck-binary
       - ../config/gateway/gateway.yaml:/config/0000-root.yaml:ro
       - ../modules/auth/config/gateway/routes.yaml:/config/auth-routes.yaml:ro
       - ../modules/identity/config/gateway/routes.yaml:/config/identity-routes.yaml:ro
@@ -397,84 +414,26 @@ services:
       - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
     depends_on:
       auth-service:
-        condition: service_started
+        condition: service_healthy
       identity-service:
-        condition: service_started
+        condition: service_healthy
       session-service:
-        condition: service_started
+        condition: service_healthy
       authz-service:
-        condition: service_started
+        condition: service_healthy
       inventory-service:
-        condition: service_started
+        condition: service_healthy
       recipes-service:
-        condition: service_started
+        condition: service_healthy
       mealplanner-service:
-        condition: service_started
+        condition: service_healthy
       shopping-service:
-        condition: service_started
+        condition: service_healthy
       access-service:
-        condition: service_started
+        condition: service_healthy
       audit-service:
-        condition: service_started
+        condition: service_healthy
       notifications-service:
-        condition: service_started
+        condition: service_healthy
       bff-service:
-        condition: service_started
-
-  readiness:
-    image: python:3.12-alpine
-    command: ["sleep", "infinity"]
-    volumes:
-      - ./readiness.py:/readiness.py:ro
-    healthcheck:
-      test: ["CMD", "python", "/readiness.py"]
-      interval: 2s
-      timeout: 15s
-      retries: 60
-    depends_on:
-      gateway:
-        condition: service_started
-      auth-service:
-        condition: service_started
-      identity-service:
-        condition: service_started
-      identity-message-handler:
-        condition: service_started
-      session-service:
-        condition: service_started
-      session-message-handler:
-        condition: service_started
-      authz-service:
-        condition: service_started
-      inventory-service:
-        condition: service_started
-      inventory-message-handler:
-        condition: service_started
-      recipes-service:
-        condition: service_started
-      recipes-message-handler:
-        condition: service_started
-      mealplanner-service:
-        condition: service_started
-      mealplanner-message-handler:
-        condition: service_started
-      shopping-service:
-        condition: service_started
-      shopping-message-handler:
-        condition: service_started
-      access-service:
-        condition: service_started
-      access-message-handler:
-        condition: service_started
-      audit-service:
-        condition: service_started
-      audit-message-handler:
-        condition: service_started
-      notifications-service:
-        condition: service_started
-      notifications-message-handler:
-        condition: service_started
-      bff-service:
-        condition: service_started
-      bff-message-handler:
-        condition: service_started
+        condition: service_healthy
