@@ -278,6 +278,7 @@ func (e *environment) startRegistration(ctx context.Context) (testcontainers.Con
 		HostAccessPorts: []int{e.remotes.identityPort},
 		Env: map[string]string{
 			"REGISTRATION_MYSQL_ADDRESS":     "mysql:3306",
+			"REGISTRATION_AMQP_URL":          "amqp://integration:integration-password@rabbitmq:5672/",
 			"REGISTRATION_AUTH_ADDRESS":      "auth-service:8081",
 			"REGISTRATION_IDENTITY_ADDRESS":  e.remotes.identityAddress,
 			"REGISTRATION_APP_GRACE_TIMEOUT": "2s",

@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
+	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
@@ -36,9 +38,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	if err != nil {
 		return err
 	}
-	if err := connector.Close(); err != nil {
-		return fmt.Errorf("close migration connector: %w", err)
-	}
+	defer func() { err = errors.Join(err, connector.Close()) }()
 
 	db, err := sql.Open("mysql", mysqlDSN(conf))
 	if err != nil {
@@ -77,8 +77,22 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	}
 	defer func() { err = errors.Join(err, identity.Close()) }()
 
+	client := connector.TransactionalClient()
+	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), func(client mysql.ClientContext) mysql.ClientContext {
+		return client
+	})
+	connection := newConnection(logger, conf)
+	defer func() { err = errors.Join(err, connection.Stop()) }()
+	dispatcher, relay, err := newDispatcher(conf, connection, unit)
+	if err != nil {
+		return err
+	}
+	if err := connection.Start(); err != nil {
+		return err
+	}
+
 	coordinator := app.NewRegistrationCoordinator(
-		registrationjournal.NewRegistrationJournal(db),
+		registrationjournal.NewRegistrationJournal(client, unit, dispatcher),
 		registrationjournal.NewLeaseStore(db),
 		authgrpc.NewClient(auth),
 		identitygrpc.NewClient(identity),
@@ -98,5 +112,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error { return server.Serve(groupCtx) })
 	group.Go(func() error { return worker.Run(groupCtx) })
+	group.Go(func() error { return runRelay(groupCtx, logger, relay, conf.Relay) })
 	return group.Wait()
 }

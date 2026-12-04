@@ -10,6 +10,8 @@ type RemoteService struct {
 }
 
 type Env struct {
+	AMQP     AMQP          `envconfig:"amqp"`
+	Relay    Relay         `envconfig:"relay"`
 	Auth     RemoteService `envconfig:"auth"`
 	Identity RemoteService `envconfig:"identity"`
 	App      App           `envconfig:"app"`
@@ -39,10 +41,27 @@ type MySQL struct {
 	WriteTimeout          time.Duration `envconfig:"write_timeout"            default:"10s"`
 }
 
+type AMQP struct {
+	URL            string        `envconfig:"url"`
+	AuditQueue     string        `envconfig:"audit_queue"     default:"audit.echo"`
+	ConnectTimeout time.Duration `envconfig:"connect_timeout" default:"5s"`
+}
+
+type Relay struct {
+	Interval       time.Duration `envconfig:"interval"        default:"1s"`
+	BatchSize      int           `envconfig:"batch_size"      default:"100"`
+	PublishTimeout time.Duration `envconfig:"publish_timeout" default:"10s"`
+	LockTimeout    time.Duration `envconfig:"lock_timeout"    default:"1s"`
+}
+
 func (c Env) Validate() error {
 	if c.App.GraceTimeout <= 0 || c.MySQL.ConnectTimeout <= 0 || c.MySQL.ReadTimeout <= 0 ||
 		c.MySQL.WriteTimeout <= 0 || c.MySQL.ConnectionMaxLifeTime < 0 || c.MySQL.ConnectionMaxIdleTime < 0 {
 		return errors.New("invalid registration timeouts")
+	}
+	if c.AMQP.URL == "" || c.AMQP.AuditQueue == "" || c.AMQP.ConnectTimeout <= 0 ||
+		c.Relay.Interval <= 0 || c.Relay.BatchSize <= 0 || c.Relay.PublishTimeout <= 0 || c.Relay.LockTimeout < 0 {
+		return errors.New("invalid registration audit outbox configuration")
 	}
 	if c.MySQL.MaxConnections <= 0 {
 		return errors.New("MySQL max connections must be positive")

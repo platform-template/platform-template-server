@@ -7,17 +7,30 @@ import (
 	"fmt"
 	"uuid"
 
+	auditevents "audit/api/events"
 	"registration/internal/registration/app"
+
+	"github.com/distributed-programming-2026/go-sdk/pkg/event"
+	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
+	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
+	domainevent "github.com/distributed-programming-2026/lib/event"
+	"github.com/distributed-programming-2026/lib/requestid"
 )
 
 type RegistrationJournal struct {
-	db *sql.DB
+	client     mysql.ClientContext
+	unit       uow.UnitOfWork
+	dispatcher event.Dispatcher
 }
 
 var _ app.RegistrationJournal = (*RegistrationJournal)(nil)
 
-func NewRegistrationJournal(db *sql.DB) *RegistrationJournal {
-	return &RegistrationJournal{db: db}
+func NewRegistrationJournal(
+	client mysql.ClientContext,
+	unit uow.UnitOfWork,
+	dispatcher event.Dispatcher,
+) *RegistrationJournal {
+	return &RegistrationJournal{client: client, unit: unit, dispatcher: dispatcher}
 }
 
 func (j *RegistrationJournal) DecideCommit(
@@ -25,7 +38,7 @@ func (j *RegistrationJournal) DecideCommit(
 	lease app.RegistrationLease,
 ) error {
 	return transitionOwned(
-		ctx, j.db, lease,
+		ctx, j.client, lease,
 		app.RegistrationPreparing,
 		app.RegistrationCommitDecided,
 	)
@@ -36,7 +49,7 @@ func (j *RegistrationJournal) DecideAbort(
 	lease app.RegistrationLease,
 ) error {
 	return transitionOwned(
-		ctx, j.db, lease,
+		ctx, j.client, lease,
 		app.RegistrationPreparing,
 		app.RegistrationAbortDecided,
 	)
@@ -46,11 +59,31 @@ func (j *RegistrationJournal) MarkCommitted(
 	ctx context.Context,
 	lease app.RegistrationLease,
 ) error {
-	return transitionOwned(
-		ctx, j.db, lease,
-		app.RegistrationCommitDecided,
-		app.RegistrationCommitted,
-	)
+	transaction, err := j.Get(ctx, lease.TransactionID)
+	if err != nil {
+		return err
+	}
+	// Restore the originating request ID before opening the UOW. Outbox
+	// must receive the very same context to join this transaction.
+	ctx = requestid.With(ctx, transaction.RequestID)
+	return j.unit.ExecuteWithClientContext(ctx, func(client mysql.ClientContext) error {
+		if err := transitionOwned(
+			ctx,
+			client,
+			lease,
+			app.RegistrationCommitDecided,
+			app.RegistrationCommitted,
+		); err != nil {
+			return err
+		}
+		return domainevent.NewDispatcherProxy(ctx, "registration", j.dispatcher).
+			Dispatch(&auditevents.AuditRecordRequested{
+				ActorId:    transaction.UserID.String(),
+				Action:     "user.registered",
+				TargetType: "user",
+				TargetId:   transaction.UserID.String(),
+			})
+	})
 }
 
 func (j *RegistrationJournal) MarkAborted(
@@ -58,7 +91,7 @@ func (j *RegistrationJournal) MarkAborted(
 	lease app.RegistrationLease,
 ) error {
 	return transitionOwned(
-		ctx, j.db, lease,
+		ctx, j.client, lease,
 		app.RegistrationAbortDecided,
 		app.RegistrationAborted,
 	)
@@ -70,7 +103,7 @@ func (j *RegistrationJournal) Get(
 ) (app.RegistrationTransaction, error) {
 	var userIDString, state, requestID string
 
-	err := j.db.QueryRowContext(ctx, `
+	err := j.client.QueryRowContext(ctx, "registration.get", `
 SELECT user_id, state, request_id
 FROM registration_transactions
 WHERE transaction_id = ?
@@ -101,7 +134,7 @@ WHERE transaction_id = ?
 func (j *RegistrationJournal) ListPending(
 	ctx context.Context,
 ) ([]app.RegistrationTransaction, error) {
-	rows, err := j.db.QueryContext(ctx, `
+	rows, err := j.client.QueryContext(ctx, "registration.list_pending", `
 SELECT transaction_id, user_id, state, request_id
 FROM registration_transactions
 WHERE state IN (?, ?, ?)
@@ -157,11 +190,11 @@ ORDER BY created_at, transaction_id
 
 func transitionOwned(
 	ctx context.Context,
-	db *sql.DB,
+	client mysql.ClientContext,
 	lease app.RegistrationLease,
 	from, to app.RegistrationState,
 ) error {
-	result, err := db.ExecContext(ctx, `
+	result, err := client.ExecContext(ctx, "registration.transition", `
 UPDATE registration_transactions
 SET state = ?
 WHERE transaction_id = ?

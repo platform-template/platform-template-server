@@ -17,7 +17,7 @@ func TestRegistrationJournalFencingAfterLeaseTakeover(t *testing.T) {
 	ctx := t.Context()
 
 	leases := registrationjournal.NewLeaseStore(db)
-	journal := registrationjournal.NewRegistrationJournal(db)
+	journal := journalWithOutbox(t, nil)
 
 	oldLease, err := leases.Begin(
 		ctx,

@@ -19,7 +19,7 @@ run = [
 run = "go generate ./..."
 
 [tasks.grpc-generate]
-depends = ["//lib:generate", "//modules/auth:grpc-generate", "//modules/identity:grpc-generate"]
+depends = ["//lib:generate", "//modules/auth:grpc-generate", "//modules/identity:grpc-generate", "//modules/audit:grpc-generate"]
 run = """
 #!/usr/bin/env sh
 set -eu

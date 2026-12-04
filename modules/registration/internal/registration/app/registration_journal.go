@@ -32,6 +32,7 @@ type RegistrationJournal interface {
 	DecideCommit(ctx context.Context, lease RegistrationLease) error
 	DecideAbort(ctx context.Context, lease RegistrationLease) error
 
+	// MarkCommitted persists the terminal decision and its audit event atomically.
 	MarkCommitted(ctx context.Context, lease RegistrationLease) error
 	MarkAborted(ctx context.Context, lease RegistrationLease) error
 

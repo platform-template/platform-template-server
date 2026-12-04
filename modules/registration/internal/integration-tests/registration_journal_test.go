@@ -1,10 +1,15 @@
 package integration_tests
 
 import (
+	"context"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/distributed-programming-2026/go-sdk/pkg/event"
+	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
+	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
+	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/distributed-programming-2026/lib/requestid"
 	"github.com/stretchr/testify/require"
 
@@ -19,8 +24,33 @@ func newRegistrationJournal(
 
 	db := journalDB(t)
 
-	return registrationjournal.NewRegistrationJournal(db),
-		registrationjournal.NewLeaseStore(db)
+	return journalWithOutbox(t, nil), registrationjournal.NewLeaseStore(db)
+}
+
+// The actual SDK outbox and journal share a UnitOfWork. The optional test
+// decorator can inject an error after the outbox insert.
+func journalWithOutbox(
+	t *testing.T,
+	decorate func(event.Dispatcher) event.Dispatcher,
+) *registrationjournal.RegistrationJournal {
+	t.Helper()
+	connector := mysql.NewConnector()
+	require.NoError(t, connector.Open(journalDSN, mysql.Config{MaxConnections: 10}))
+	t.Cleanup(func() { require.NoError(t, connector.Close()) })
+	client := connector.TransactionalClient()
+	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), func(client mysql.ClientContext) mysql.ClientContext {
+		return client
+	})
+	dispatcher, _, err := outbox.Decorate(
+		event.DispatcherFunc(func(context.Context, event.Envelope) error { return nil }),
+		uow.NewLockableUnitOfWork(unit),
+		outbox.Config{Transport: "test"},
+	)
+	require.NoError(t, err)
+	if decorate != nil {
+		dispatcher = decorate(dispatcher)
+	}
+	return registrationjournal.NewRegistrationJournal(client, unit, dispatcher)
 }
 
 func TestRegistrationJournal(t *testing.T) {

@@ -88,7 +88,7 @@ func TestRegistrationLeaseRenewAfterSettlement(t *testing.T) {
 	db := journalDB(t)
 	ctx := t.Context()
 	store := registrationjournal.NewLeaseStore(db)
-	journal := registrationjournal.NewRegistrationJournal(db)
+	journal := journalWithOutbox(t, nil)
 
 	for _, state := range []app.RegistrationState{app.RegistrationCommitted, app.RegistrationAborted} {
 		t.Run(string(state), func(t *testing.T) {

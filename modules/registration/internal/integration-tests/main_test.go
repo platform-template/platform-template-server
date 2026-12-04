@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
 	"github.com/distributed-programming-2026/go-sdk/pkg/migrator"
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 	_ "github.com/go-sql-driver/mysql"
@@ -73,7 +74,10 @@ func migrateJournal(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	return runner.Migrate(ctx, "registration", migrations.Database(client)...)
+	if err := runner.Migrate(ctx, "registration", migrations.Database(client)...); err != nil {
+		return err
+	}
+	return runner.Migrate(ctx, "event-outbox", outbox.Migrations(client)...)
 }
 
 func journalDB(t *testing.T) *sql.DB {

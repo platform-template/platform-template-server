@@ -114,11 +114,14 @@ services:
     command: [service]
     environment:
       REGISTRATION_MYSQL_ADDRESS: mysql:3306
+      REGISTRATION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
       REGISTRATION_AUTH_ADDRESS: auth-service:8081
       REGISTRATION_IDENTITY_ADDRESS: identity-service:8081
       REGISTRATION_APP_GRACE_TIMEOUT: 2s
     depends_on:
       mysql:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       auth-service:
         condition: service_healthy

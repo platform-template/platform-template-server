@@ -5,6 +5,7 @@ package e2e
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"e2e/internal/fixtures"
 	identityhttp "identity/api/server/publicapi"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -128,4 +130,50 @@ func TestRegistrationServiceIsolation(t *testing.T) {
 	newProfile := profile(t, ctx, newCookie)
 	require.Equal(t, http.StatusOK, newProfile.StatusCode())
 	require.Equal(t, newID, newProfile.JSON200.UserId.String())
+}
+
+func TestRegistrationAudit(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+
+	admin := adminUser(ctx, t)
+	registration, err := clients.Registration(ctx, env)
+	require.NoError(t, err)
+	user, err := fixtures.User()
+	require.NoError(t, err)
+
+	response, err := registration.RegisterWithResponse(ctx, user)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, response.StatusCode())
+	require.NotNil(t, response.JSON201)
+	userID := response.JSON201.UserId.String()
+	requestID := response.HTTPResponse.Header.Get("X-Request-ID")
+	require.NotEmpty(t, requestID)
+
+	duplicate, err := registration.RegisterWithResponse(ctx, user)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusConflict, duplicate.StatusCode())
+
+	c := newSystemHTTP(ctx, t)
+	query := url.Values{"targetId": {userID}, "action": {"user.registered"}}
+	c.waitJSON(ctx, t, admin, auditPath+"?"+query.Encode(), func(collected *assert.CollectT, data []byte) {
+		result := decodeJSON[struct {
+			Entries []struct {
+				EventID   string
+				ActorID   string
+				ModuleKey string
+				Action    string
+				TargetID  string
+				RequestID string
+			}
+		}](collected, data)
+		require.Len(collected, result.Entries, 1)
+		entry := result.Entries[0]
+		require.NotEmpty(collected, entry.EventID)
+		require.Equal(collected, userID, entry.ActorID)
+		require.Equal(collected, "registration", entry.ModuleKey)
+		require.Equal(collected, "user.registered", entry.Action)
+		require.Equal(collected, userID, entry.TargetID)
+		require.Equal(collected, requestID, entry.RequestID)
+	})
 }
