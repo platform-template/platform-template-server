@@ -93,4 +93,5 @@ mise run //modules/shopping:integration-tests
 Unit-тесты находятся рядом с проверяемым кодом и не требуют инфраструктуры.
 Интеграционные проверки транспорта и RabbitMQ находятся в `internal/integration-tests`,
 а проверки репозиториев, транзакций, inbox/outbox и миграций MySQL — в
-`internal/integration-tests/mysql`. Задача `integration-tests` запускает все подпакеты.
+`internal/integration-tests/mysql`. Проверки обновления исторических данных находятся в
+`internal/integration-tests/mysql/migrations`. Задача `integration-tests` запускает все подпакеты.
