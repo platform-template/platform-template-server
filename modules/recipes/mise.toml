@@ -63,15 +63,11 @@ run = '''
 set -eu
 
 packages=$(go list ./...)
-printf '%s\n' "$packages" | awk '!/\/internal\/(integration-tests|persistence-tests)($|\/)/' | xargs go test
+printf '%s\n' "$packages" | awk '!/\/internal\/integration-tests($|\/)/' | xargs go test
 '''
 
 [tasks."lint"]
 run = "golangci-lint run"
 
 [tasks.integration-tests]
-depends = ["build"]
-run = [
-    "docker build --tag distributed-programming-recipes:integration .",
-    "go test -v -count=1 ./internal/persistence-tests",
-]
+run = "go test -v -count=1 ./internal/integration-tests/..."
