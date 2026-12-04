@@ -117,6 +117,117 @@ func TestSubscriptionWorkflow(t *testing.T) {
 
 func approved(value bool) *bool { return &value }
 
+func TestCancellationDuringGrantRetry(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	input := app.WorkflowInput{
+		Key:            domain.Key{UserID: uuid.New(), ID: uuid.New()},
+		PaymentTimeout: time.Minute,
+		Term:           time.Hour,
+		Modules:        domain.PlanModules(),
+	}
+	cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: uuid.New().String()}
+	var sequence []string
+	var grants int
+	env.RegisterActivityWithOptions(func(context.Context, app.CreateInput) (bool, error) {
+		return true, nil
+	}, activity.RegisterOptions{Name: createActivity})
+	env.RegisterActivityWithOptions(func(_ context.Context, change app.TransitionInput) error {
+		sequence = append(sequence, string(change.Status))
+		return nil
+	}, activity.RegisterOptions{Name: transitionActivity})
+	env.RegisterActivityWithOptions(func(context.Context, app.EntitlementInput) error {
+		grants++
+		sequence = append(sequence, "grant")
+		if grants == 1 {
+			return errors.New("grant reply lost")
+		}
+		return nil
+	}, activity.RegisterOptions{Name: grantActivity})
+	var revoked app.EntitlementInput
+	env.RegisterActivityWithOptions(func(_ context.Context, input app.EntitlementInput) error {
+		revoked = input
+		sequence = append(sequence, "revoke")
+		return nil
+	}, activity.RegisterOptions{Name: revokeActivity})
+	env.RegisterActivityWithOptions(func(context.Context, app.TransitionInput) error {
+		return nil
+	}, activity.RegisterOptions{Name: notifyActivity})
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(PaymentSignal, app.PaymentDecision{Approved: true, ActorID: input.Key.UserID})
+	}, time.Second)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(CancelSignal, cancellation)
+	}, 1500*time.Millisecond)
+
+	env.ExecuteWorkflow(SubscriptionWorkflow, input)
+
+	require.NoError(t, env.GetWorkflowError())
+	require.Equal(t, []string{
+		string(domain.Activating), "grant", "grant", string(domain.Active),
+		string(domain.Cancelling), "revoke", string(domain.Cancelled),
+	}, sequence)
+	require.Equal(t, input.Key, revoked.Key)
+	require.Equal(t, cancellation.RequestID, revoked.RequestID)
+}
+
+func TestCancellationWaitsForSuccessfulRevoke(t *testing.T) {
+	const revokeFailed = "revoke failed"
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	input := app.WorkflowInput{
+		Key:            domain.Key{UserID: uuid.New(), ID: uuid.New()},
+		PaymentTimeout: time.Minute,
+		Term:           time.Hour,
+		Modules:        domain.PlanModules(),
+	}
+	cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: uuid.New().String()}
+	var sequence []string
+	var revokes []app.EntitlementInput
+	env.RegisterActivityWithOptions(func(context.Context, app.CreateInput) (bool, error) {
+		return true, nil
+	}, activity.RegisterOptions{Name: createActivity})
+	env.RegisterActivityWithOptions(func(_ context.Context, change app.TransitionInput) error {
+		sequence = append(sequence, string(change.Status))
+		return nil
+	}, activity.RegisterOptions{Name: transitionActivity})
+	env.RegisterActivityWithOptions(func(context.Context, app.EntitlementInput) error {
+		return nil
+	}, activity.RegisterOptions{Name: grantActivity})
+	env.RegisterActivityWithOptions(func(_ context.Context, input app.EntitlementInput) error {
+		revokes = append(revokes, input)
+		if len(revokes) <= 4 {
+			sequence = append(sequence, revokeFailed)
+			return errors.New("authz unavailable")
+		}
+		sequence = append(sequence, "revoke confirmed")
+		return nil
+	}, activity.RegisterOptions{Name: revokeActivity})
+	env.RegisterActivityWithOptions(func(context.Context, app.TransitionInput) error {
+		return nil
+	}, activity.RegisterOptions{Name: notifyActivity})
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(PaymentSignal, app.PaymentDecision{Approved: true, ActorID: input.Key.UserID})
+	}, time.Second)
+	env.RegisterDelayedCallback(func() {
+		env.SignalWorkflow(CancelSignal, cancellation)
+	}, time.Minute)
+
+	env.ExecuteWorkflow(SubscriptionWorkflow, input)
+
+	require.NoError(t, env.GetWorkflowError())
+	require.Equal(t, []string{
+		string(domain.Activating), string(domain.Active), string(domain.Cancelling),
+		revokeFailed, revokeFailed, revokeFailed, revokeFailed,
+		"revoke confirmed", string(domain.Cancelled),
+	}, sequence)
+	require.Len(t, revokes, 5)
+	for _, revoke := range revokes {
+		require.Equal(t, input.Key, revoke.Key)
+		require.Equal(t, cancellation.RequestID, revoke.RequestID)
+	}
+}
+
 func TestNonRetryableGrantFailure(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
