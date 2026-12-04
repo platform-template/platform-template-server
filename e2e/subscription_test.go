@@ -178,5 +178,9 @@ func TestSubscriptionCancellationPreservesOtherSources(t *testing.T) {
 	require.Empty(t, otherHistory.Subscriptions)
 	adminPath := "/subscription/api/public/v1/users/" + user.id + "/subscriptions"
 	c.expect(ctx, t, other, http.MethodGet, adminPath, nil, 403)
-	require.Len(t, decodeJSON[historyView](t, c.expect(ctx, t, admin, http.MethodGet, adminPath, nil, 200)).Subscriptions, 2)
+	require.Len(
+		t,
+		decodeJSON[historyView](t, c.expect(ctx, t, admin, http.MethodGet, adminPath, nil, 200)).Subscriptions,
+		2,
+	)
 }
