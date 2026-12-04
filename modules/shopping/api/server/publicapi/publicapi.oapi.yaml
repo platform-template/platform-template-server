@@ -136,22 +136,6 @@ paths:
         '400': {description: Invalid input}
         '403': {description: Inventory access denied}
         '404': {description: List or demand not found}
-  /api/public/v1/echo:
-    post:
-      operationId: echo
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/echoRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/echoResponseData"
 components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
@@ -214,17 +198,3 @@ components:
         pending: {type: integer, format: int64, description: "Registered quantity not yet acknowledged as replenished"}
         cancelled: {type: boolean}
         automatic: {type: boolean}
-    echoRequest:
-      type: object
-      properties:
-        body:
-          type: string
-      required:
-        - body
-    echoResponseData:
-      type: object
-      properties:
-        operationID:
-          type: string
-      required:
-        - operationID

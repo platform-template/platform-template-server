@@ -3,7 +3,6 @@ package main
 import (
 	"log/slog"
 
-	gatewayapi "github.com/distributed-programming-2026/lib/gateway/interceptor"
 	grpcserver "google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
@@ -13,7 +12,6 @@ import (
 	internalapi "shopping/api/server/internalapi"
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/config"
-	gatewayhandler "shopping/internal/shopping/infra/handlers/gateway"
 	internalhandler "shopping/internal/shopping/infra/handlers/internalapi"
 	publichandler "shopping/internal/shopping/infra/handlers/public"
 )
@@ -40,7 +38,6 @@ func newGRPCServer(logger *slog.Logger, conf config.Env, svc *app.Service) (*grp
 		GraceTimeout: conf.App.GraceTimeout,
 	}, func(server *grpcserver.Server) error {
 		internalapi.RegisterShoppingServiceServer(server, internalhandler.NewHandler(svc, logger))
-		gatewayapi.RegisterInterceptorServer(server, gatewayhandler.NewHandler())
 		reflection.Register(server)
 		return nil
 	})

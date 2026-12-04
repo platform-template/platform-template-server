@@ -3,11 +3,6 @@ package shoppingEvents;
 
 option go_package = "/.;shoppingevents";
 
-message Echo {
-  string ID = 1;
-  string Body = 2;
-  string request_id = 100;
-}
 message ShortagesCancelled {
  string plan_id = 1;
  string item_id = 2;

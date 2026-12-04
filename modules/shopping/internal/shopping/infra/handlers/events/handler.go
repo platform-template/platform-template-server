@@ -8,7 +8,6 @@ import (
 
 	inventoryevents "inventory/api/events"
 	mealplannerevents "mealplanner/api/events"
-	shoppingevents "shopping/api/events"
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/domain"
 
@@ -24,12 +23,11 @@ type shortageRecorder interface {
 	ResolvePurchaseAllocation(context.Context, domain.PurchaseResolution) error
 }
 type handler struct {
-	logger  *slog.Logger
 	service shortageRecorder
 }
 
-func NewHandler(logger *slog.Logger, service shortageRecorder) event.Handler {
-	return &handler{logger: logger, service: service}
+func NewHandler(_ *slog.Logger, service shortageRecorder) event.Handler {
+	return &handler{service: service}
 }
 func parseID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
@@ -39,14 +37,6 @@ func parseID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
-	if envelope.Producer() == "shopping" && envelope.Type() == "Echo" {
-		var echo shoppingevents.Echo
-		if err := envelope.UnmarshalPayload(&echo); err != nil {
-			return err
-		}
-		h.logger.InfoContext(ctx, "echo received", slog.String("echo_id", echo.ID), slog.String("body", echo.Body))
-		return nil
-	}
 	if envelope.Producer() == "mealplanner" && envelope.Type() == "MealCancellationRequested" {
 		return h.cancel(ctx, envelope)
 	}
