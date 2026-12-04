@@ -5,17 +5,18 @@ go 1.27.1
 require (
 	access v0.0.0
 	audit v0.0.0
-	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/uow v0.0.5
+	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/uow v0.0.6
 	github.com/distributed-programming-2026/lib v0.0.0
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-chi/chi/v5 v5.3.2
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/kelseyhightower/envconfig v1.4.0
+	github.com/oapi-codegen/runtime v1.9.1
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.44.0
 	github.com/testcontainers/testcontainers-go/modules/mysql v0.44.0
@@ -32,6 +33,7 @@ require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/Azure/go-ansiterm v0.0.0-20250102033503-faa5f7b0171c // indirect
 	github.com/Microsoft/go-winio v0.6.2 // indirect
+	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
@@ -39,7 +41,7 @@ require (
 	github.com/containerd/log v0.1.0 // indirect
 	github.com/containerd/platforms v0.2.1 // indirect
 	github.com/cpuguy83/dockercfg v0.3.2 // indirect
-	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.5 // indirect
+	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.6 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/go-connections v0.7.0 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
@@ -97,3 +99,13 @@ replace audit => ../audit
 replace inventory => ../inventory
 
 replace mealplanner => ../mealplanner
+
+replace identity => ../identity
+
+replace authz => ../authz
+
+replace notifications => ../notifications
+
+replace recipes => ../recipes
+
+replace session => ../session
