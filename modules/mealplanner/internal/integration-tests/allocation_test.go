@@ -40,9 +40,8 @@ func TestAllocationDelivery(t *testing.T) {
 	_, err = client.ExecContext(
 		ctx,
 		"fixture.plan",
-		`INSERT INTO meal_plans (id, owner_id, name) VALUES (?, ?, ?)`,
+		`INSERT INTO meal_plans (id, name) VALUES (?, ?)`,
 		plan[:],
-		owner[:],
 		"Plan",
 	)
 	require.NoError(t, err)

@@ -4,9 +4,9 @@ package shoppingInternalAPI;
 option go_package = "/.;shoppinginternalapi";
 
 service ShoppingService {
-  rpc IsListOwner(IsListOwnerRequest) returns (IsListOwnerResponse);
+  rpc CheckShoppingListAccess(CheckShoppingListAccessRequest) returns (CheckShoppingListAccessResponse);
 }
 
 // This internal operation is intended for trusted callers verifying ownership.
-message IsListOwnerRequest { string user_id = 1; string list_id = 2; }
-message IsListOwnerResponse { bool is_owner = 1; }
+message CheckShoppingListAccessRequest { string user_id = 1; string list_id = 2; string required_role = 3; }
+message CheckShoppingListAccessResponse { bool allowed = 1; }

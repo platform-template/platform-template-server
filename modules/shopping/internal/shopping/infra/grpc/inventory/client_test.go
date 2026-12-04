@@ -54,3 +54,49 @@ func TestProductExists(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, exists)
 }
+
+type accessStub struct {
+	inventoryapi.InventoryServiceClient
+	request  *inventoryapi.CheckInventoryAccessRequest
+	response *inventoryapi.CheckInventoryAccessResponse
+	err      error
+}
+
+func (s *accessStub) CheckInventoryAccess(
+	_ context.Context,
+	req *inventoryapi.CheckInventoryAccessRequest,
+	_ ...grpc.CallOption,
+) (*inventoryapi.CheckInventoryAccessResponse, error) {
+	s.request = req
+	return s.response, s.err
+}
+
+func TestCanEditInventory(t *testing.T) {
+	user, inventoryID := uuid.New(), uuid.New()
+	for _, tc := range []struct {
+		name     string
+		response *inventoryapi.CheckInventoryAccessResponse
+		err      error
+		allowed  bool
+		wantErr  bool
+	}{
+		{name: "allowed", response: &inventoryapi.CheckInventoryAccessResponse{Allowed: true}, allowed: true},
+		{name: "denied", response: &inventoryapi.CheckInventoryAccessResponse{}},
+		{name: "unavailable", err: status.Error(codes.Unavailable, "unavailable"), wantErr: true},
+		{name: "empty response", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &accessStub{response: tc.response, err: tc.err}
+			allowed, err := NewClient(stub).CanEditInventory(t.Context(), user, inventoryID)
+			require.Equal(t, tc.allowed, allowed)
+			require.Equal(t, user.String(), stub.request.GetUserId())
+			require.Equal(t, inventoryID.String(), stub.request.GetInventoryId())
+			require.Equal(t, "editor", stub.request.GetRequiredRole())
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}

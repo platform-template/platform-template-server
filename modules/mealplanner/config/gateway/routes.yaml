@@ -2,19 +2,6 @@ kind: gateway/service/v1
 name: mealplanner
 weight: 100
 routes:
-  - pattern: '^/mealplanner/api/public/v1/meal-plans/[^/]+(?:/items(?:/[^/]+(?:/(?:completion|cancellation))?)?)?$'
-    rewrite:
-      old: '^/mealplanner/(.*)$'
-      new: '/$1'
-    target: mealplanner-service:8082
-    disableHostRewrite: true
-    interceptors:
-      - id: session
-      - id: authz
-        parameters: {module_key: mealplanner}
-      - id: access-interceptor
-        pathParametersPattern: '^/api/public/v1/meal-plans/{resource_id}(?:/items(?:/[^/]+(?:/(?:completion|cancellation))?)?)?$'
-        parameters: {policy: resource, resource_type: meal_plan, required_role: by_method}
   - pattern: '^/mealplanner/api/.*$'
     rewrite:
       old: '^/mealplanner/(.*)$'

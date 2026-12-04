@@ -18,16 +18,17 @@ import (
 
 type InventoryAccess interface {
 	ValidateProduct(context.Context, uuid.UUID) error
+	CheckEditors(context.Context, uuid.UUID, []uuid.UUID) error
 }
-type ResourceAccess interface {
-	CheckResources(context.Context, uuid.UUID, string, []uuid.UUID, string) error
+type ShoppingAccess interface {
+	CheckEditor(context.Context, uuid.UUID, uuid.UUID) error
 }
 type RecipeSnapshots interface {
 	Snapshot(context.Context, uuid.UUID, uuid.UUID, int64) (domain.RecipeSnapshot, error)
 }
 type PlanningDependencies struct {
 	Inventory InventoryAccess
-	Access    ResourceAccess
+	Shopping  ShoppingAccess
 	Recipes   RecipeSnapshots
 }
 
@@ -36,7 +37,7 @@ func NewPlanningService(unitService *Service, deps PlanningDependencies) *Servic
 		unit:              unitService.unit,
 		dispatcherFactory: unitService.dispatcherFactory,
 		planning:          &deps,
-		planAccess:        unitService.planAccess,
+		users:             unitService.users,
 	}
 }
 
@@ -58,7 +59,7 @@ func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleI
 		return nil, err
 	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		plan, err := s.getPlan(ctx, provider, owner, input.PlanID)
+		plan, err := s.getPlan(ctx, provider, owner, input.PlanID, domain.Editor)
 		if err != nil {
 			return err
 		}
@@ -122,23 +123,18 @@ func (s *Service) prepareAuthorizedItem(
 	owner uuid.UUID,
 	input ScheduleInput,
 ) (*domain.Item, error) {
-	if s.planning == nil || s.planning.Inventory == nil || s.planning.Access == nil || s.planning.Recipes == nil {
+	if s.planning == nil || s.planning.Inventory == nil || s.planning.Shopping == nil || s.planning.Recipes == nil {
 		return nil, errors.New("planning dependencies are not configured")
 	}
-	if err := s.checkMealPlanAccess(ctx, owner, input.PlanID, true); err != nil {
-		return nil, err
-	}
-	if _, err := s.GetPlan(ctx, owner, input.PlanID); err != nil {
+	if err := s.checkMealPlanAccess(ctx, owner, input.PlanID, domain.Editor); err != nil {
 		return nil, err
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := s.planning.Access.CheckResources(checkCtx, owner, "inventory", input.InventoryIDs, "editor"); err != nil {
+	if err := s.planning.Inventory.CheckEditors(checkCtx, owner, input.InventoryIDs); err != nil {
 		return nil, fmt.Errorf("check inventories: %w", err)
 	}
-	if err := s.planning.Access.CheckResources(
-		checkCtx, owner, "shopping_list", []uuid.UUID{input.ShoppingListID}, "editor",
-	); err != nil {
+	if err := s.planning.Shopping.CheckEditor(checkCtx, owner, input.ShoppingListID); err != nil {
 		return nil, fmt.Errorf("check shopping list: %w", err)
 	}
 	return s.prepareItem(checkCtx, owner, input)

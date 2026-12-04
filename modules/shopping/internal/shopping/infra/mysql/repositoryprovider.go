@@ -3,8 +3,6 @@ package mysql
 import (
 	"context"
 
-	"github.com/distributed-programming-2026/lib/access"
-
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 
 	"shopping/internal/shopping/domain"
@@ -33,6 +31,6 @@ func (p *RepositoryProvider) Purchase(ctx context.Context) domain.PurchaseReposi
 	return repository.NewPurchaseRepository(ctx, p.client)
 }
 
-func (p *RepositoryProvider) OwnerBackfill(ctx context.Context) *access.OwnerBackfillRepository {
-	return access.NewOwnerBackfillRepository(ctx, p.client)
+func (p *RepositoryProvider) Grant(ctx context.Context) domain.GrantRepository {
+	return repository.NewMemberRepository(ctx, p.client)
 }

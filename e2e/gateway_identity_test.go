@@ -19,7 +19,7 @@ func TestResourceRolesInLists(t *testing.T) {
 	admin := adminUser(ctx, t)
 	owner := createSystemUser(ctx, t, "Owner")
 	member := createSystemUser(ctx, t, "Member")
-	c.grantModules(ctx, t, admin, owner, "inventory", "recipes", "mealplanner", "shopping", "access")
+	c.grantModules(ctx, t, admin, owner, "inventory", "recipes", "mealplanner", "shopping")
 	// Business permissions do not require a separate global Access grant.
 	c.grantModules(ctx, t, admin, member, "inventory", "recipes", "mealplanner", "shopping")
 	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
@@ -50,9 +50,32 @@ func TestResourceRolesInLists(t *testing.T) {
 			}
 			require.Equal(t, []resource{{ID: id, Role: "owner"}}, get(owner))
 			require.Empty(t, get(member))
+			membersPath := tc.path + "/" + id + "/members"
+			type memberView struct {
+				UserID string
+				Role   string
+			}
+			type memberList struct{ Members []memberView }
+			initial := decodeJSON[memberList](t, c.expect(ctx, t, owner, http.MethodGet, membersPath, nil, 200))
+			require.Equal(t, []memberView{{UserID: owner.id, Role: "owner"}}, initial.Members)
+			c.expect(ctx, t, member, http.MethodGet, membersPath, nil, 403)
+			c.expect(ctx, t, admin, http.MethodGet, membersPath, nil, 403)
+			c.expect(
+				ctx,
+				t,
+				owner,
+				http.MethodPost,
+				membersPath,
+				map[string]string{"userId": uuid.NewString(), "role": "viewer"},
+				400,
+			)
+			c.expect(ctx, t, owner, http.MethodPut, membersPath+"/"+owner.id, map[string]string{"role": "viewer"}, 403)
+			c.expect(ctx, t, owner, http.MethodDelete, membersPath+"/"+owner.id, nil, 403)
 			c.share(ctx, t, owner, member, tc.resourceType, id, "viewer")
 			require.Equal(t, []resource{{ID: id, Role: "viewer"}}, get(member))
-			memberPath := accessPath + "/" + tc.resourceType + "/" + id + "/members/" + member.id
+			c.expect(ctx, t, member, http.MethodGet, membersPath, nil, 200)
+			c.expect(ctx, t, member, http.MethodPut, membersPath+"/"+member.id, map[string]string{"role": "owner"}, 403)
+			memberPath := resourcePath(tc.resourceType) + "/" + id + "/members/" + member.id
 			change := map[string]string{"role": "editor"}
 			code, _, err := c.call(ctx, owner, http.MethodPut, memberPath, change,
 				http.Header{"Origin": {"https://example.org"}})

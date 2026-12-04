@@ -23,7 +23,7 @@ func TestPlanHTTP(t *testing.T) {
 	users := map[string]uuid.UUID{"owner": uuid.New(), "stranger": uuid.New()}
 	recipe, product := uuid.New(), uuid.New()
 	planning := app.NewPlanningService(service, app.PlanningDependencies{
-		Inventory: fakeInventory{}, Access: fakeAccess{},
+		Inventory: fakeInventory{}, Shopping: fakeShopping{},
 		Recipes: fakeRecipes{snapshot: domain.RecipeSnapshot{
 			RecipeID:    recipe,
 			Name:        testRecipeName,

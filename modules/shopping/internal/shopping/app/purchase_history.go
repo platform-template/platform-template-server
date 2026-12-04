@@ -13,12 +13,9 @@ func (s *Service) ListPurchases(ctx context.Context, actor, listID, demandID uui
 	if actor == uuid.Nil() || listID == uuid.Nil() || demandID == uuid.Nil() {
 		return nil, domain.ErrInvalidDemand
 	}
-	if err := s.checkShoppingListViewer(ctx, actor, listID); err != nil {
-		return nil, err
-	}
 	var purchases []domain.PurchaseData
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		list, err := s.getList(ctx, p, actor, listID)
+		list, err := s.getList(ctx, p, actor, listID, domain.Viewer)
 		if err != nil {
 			return err
 		}

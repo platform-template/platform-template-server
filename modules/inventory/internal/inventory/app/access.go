@@ -3,47 +3,34 @@ package app
 import (
 	"context"
 	"fmt"
-	"uuid"
-
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
-
 	"inventory/internal/inventory/domain"
 	"inventory/internal/inventory/infra/mysql"
+	"uuid"
 )
-
-func (s *Service) ListAccessibleInventories(ctx context.Context, userID uuid.UUID) ([]*domain.Inventory, error) {
-	items, _, err := s.ListAccessibleInventoriesWithRoles(ctx, userID)
-	return items, err
-}
 
 func (s *Service) ListAccessibleInventoriesWithRoles(
 	ctx context.Context,
 	userID uuid.UUID,
-) ([]*domain.Inventory, sharedaccess.ResourceRoles, error) {
+) ([]*domain.Inventory, map[uuid.UUID]string, error) {
 	if userID == uuid.Nil() {
 		return nil, nil, domain.ErrInvalidInventory
 	}
-	if s.access == nil {
-		inventories, err := s.ListOwnedInventories(ctx, userID)
-		roles := make(sharedaccess.ResourceRoles, len(inventories))
-		for _, inventory := range inventories {
-			roles[inventory.ID()] = "owner"
+	roles := make(map[uuid.UUID]string)
+	inventories := make([]*domain.Inventory, 0)
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		grants, err := p.Grant(ctx).ListByUser(userID)
+		if err != nil {
+			return err
 		}
-		return inventories, roles, err
-	}
-
-	roles, err := s.access.ListInventories(ctx, userID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("list inventory access: %w", err)
-	}
-	if len(roles) == 0 {
-		return []*domain.Inventory{}, roles, nil
-	}
-
-	var inventories []*domain.Inventory
-	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		var err error
-		inventories, err = p.Inventory(ctx).ListByIDs(roles.IDs())
+		ids := make([]uuid.UUID, 0, len(grants))
+		for _, grant := range grants {
+			ids = append(ids, grant.ResourceID())
+			roles[grant.ResourceID()] = string(grant.Role())
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		inventories, err = p.Inventory(ctx).ListByIDs(ids)
 		return err
 	})
 	if err != nil {
@@ -51,36 +38,36 @@ func (s *Service) ListAccessibleInventoriesWithRoles(
 	}
 	return inventories, roles, nil
 }
-
 func (s *Service) CanViewInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
-	return s.checkInventoryAccess(ctx, userID, inventoryID, false)
+	return s.Check(ctx, userID, inventoryID, domain.Viewer)
 }
-
 func (s *Service) CanEditInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
-	return s.checkInventoryAccess(ctx, userID, inventoryID, true)
+	return s.Check(ctx, userID, inventoryID, domain.Editor)
 }
 
-func (s *Service) checkInventoryAccess(
-	ctx context.Context,
-	userID, inventoryID uuid.UUID,
-	edit bool,
-) (bool, error) {
-	if userID == uuid.Nil() || inventoryID == uuid.Nil() {
-		return false, nil
+// Public requests must carry a verified actor. Internal callers explicitly opt in.
+func requireActorAccess(ctx context.Context, p *mysql.RepositoryProvider, id uuid.UUID, role domain.Role) error {
+	actor, ok := ctx.Value(actorKey{}).(uuid.UUID)
+	if !ok {
+		trusted, _ := ctx.Value(trustedInternalKey{}).(bool)
+		if trusted {
+			return nil
+		}
+		return domain.ErrInventoryNotFound
 	}
-	if s.access == nil {
-		return s.IsInventoryOwner(ctx, userID, inventoryID)
+	if actor == uuid.Nil() {
+		return domain.ErrInventoryNotFound
 	}
-
-	var allowed bool
-	var err error
-	if edit {
-		allowed, err = s.access.CanEditInventory(ctx, userID, inventoryID)
-	} else {
-		allowed, err = s.access.CanViewInventory(ctx, userID, inventoryID)
-	}
+	grants, err := lockMembers(ctx, p, id)
 	if err != nil {
-		return false, fmt.Errorf("check inventory access: %w", err)
+		if err == domain.ErrAccessDenied {
+			return domain.ErrInventoryNotFound
+		}
+		return err
 	}
-	return allowed, nil
+	member, _, _ := findGrants(grants, actor, uuid.Nil())
+	if member == nil || !member.Role().Allows(role) {
+		return domain.ErrInventoryNotFound
+	}
+	return nil
 }

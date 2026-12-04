@@ -21,7 +21,7 @@ func newDispatcher(
 	connection amqp.Connection,
 ) (event.Dispatcher, *outbox.Relay, error) {
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AuditQueue, "*.AuditRecordRequested")
-	domainevent.DeclareSubscriber(connection, conf.AMQP.AccessQueue, "*.ResourceOwnerRegistrationRequested")
+	domainevent.DeclareSubscriber(connection, conf.AMQP.NotificationsQueue, "*.NotificationRequested")
 
 	producer := connection.Producer(domainevent.DomainExchange(), nil, nil)
 	transport, err := eventamqp.NewDispatcher(producer)

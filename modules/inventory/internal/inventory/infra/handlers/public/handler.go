@@ -162,14 +162,7 @@ func (h handler) GetInventory(
 	req publicapi.GetInventoryRequestObject,
 ) (publicapi.GetInventoryResponseObject, error) {
 	id := uuid.UUID(req.InventoryId)
-	owned, err := h.svc.CanViewInventory(ctx, userID(ctx), id)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return publicapi.GetInventory404Response{}, nil
-	}
-	inventory, err := h.svc.GetInventory(ctx, id)
+	inventory, err := h.svc.GetInventory(app.WithActor(ctx, userID(ctx)), id)
 	if errors.Is(err, domain.ErrInventoryNotFound) {
 		return publicapi.GetInventory404Response{}, nil
 	}
@@ -187,14 +180,7 @@ func (h handler) RenameInventory(
 		return publicapi.RenameInventory400Response{}, nil
 	}
 	id := uuid.UUID(req.InventoryId)
-	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), id)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return publicapi.RenameInventory404Response{}, nil
-	}
-	err = h.svc.RenameInventory(ctx, id, req.Body.Name)
+	err := h.svc.RenameInventory(app.WithActor(ctx, userID(ctx)), id, req.Body.Name)
 	if errors.Is(err, domain.ErrInvalidInventoryName) {
 		return publicapi.RenameInventory400Response{}, nil
 	}
@@ -212,14 +198,7 @@ func (h handler) ListStocks(
 	req publicapi.ListStocksRequestObject,
 ) (publicapi.ListStocksResponseObject, error) {
 	id := uuid.UUID(req.InventoryId)
-	owned, err := h.svc.CanViewInventory(ctx, userID(ctx), id)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return publicapi.ListStocks404Response{}, nil
-	}
-	stocks, err := h.svc.ListStocks(ctx, id)
+	stocks, err := h.svc.ListStocks(app.WithActor(ctx, userID(ctx)), id)
 	if errors.Is(err, domain.ErrInventoryNotFound) {
 		return publicapi.ListStocks404Response{}, nil
 	}
@@ -242,14 +221,7 @@ func (h handler) GetStock(
 	req publicapi.GetStockRequestObject,
 ) (publicapi.GetStockResponseObject, error) {
 	inventoryID, productID := uuid.UUID(req.InventoryId), uuid.UUID(req.ProductId)
-	owned, err := h.svc.CanViewInventory(ctx, userID(ctx), inventoryID)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return publicapi.GetStock404Response{}, nil
-	}
-	stock, err := h.svc.GetStock(ctx, inventoryID, productID)
+	stock, err := h.svc.GetStock(app.WithActor(ctx, userID(ctx)), inventoryID, productID)
 	if errors.Is(err, domain.ErrInventoryNotFound) || errors.Is(err, domain.ErrProductNotFound) {
 		return publicapi.GetStock404Response{}, nil
 	}
@@ -271,14 +243,7 @@ func (h handler) CreateStock(
 	req publicapi.CreateStockRequestObject,
 ) (publicapi.CreateStockResponseObject, error) {
 	inventoryID := uuid.UUID(req.InventoryId)
-	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), inventoryID)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return publicapi.CreateStock404Response{}, nil
-	}
-	err = h.svc.CreateStock(ctx, inventoryID, uuid.UUID(req.ProductId))
+	err := h.svc.CreateStock(app.WithActor(ctx, userID(ctx)), inventoryID, uuid.UUID(req.ProductId))
 	if errors.Is(err, domain.ErrStockExists) {
 		return publicapi.CreateStock409Response{}, nil
 	}
@@ -302,14 +267,7 @@ func (h handler) AddStock(
 		return publicapi.AddStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)
-	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), inventoryID)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return publicapi.AddStock404Response{}, nil
-	}
-	err = h.svc.AddStock(ctx, inventoryID, uuid.UUID(req.ProductId), req.Body.Quantity)
+	err := h.svc.AddStock(app.WithActor(ctx, userID(ctx)), inventoryID, uuid.UUID(req.ProductId), req.Body.Quantity)
 	if errors.Is(err, domain.ErrInvalidStock) {
 		return publicapi.AddStock400Response{}, nil
 	}
@@ -330,14 +288,7 @@ func (h handler) RemoveStock(
 		return publicapi.RemoveStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)
-	owned, err := h.svc.CanEditInventory(ctx, userID(ctx), inventoryID)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return publicapi.RemoveStock404Response{}, nil
-	}
-	err = h.svc.RemoveStock(ctx, inventoryID, uuid.UUID(req.ProductId), req.Body.Quantity)
+	err := h.svc.RemoveStock(app.WithActor(ctx, userID(ctx)), inventoryID, uuid.UUID(req.ProductId), req.Body.Quantity)
 	if errors.Is(err, domain.ErrInvalidQuantityToRemove) {
 		return publicapi.RemoveStock400Response{}, nil
 	}

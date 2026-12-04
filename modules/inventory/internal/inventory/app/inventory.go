@@ -13,30 +13,12 @@ import (
 	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 )
 
-// The same context must be used by nested units of work so Inbox, business data
-// and Outbox can participate in one transaction.
-func (s *Service) CreateInventory(ctx context.Context, name string) (*domain.Inventory, error) {
-	inventory, err := domain.NewInventory(uuid.New(), name)
-	if err != nil {
-		return nil, err
-	}
-	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		if err := p.Inventory(ctx).Create(inventory); err != nil {
-			return err
-		}
-		return s.dispatch(ctx, &inventoryevents.InventoryCreated{
-			InventoryId: inventory.ID().String(), Name: inventory.Name(), ActorId: actorID(ctx),
-		})
-	})
-	if err != nil {
-		return nil, fmt.Errorf("create inventory: %w", err)
-	}
-	return inventory, nil
-}
-
 func (s *Service) GetInventory(ctx context.Context, id uuid.UUID) (*domain.Inventory, error) {
 	var inventory *domain.Inventory
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, id, domain.Viewer); err != nil {
+			return err
+		}
 		var err error
 		inventory, err = p.Inventory(ctx).GetByID(id)
 		return err
@@ -50,24 +32,11 @@ func (s *Service) GetInventory(ctx context.Context, id uuid.UUID) (*domain.Inven
 	return inventory, nil
 }
 
-func (s *Service) ListInventories(ctx context.Context) ([]*domain.Inventory, error) {
-	var inventories []*domain.Inventory
-	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		var err error
-		inventories, err = p.Inventory(ctx).List()
-		return err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list inventories: %w", err)
-	}
-	if inventories == nil {
-		inventories = []*domain.Inventory{}
-	}
-	return inventories, nil
-}
-
 func (s *Service) RenameInventory(ctx context.Context, id uuid.UUID, name string) error {
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, id, domain.Editor); err != nil {
+			return err
+		}
 		inventory, err := p.Inventory(ctx).GetByID(id)
 		if err != nil {
 			return err
@@ -204,6 +173,9 @@ func requireResources(ctx context.Context, p *mysql.RepositoryProvider, inventor
 func (s *Service) GetStock(ctx context.Context, inventoryID, productID uuid.UUID) (*domain.Stock, error) {
 	var stock *domain.Stock
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, inventoryID, domain.Viewer); err != nil {
+			return err
+		}
 		if err := requireResources(ctx, p, inventoryID, productID); err != nil {
 			return err
 		}
@@ -220,6 +192,9 @@ func (s *Service) GetStock(ctx context.Context, inventoryID, productID uuid.UUID
 func (s *Service) ListStocks(ctx context.Context, inventoryID uuid.UUID) ([]domain.Stock, error) {
 	var stocks []domain.Stock
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, inventoryID, domain.Viewer); err != nil {
+			return err
+		}
 		inventory, err := p.Inventory(ctx).GetByID(inventoryID)
 		if err != nil {
 			return err
@@ -244,6 +219,9 @@ func (s *Service) AddStock(ctx context.Context, inventoryID, productID uuid.UUID
 		return domain.ErrInvalidStock
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, inventoryID, domain.Editor); err != nil {
+			return err
+		}
 		if err := requireResources(ctx, p, inventoryID, productID); err != nil {
 			return err
 		}
@@ -279,6 +257,9 @@ func (s *Service) CreateStock(ctx context.Context, inventoryID, productID uuid.U
 		return err
 	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, inventoryID, domain.Editor); err != nil {
+			return err
+		}
 		if err := requireResources(ctx, p, inventoryID, productID); err != nil {
 			return err
 		}
@@ -300,6 +281,9 @@ func (s *Service) RemoveStock(ctx context.Context, inventoryID, productID uuid.U
 		return domain.ErrInvalidQuantityToRemove
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, inventoryID, domain.Editor); err != nil {
+			return err
+		}
 		if err := requireResources(ctx, p, inventoryID, productID); err != nil {
 			return err
 		}
@@ -410,10 +394,7 @@ func (s *Service) CreateOwnedInventory(ctx context.Context, userID uuid.UUID, na
 		if err := p.Inventory(ctx).Create(inventory); err != nil {
 			return err
 		}
-		if err := p.InventoryOwnership(ctx).Create(inventory.ID(), userID); err != nil {
-			return err
-		}
-		if err := s.requestOwnerRegistration(ctx, inventory.ID(), userID); err != nil {
+		if err := s.createOwner(ctx, p, inventory.ID(), userID); err != nil {
 			return err
 		}
 		return s.dispatch(ctx, &inventoryevents.InventoryCreated{
@@ -424,33 +405,4 @@ func (s *Service) CreateOwnedInventory(ctx context.Context, userID uuid.UUID, na
 		return nil, fmt.Errorf("create owned inventory: %w", err)
 	}
 	return inventory, nil
-}
-
-func (s *Service) ListOwnedInventories(ctx context.Context, userID uuid.UUID) ([]*domain.Inventory, error) {
-	if userID == uuid.Nil() {
-		return nil, domain.ErrInvalidInventory
-	}
-	var inventories []*domain.Inventory
-	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		var err error
-		inventories, err = p.InventoryOwnership(ctx).ListByUser(userID)
-		return err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list owned inventories: %w", err)
-	}
-	return inventories, nil
-}
-
-func (s *Service) IsInventoryOwner(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
-	var owner bool
-	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		var err error
-		owner, err = p.InventoryOwnership(ctx).IsOwner(inventoryID, userID)
-		return err
-	})
-	if err != nil {
-		return false, fmt.Errorf("check inventory owner: %w", err)
-	}
-	return owner, nil
 }

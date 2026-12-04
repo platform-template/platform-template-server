@@ -21,7 +21,7 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 	member := createSystemUser(ctx, t, "Papich")
 	c := newSystemHTTP(ctx, t)
 	for _, user := range []systemUser{owner, member} {
-		c.grantModules(ctx, t, admin, user, "inventory", "recipes", "mealplanner", "shopping", "access")
+		c.grantModules(ctx, t, admin, user, "inventory", "recipes", "mealplanner", "shopping")
 	}
 	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
 		map[string]string{"name": "Рис для камбэка " + uuid.NewString(), "unit": "g"}, 201)).ID
@@ -108,7 +108,7 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 
 	// An accepted purchase is a durable business operation even if its actor
 	// loses resource permissions while delivery is delayed.
-	c.expect(ctx, t, owner, http.MethodPut, accessPath+"/inventory/"+inventory+"/members/"+member.id,
+	c.expect(ctx, t, owner, http.MethodPut, inventoriesPath+"/"+inventory+"/members/"+member.id,
 		map[string]string{"role": "viewer"}, 204)
 	c.expect(ctx, t, member, http.MethodPost, purchasePath,
 		map[string]any{"operationId": uuid.NewString(), "inventoryId": inventory, "quantity": 1}, 403)

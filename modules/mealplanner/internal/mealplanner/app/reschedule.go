@@ -20,11 +20,8 @@ func (s *Service) RescheduleItem(ctx context.Context, actor, planID, itemID uuid
 		}
 		return domain.ErrInvalidItem
 	}
-	if err := s.checkMealPlanAccess(ctx, actor, planID, true); err != nil {
-		return err
-	}
 	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := s.getPlan(ctx, p, actor, planID)
+		plan, err := s.getPlan(ctx, p, actor, planID, domain.Editor)
 		if err != nil || plan == nil {
 			if err != nil {
 				return err

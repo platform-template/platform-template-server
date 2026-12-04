@@ -14,7 +14,7 @@ type Env struct {
 	Inventory Inventory `envconfig:"inventory"`
 	Recipes   Recipes   `envconfig:"recipes"`
 	Shopping  Shopping  `envconfig:"shopping"`
-	Access    Access    `envconfig:"access"`
+	Identity  Identity  `envconfig:"identity"`
 }
 
 type Inventory struct {
@@ -26,8 +26,8 @@ type Recipes struct {
 type Shopping struct {
 	Address string `envconfig:"address" default:"shopping-service:8081"`
 }
-type Access struct {
-	Address string `envconfig:"address" default:"access-service:8081"`
+type Identity struct {
+	Address string `envconfig:"address" default:"identity-service:8081"`
 }
 
 type App struct {
@@ -54,7 +54,6 @@ type MySQL struct {
 
 type AMQP struct {
 	NotificationsQueue string        `envconfig:"notifications_queue" default:"notifications.echo"`
-	AccessQueue        string        `envconfig:"access_queue"        default:"access.echo"`
 	ShoppingQueue      string        `envconfig:"shopping_queue"      default:"shopping.echo"`
 	InventoryQueue     string        `envconfig:"inventory_queue"     default:"inventory.echo"`
 	AuditQueue         string        `envconfig:"audit_queue"         default:"audit.echo"`
@@ -91,14 +90,14 @@ func (c Env) Validate() error {
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
 		c.Inventory.Address == "" || c.Recipes.Address == "" ||
-		c.Shopping.Address == "" || c.Access.Address == "" {
+		c.Shopping.Address == "" || c.Identity.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
 	return nil
 }
 
 func (c AMQP) validateSubscriberQueues() error {
-	for _, queue := range []string{c.AccessQueue, c.NotificationsQueue, c.InventoryQueue, c.AuditQueue, c.ShoppingQueue} {
+	for _, queue := range []string{c.NotificationsQueue, c.InventoryQueue, c.AuditQueue, c.ShoppingQueue} {
 		if queue == "" {
 			return errors.New("subscriber queue names must not be empty")
 		}

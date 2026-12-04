@@ -8,14 +8,10 @@ import (
 	"testing"
 	"uuid"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
-
-	accessevents "access/api/events"
 	auditevents "audit/api/events"
 	shoppingapi "shopping/api/server/internalapi"
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/domain"
-	eventfactory "shopping/internal/shopping/infra/event"
 	handler "shopping/internal/shopping/infra/handlers/internalapi"
 	shoppingdb "shopping/internal/shopping/infra/mysql"
 
@@ -47,21 +43,11 @@ func TestShoppingListOwnershipRenameAndOutbox(t *testing.T) {
 	rows, err := client.QueryContext(ctx, "test.audit", `SELECT payload FROM event_outbox ORDER BY id`)
 	require.NoError(t, err)
 	var actions []string
-	registrations := 0
 	for rows.Next() {
 		var raw []byte
 		require.NoError(t, rows.Scan(&raw))
 		envelope, err := event.Unmarshal(raw)
 		require.NoError(t, err)
-		if envelope.Type() == "ResourceOwnerRegistrationRequested" {
-			var request accessevents.ResourceOwnerRegistrationRequested
-			require.NoError(t, envelope.UnmarshalPayload(&request))
-			require.Equal(t, "shopping_list", request.ResourceType)
-			require.Equal(t, owner.String(), request.OwnerId)
-			require.Equal(t, list.ID().String(), request.ResourceId)
-			registrations++
-			continue
-		}
 		var record auditevents.AuditRecordRequested
 		require.Equal(t, "AuditRecordRequested", envelope.Type())
 		require.NoError(t, envelope.UnmarshalPayload(&record))
@@ -70,8 +56,7 @@ func TestShoppingListOwnershipRenameAndOutbox(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	require.NoError(t, rows.Close())
-	require.Equal(t, 1, registrations)
-	require.Equal(t, []string{"shopping_list.created", "shopping_list.renamed"}, actions)
+	require.Equal(t, []string{"access.owner_registered", "shopping_list.created", "shopping_list.renamed"}, actions)
 }
 
 func TestShoppingListCreationRollbackIncludesOutbox(t *testing.T) {
@@ -111,15 +96,15 @@ func TestShoppingListCreationRollbackIncludesOutbox(t *testing.T) {
 func TestShoppingListViewerCannotModify(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	unit, dispatcher := f.unit, f.dispatcher
 	owner, stranger := uuid.New(), uuid.New()
 	list, err := f.service.CreateList(ctx, owner, "Shared list")
 	require.NoError(t, err)
 	_, err = f.service.CreateManualDemand(ctx, owner, list.ID(), uuid.New(), 5)
 	require.NoError(t, err)
 
-	sharedService := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
-	app.NewAccessCheckingService(sharedService, viewerAccess{userID: stranger, listID: list.ID()})
+	sharedService := f.service
+	app.NewUserCheckingService(sharedService, existingUser{})
+	require.NoError(t, sharedService.Grant(ctx, owner, list.ID(), stranger, domain.Viewer))
 	shared, err := sharedService.GetList(ctx, stranger, list.ID())
 	require.NoError(t, err)
 	require.Equal(t, list.ID(), shared.ID())
@@ -139,26 +124,6 @@ type allowedInventory struct{}
 
 func (allowedInventory) CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return true, nil
-}
-
-type viewerAccess struct {
-	userID uuid.UUID
-	listID uuid.UUID
-}
-
-func (v viewerAccess) CanViewShoppingList(_ context.Context, userID, listID uuid.UUID) (bool, error) {
-	return userID == v.userID && listID == v.listID, nil
-}
-
-func (viewerAccess) CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return false, nil
-}
-
-func (v viewerAccess) ListShoppingLists(_ context.Context, userID uuid.UUID) (sharedaccess.ResourceRoles, error) {
-	if userID == v.userID {
-		return sharedaccess.ResourceRoles{v.listID: "viewer"}, nil
-	}
-	return nil, nil
 }
 
 func TestManualDemandAndPurchase(t *testing.T) {
@@ -228,7 +193,7 @@ func TestManualDemandAndPurchase(t *testing.T) {
 	require.True(t, history[0].Replenished)
 }
 
-func TestListOwnerGRPC(t *testing.T) {
+func TestShoppingListAccessGRPC(t *testing.T) {
 	f := newFixture(t)
 	service := f.service
 	owner, stranger := uuid.New(), uuid.New()
@@ -246,15 +211,23 @@ func TestListOwnerGRPC(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	client := shoppingapi.NewShoppingServiceClient(conn)
-	request := &shoppingapi.IsListOwnerRequest{UserId: owner.String(), ListId: list.String()}
-	result, err := client.IsListOwner(t.Context(), request)
+	request := &shoppingapi.CheckShoppingListAccessRequest{
+		UserId:       owner.String(),
+		ListId:       list.String(),
+		RequiredRole: "owner",
+	}
+	result, err := client.CheckShoppingListAccess(t.Context(), request)
 	require.NoError(t, err)
-	require.True(t, result.GetIsOwner())
+	require.True(t, result.GetAllowed())
 	request.UserId = stranger.String()
-	result, err = client.IsListOwner(t.Context(), request)
+	result, err = client.CheckShoppingListAccess(t.Context(), request)
 	require.NoError(t, err)
-	require.False(t, result.GetIsOwner())
+	require.False(t, result.GetAllowed())
 	request.UserId = "invalid"
-	_, err = client.IsListOwner(t.Context(), request)
+	_, err = client.CheckShoppingListAccess(t.Context(), request)
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
 }
+
+type existingUser struct{}
+
+func (existingUser) UserExists(context.Context, uuid.UUID) (bool, error) { return true, nil }

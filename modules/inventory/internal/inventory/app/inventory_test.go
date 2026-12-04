@@ -6,8 +6,6 @@ import (
 	"testing"
 	"uuid"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
-
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 
@@ -18,26 +16,6 @@ import (
 type failingUnit struct {
 	uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	err error
-}
-
-type inventoryAccessChecker struct {
-	allowed     bool
-	err         error
-	userID      uuid.UUID
-	inventoryID uuid.UUID
-}
-
-func (c *inventoryAccessChecker) CanEditInventory(_ context.Context, userID, inventoryID uuid.UUID) (bool, error) {
-	c.userID, c.inventoryID = userID, inventoryID
-	return c.allowed, c.err
-}
-
-func (c *inventoryAccessChecker) CanViewInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
-	return c.CanEditInventory(ctx, userID, inventoryID)
-}
-
-func (c *inventoryAccessChecker) ListInventories(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error) {
-	return nil, c.err
 }
 
 func (u failingUnit) ExecuteWithRepositoryProvider(_ context.Context, _ func(*mysql.RepositoryProvider) error) error {
@@ -72,15 +50,10 @@ func TestCreateOwnedInventoryReturnsPersistenceError(t *testing.T) {
 	require.ErrorIs(t, err, persistenceErr)
 }
 
-func TestInventoryEditorDenial(t *testing.T) {
-	checker := &inventoryAccessChecker{}
-	service := NewAccessCheckingService(NewService(nil, nil), checker)
-	actorID, inventoryID := uuid.New(), uuid.New()
-
-	allowed, err := service.CanEditInventory(t.Context(), actorID, inventoryID)
-
-	require.NoError(t, err)
+func TestInventoryAccessPersistenceError(t *testing.T) {
+	expected := errors.New("transaction failed")
+	service := NewService(failingUnit{err: expected}, nil)
+	allowed, err := service.CanEditInventory(t.Context(), uuid.New(), uuid.New())
+	require.ErrorIs(t, err, expected)
 	require.False(t, allowed)
-	require.Equal(t, actorID, checker.userID)
-	require.Equal(t, inventoryID, checker.inventoryID)
 }

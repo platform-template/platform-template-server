@@ -7,8 +7,6 @@ import (
 	"time"
 	"uuid"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
-
 	recipesevents "recipes/api/events"
 	"recipes/internal/recipes/domain"
 	"recipes/internal/recipes/infra/mysql"
@@ -45,14 +43,11 @@ func (s *Service) CreateRecipe(ctx context.Context, ownerID uuid.UUID, data doma
 		if err := p.Recipe(ctx).Create(recipe); err != nil {
 			return err
 		}
-		if err := p.RecipeOwnership(ctx).Create(data.ID, ownerID); err != nil {
+		if err := s.createOwner(ctx, p, data.ID, ownerID); err != nil {
 			return err
 		}
 		if s.dispatcherFactory == nil {
 			return errors.New("recipe event dispatcher is not configured")
-		}
-		if err := s.requestOwnerRegistration(ctx, data.ID, ownerID); err != nil {
-			return err
 		}
 		return s.dispatch(ctx, &recipesevents.RecipeCreated{
 			RecipeId: data.ID.String(), ActorId: ownerID.String(), Name: data.Name,
@@ -65,11 +60,11 @@ func (s *Service) CreateRecipe(ctx context.Context, ownerID uuid.UUID, data doma
 }
 
 func (s *Service) GetRecipe(ctx context.Context, ownerID, recipeID uuid.UUID) (*domain.Recipe, error) {
-	if err := s.checkRecipeAccess(ctx, ownerID, recipeID, false); err != nil {
-		return nil, err
-	}
 	var recipe *domain.Recipe
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireRecipeAccess(ctx, p, ownerID, recipeID, domain.Viewer); err != nil {
+			return err
+		}
 		var err error
 		recipe, err = p.Recipe(ctx).GetByID(recipeID)
 		if err != nil {
@@ -97,41 +92,35 @@ func (s *Service) ListRecipes(
 
 func (s *Service) ListRecipesWithRoles(
 	ctx context.Context,
-	ownerID uuid.UUID,
+	userID uuid.UUID,
 	filter domain.RecipeFilter,
-) ([]*domain.Recipe, sharedaccess.ResourceRoles, error) {
-	if ownerID == uuid.Nil() || filter.Limit < 0 || filter.Limit > 100 || filter.Offset < 0 {
+) ([]*domain.Recipe, map[uuid.UUID]string, error) {
+	if userID == uuid.Nil() || filter.Limit < 0 || filter.Limit > 100 || filter.Offset < 0 {
 		return nil, nil, domain.ErrInvalidRecipe
 	}
 	if filter.Limit == 0 {
 		filter.Limit = 20
 	}
-	var roles sharedaccess.ResourceRoles
-	if s.access != nil {
-		var err error
-		roles, err = s.access.ListRecipes(ctx, ownerID)
-		if err != nil {
-			return nil, nil, fmt.Errorf("list recipe access: %w", err)
-		}
-	}
-	var recipes []*domain.Recipe
+	roles := make(map[uuid.UUID]string)
+	recipes := make([]*domain.Recipe, 0)
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		var err error
-		if s.access != nil {
-			recipes, err = p.Recipe(ctx).ListByIDs(roles.IDs(), filter)
-		} else {
-			recipes, err = p.Recipe(ctx).ListByOwner(ownerID, filter)
+		grants, err := p.Grant(ctx).ListByUser(userID)
+		if err != nil {
+			return err
 		}
+		ids := make([]uuid.UUID, 0, len(grants))
+		for _, grant := range grants {
+			ids = append(ids, grant.ResourceID())
+			roles[grant.ResourceID()] = string(grant.Role())
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		recipes, err = p.Recipe(ctx).ListByIDs(ids, filter)
 		return err
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("list recipes: %w", err)
-	}
-	if s.access == nil {
-		roles = make(sharedaccess.ResourceRoles, len(recipes))
-		for _, recipe := range recipes {
-			roles[recipe.Data().ID] = "owner"
-		}
 	}
 	return recipes, roles, nil
 }
@@ -142,13 +131,21 @@ func (s *Service) ReviseRecipe(ctx context.Context, ownerID, recipeID uuid.UUID,
 	if err != nil {
 		return err
 	}
+	allowed, err := s.Check(ctx, ownerID, recipeID, domain.Editor)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return domain.ErrRecipeNotFound
+	}
 	if err := s.validateProducts(ctx, candidate.Data().Ingredients); err != nil {
 		return err
 	}
-	if err := s.checkRecipeAccess(ctx, ownerID, recipeID, true); err != nil {
-		return err
-	}
+
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireRecipeAccess(ctx, p, ownerID, recipeID, domain.Editor); err != nil {
+			return err
+		}
 		current, err := p.Recipe(ctx).GetByID(recipeID)
 		if err != nil {
 			return err
@@ -182,10 +179,10 @@ func (s *Service) ReviseRecipe(ctx context.Context, ownerID, recipeID uuid.UUID,
 }
 
 func (s *Service) ArchiveRecipe(ctx context.Context, ownerID, recipeID uuid.UUID) error {
-	if err := s.checkRecipeAccess(ctx, ownerID, recipeID, true); err != nil {
-		return err
-	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireRecipeAccess(ctx, p, ownerID, recipeID, domain.Editor); err != nil {
+			return err
+		}
 		recipe, err := p.Recipe(ctx).GetByID(recipeID)
 		if err != nil {
 			return err
@@ -215,37 +212,21 @@ func (s *Service) ArchiveRecipe(ctx context.Context, ownerID, recipeID uuid.UUID
 	return nil
 }
 
-func (s *Service) checkRecipeAccess(ctx context.Context, userID, recipeID uuid.UUID, edit bool) error {
-	if userID == uuid.Nil() || recipeID == uuid.Nil() {
+func requireRecipeAccess(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	userID, recipeID uuid.UUID,
+	role domain.Role,
+) error {
+	grants, err := lockMembers(ctx, p, recipeID)
+	if errors.Is(err, domain.ErrAccessDenied) {
 		return domain.ErrRecipeNotFound
 	}
-	if s.access == nil {
-		// Local ownership is only used by services constructed without Access
-		// (legacy persistence tests). Runtime always configures Access.
-		return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-			allowed, err := p.RecipeOwnership(ctx).IsOwner(recipeID, userID)
-			if err != nil {
-				return err
-			}
-			if !allowed {
-				return domain.ErrRecipeNotFound
-			}
-			return nil
-		})
-	}
-	var (
-		allowed bool
-		err     error
-	)
-	if edit {
-		allowed, err = s.access.CanEditRecipe(ctx, userID, recipeID)
-	} else {
-		allowed, err = s.access.CanViewRecipe(ctx, userID, recipeID)
-	}
 	if err != nil {
-		return fmt.Errorf("check recipe access: %w", err)
+		return err
 	}
-	if !allowed {
+	actor, _, _ := findGrants(grants, userID, uuid.Nil())
+	if actor == nil || !actor.Role().Allows(role) {
 		return domain.ErrRecipeNotFound
 	}
 	return nil

@@ -2,32 +2,36 @@ package shopping
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"mealplanner/internal/mealplanner/domain"
 	"uuid"
 
 	shoppingapi "shopping/api/server/internalapi"
 )
 
-var ErrListNotAccessible = errors.New("shopping list not accessible")
+var ErrListNotAccessible = domain.ErrResourceAccessDenied
 
 type Client struct {
 	api shoppingapi.ShoppingServiceClient
 }
 
 func NewClient(api shoppingapi.ShoppingServiceClient) *Client { return &Client{api: api} }
-func (c *Client) CheckOwner(ctx context.Context, userID, listID uuid.UUID) error {
+func (c *Client) CheckEditor(ctx context.Context, userID, listID uuid.UUID) error {
 	if userID == uuid.Nil() || listID == uuid.Nil() {
 		return ErrListNotAccessible
 	}
-	response, err := c.api.IsListOwner(
+	response, err := c.api.CheckShoppingListAccess(
 		ctx,
-		&shoppingapi.IsListOwnerRequest{UserId: userID.String(), ListId: listID.String()},
+		&shoppingapi.CheckShoppingListAccessRequest{
+			UserId:       userID.String(),
+			ListId:       listID.String(),
+			RequiredRole: "editor",
+		},
 	)
 	if err != nil {
 		return fmt.Errorf("check shopping list ownership: %w", err)
 	}
-	if response == nil || !response.GetIsOwner() {
+	if response == nil || !response.GetAllowed() {
 		return ErrListNotAccessible
 	}
 	return nil

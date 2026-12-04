@@ -3,6 +3,7 @@ package mysql_tests
 import (
 	"context"
 	"errors"
+	"inventory/internal/inventory/app"
 	"sync"
 	"testing"
 	"uuid"
@@ -16,14 +17,14 @@ import (
 func TestPartialAllocationAndRollback(t *testing.T) {
 	service, unit := newOutboxService(t)
 	ctx := t.Context()
-	first, err := service.CreateInventory(ctx, "First allocation inventory")
+	first, err := service.CreateOwnedInventory(ctx, uuid.New(), "First allocation inventory")
 	require.NoError(t, err)
-	second, err := service.CreateInventory(ctx, "Second allocation inventory")
+	second, err := service.CreateOwnedInventory(ctx, uuid.New(), "Second allocation inventory")
 	require.NoError(t, err)
 	product, err := service.CreateProduct(ctx, "Allocation test product", domain.Unit("g"))
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, first.ID(), product.ID(), 3))
-	require.NoError(t, service.AddStock(ctx, second.ID(), product.ID(), 2))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), first.ID(), product.ID(), 3))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), second.ID(), product.ID(), 2))
 	operation := uuid.New()
 	inventories := []uuid.UUID{first.ID(), second.ID()}
 	required := []domain.ReservationItem{{ProductID: product.ID(), Quantity: 8}}
@@ -54,10 +55,10 @@ func TestPartialAllocationAndRollback(t *testing.T) {
 		execute(operation, []domain.ReservationItem{{ProductID: product.ID(), Quantity: 7}}),
 		domain.ErrAllocationConflict,
 	)
-	stockA, err := service.GetStock(ctx, first.ID(), product.ID())
+	stockA, err := service.GetStock(app.WithTrustedInternal(ctx), first.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stockA.ReservedQuantity)
-	stockB, err := service.GetStock(ctx, second.ID(), product.ID())
+	stockB, err := service.GetStock(app.WithTrustedInternal(ctx), second.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 2, stockB.ReservedQuantity)
 	failure := errors.New("rollback")
@@ -81,11 +82,11 @@ func TestPartialAllocationAndRollback(t *testing.T) {
 func TestConcurrentAllocationDoesNotOverreserve(t *testing.T) {
 	service, unit := newOutboxService(t)
 	ctx := t.Context()
-	first, err := service.CreateInventory(ctx, "Allocation fixture")
+	first, err := service.CreateOwnedInventory(ctx, uuid.New(), "Allocation fixture")
 	require.NoError(t, err)
 	concurrentProduct, err := service.CreateProduct(ctx, "Concurrent allocation product", domain.Unit("g"))
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, first.ID(), concurrentProduct.ID(), 5))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), first.ID(), concurrentProduct.ID(), 5))
 	start := make(chan struct{})
 	outcomes := make(chan domain.AllocationResult, 2)
 	failures := make(chan error, 2)
@@ -134,14 +135,14 @@ func TestConcurrentAllocationDoesNotOverreserve(t *testing.T) {
 func TestAllocationCancellationAndRollback(t *testing.T) {
 	service, unit := newOutboxService(t)
 	ctx := t.Context()
-	first, err := service.CreateInventory(ctx, "First allocation inventory")
+	first, err := service.CreateOwnedInventory(ctx, uuid.New(), "First allocation inventory")
 	require.NoError(t, err)
-	second, err := service.CreateInventory(ctx, "Second allocation inventory")
+	second, err := service.CreateOwnedInventory(ctx, uuid.New(), "Second allocation inventory")
 	require.NoError(t, err)
 	product, err := service.CreateProduct(ctx, "Allocation test product", domain.Unit("g"))
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, first.ID(), product.ID(), 3))
-	require.NoError(t, service.AddStock(ctx, second.ID(), product.ID(), 2))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), first.ID(), product.ID(), 3))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), second.ID(), product.ID(), 2))
 	operation := uuid.New()
 	inventories := []uuid.UUID{first.ID(), second.ID()}
 	required := []domain.ReservationItem{{ProductID: product.ID(), Quantity: 8}}
@@ -181,7 +182,7 @@ func TestAllocationCancellationAndRollback(t *testing.T) {
 	})
 	stopCancel()
 	require.ErrorIs(t, err, failure)
-	stockA, err := service.GetStock(ctx, first.ID(), product.ID())
+	stockA, err := service.GetStock(app.WithTrustedInternal(ctx), first.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stockA.ReservedQuantity)
 	changed, err := cancel(operation)
@@ -190,10 +191,10 @@ func TestAllocationCancellationAndRollback(t *testing.T) {
 	changed, err = cancel(operation)
 	require.NoError(t, err)
 	require.False(t, changed)
-	stockA, err = service.GetStock(ctx, first.ID(), product.ID())
+	stockA, err = service.GetStock(app.WithTrustedInternal(ctx), first.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, stockA.ReservedQuantity)
-	stockB, err := service.GetStock(ctx, second.ID(), product.ID())
+	stockB, err := service.GetStock(app.WithTrustedInternal(ctx), second.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, stockB.ReservedQuantity)
 	require.ErrorIs(t, execute(operation, required), domain.ErrAllocationCancelled)
@@ -210,11 +211,11 @@ func TestAllocationCancellationAndRollback(t *testing.T) {
 func TestConcurrentCancellationAndAllocation(t *testing.T) {
 	service, unit := newOutboxService(t)
 	ctx := t.Context()
-	first, err := service.CreateInventory(ctx, "Allocation fixture")
+	first, err := service.CreateOwnedInventory(ctx, uuid.New(), "Allocation fixture")
 	require.NoError(t, err)
 	raceProduct, err := service.CreateProduct(ctx, "Cancellation race product", domain.Unit("g"))
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, first.ID(), raceProduct.ID(), 5))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), first.ID(), raceProduct.ID(), 5))
 	raceID := uuid.New()
 	gate := make(chan struct{})
 	raceErrors := make(chan error, 2)
@@ -247,7 +248,7 @@ func TestConcurrentCancellationAndAllocation(t *testing.T) {
 	for err := range raceErrors {
 		require.NoError(t, err)
 	}
-	raceStock, err := service.GetStock(ctx, first.ID(), raceProduct.ID())
+	raceStock, err := service.GetStock(app.WithTrustedInternal(ctx), first.ID(), raceProduct.ID())
 	require.NoError(t, err)
 	require.Zero(t, raceStock.ReservedQuantity)
 }
@@ -255,9 +256,9 @@ func TestConcurrentCancellationAndAllocation(t *testing.T) {
 func TestCancellationCannotReleasePartlyConsumedAllocation(t *testing.T) {
 	service, unit := newOutboxService(t)
 	ctx := t.Context()
-	first, err := service.CreateInventory(ctx, "First allocation inventory")
+	first, err := service.CreateOwnedInventory(ctx, uuid.New(), "First allocation inventory")
 	require.NoError(t, err)
-	second, err := service.CreateInventory(ctx, "Second allocation inventory")
+	second, err := service.CreateOwnedInventory(ctx, uuid.New(), "Second allocation inventory")
 	require.NoError(t, err)
 	inventories := []uuid.UUID{first.ID(), second.ID()}
 	var result domain.AllocationResult
@@ -284,8 +285,8 @@ func TestCancellationCannotReleasePartlyConsumedAllocation(t *testing.T) {
 	}
 	consumedProduct, err := service.CreateProduct(ctx, "Partly consumed allocation", domain.Unit("g"))
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, first.ID(), consumedProduct.ID(), 2))
-	require.NoError(t, service.AddStock(ctx, second.ID(), consumedProduct.ID(), 2))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), first.ID(), consumedProduct.ID(), 2))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), second.ID(), consumedProduct.ID(), 2))
 	consumedID := uuid.New()
 	require.NoError(t, execute(consumedID, []domain.ReservationItem{{ProductID: consumedProduct.ID(), Quantity: 4}}))
 	require.Len(t, result.Lines, 2)
@@ -294,7 +295,7 @@ func TestCancellationCannotReleasePartlyConsumedAllocation(t *testing.T) {
 	require.NoError(t, service.Consume(ctx, consumedLine.InventoryID, consumedLine.ReservationID))
 	_, err = cancel(consumedID)
 	require.ErrorIs(t, err, domain.ErrReservationConsumed)
-	stillReserved, err := service.GetStock(ctx, otherLine.InventoryID, consumedProduct.ID())
+	stillReserved, err := service.GetStock(app.WithTrustedInternal(ctx), otherLine.InventoryID, consumedProduct.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 2, stillReserved.ReservedQuantity)
 }
@@ -302,9 +303,9 @@ func TestCancellationCannotReleasePartlyConsumedAllocation(t *testing.T) {
 func TestAllocationCompletionIsIdempotent(t *testing.T) {
 	service, unit := newOutboxService(t)
 	ctx := t.Context()
-	first, err := service.CreateInventory(ctx, "First allocation inventory")
+	first, err := service.CreateOwnedInventory(ctx, uuid.New(), "First allocation inventory")
 	require.NoError(t, err)
-	second, err := service.CreateInventory(ctx, "Second allocation inventory")
+	second, err := service.CreateOwnedInventory(ctx, uuid.New(), "Second allocation inventory")
 	require.NoError(t, err)
 	inventories := []uuid.UUID{first.ID(), second.ID()}
 	var result domain.AllocationResult
@@ -331,8 +332,8 @@ func TestAllocationCompletionIsIdempotent(t *testing.T) {
 	}
 	completedProduct, err := service.CreateProduct(ctx, "Completed meal allocation", domain.Unit("g"))
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, first.ID(), completedProduct.ID(), 2))
-	require.NoError(t, service.AddStock(ctx, second.ID(), completedProduct.ID(), 2))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), first.ID(), completedProduct.ID(), 2))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), second.ID(), completedProduct.ID(), 2))
 	completedID := uuid.New()
 	require.NoError(t, execute(completedID, []domain.ReservationItem{{ProductID: completedProduct.ID(), Quantity: 4}}))
 	require.Len(t, result.Lines, 2)
@@ -354,7 +355,7 @@ func TestAllocationCompletionIsIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, changed)
 	for _, inventoryID := range inventories {
-		stock, err := service.GetStock(ctx, inventoryID, completedProduct.ID())
+		stock, err := service.GetStock(app.WithTrustedInternal(ctx), inventoryID, completedProduct.ID())
 		require.NoError(t, err)
 		require.Zero(t, stock.Quantity)
 		require.Zero(t, stock.ReservedQuantity)

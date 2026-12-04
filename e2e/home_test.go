@@ -64,8 +64,8 @@ func TestHomeResourceAccess(t *testing.T) {
 	require.Empty(t, initial.Resources)
 	require.Zero(t, initial.UnreadCount)
 
-	c.grantModules(ctx, t, admin, owner, "inventory", "access")
-	c.grantModules(ctx, t, admin, member, "inventory", "access")
+	c.grantModules(ctx, t, admin, owner, "inventory")
+	c.grantModules(ctx, t, admin, member, "inventory")
 	shared := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Общий холодос"})
 	private := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Личный холодос"})
 	require.NotEqual(t, private, shared)
@@ -98,7 +98,7 @@ func TestHomeResourceAccess(t *testing.T) {
 	c.expect(ctx, t, member, http.MethodPatch,
 		notificationsPath+"/"+notifications.Notifications[0].ID+"/read", nil, 204)
 	require.Zero(t, getHome(member).UnreadCount)
-	c.expect(ctx, t, owner, http.MethodPut, accessPath+"/inventory/"+shared+"/members/"+member.id,
+	c.expect(ctx, t, owner, http.MethodPut, inventoriesPath+"/"+shared+"/members/"+member.id,
 		map[string]string{"role": "editor"}, 204)
 	require.Equal(t, "editor", getHome(member).Resources[0].Role)
 	c.expect(ctx, t, owner, http.MethodPatch, inventoriesPath+"/"+shared,
@@ -119,7 +119,7 @@ func TestHomeResourceAccess(t *testing.T) {
 		require.NotEqual(t, shared, resource.ID)
 		require.NotEqual(t, private, resource.ID)
 	}
-	c.expect(ctx, t, owner, http.MethodDelete, accessPath+"/inventory/"+shared+"/members/"+member.id, nil, 204)
+	c.expect(ctx, t, owner, http.MethodDelete, inventoriesPath+"/"+shared+"/members/"+member.id, nil, 204)
 	require.Empty(t, getHome(member).Resources)
 	c.expect(ctx, t, admin, http.MethodDelete, grantPath+"/"+member.id+"/inventory", nil, 204)
 	require.Empty(t, getHome(member).Navigation)

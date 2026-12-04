@@ -6,7 +6,6 @@ import (
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"mealplanner/internal/mealplanner/infra/mysql"
@@ -22,21 +21,19 @@ type DispatcherFactory interface {
 	NewDispatcher(ctx context.Context) domainevent.Dispatcher
 }
 
-type MealPlanAccessChecker interface {
-	CanViewMealPlan(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	CanEditMealPlan(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListMealPlans(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
+type UserDirectory interface {
+	UserExists(context.Context, uuid.UUID) (bool, error)
 }
 
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	planning          *PlanningDependencies
-	planAccess        MealPlanAccessChecker
+	users             UserDirectory
 }
 
-func NewAccessCheckingService(svc *Service, access MealPlanAccessChecker) *Service {
-	svc.planAccess = access
+func NewUserCheckingService(svc *Service, users UserDirectory) *Service {
+	svc.users = users
 	return svc
 }
 

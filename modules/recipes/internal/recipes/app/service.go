@@ -6,7 +6,6 @@ import (
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"recipes/internal/recipes/infra/mysql"
@@ -20,22 +19,11 @@ type Catalog interface {
 	ValidateProduct(context.Context, uuid.UUID) error
 }
 
-type RecipeAccessChecker interface {
-	CanViewRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	CanEditRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListRecipes(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
-}
-
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	catalog           Catalog
-	access            RecipeAccessChecker
-}
-
-func NewAccessCheckingService(svc *Service, access RecipeAccessChecker) *Service {
-	svc.access = access
-	return svc
+	users             UserDirectory
 }
 
 func NewService(
@@ -48,4 +36,13 @@ func NewService(
 		dispatcherFactory: dispatcherFactory,
 		catalog:           catalog,
 	}
+}
+
+type UserDirectory interface {
+	UserExists(context.Context, uuid.UUID) (bool, error)
+}
+
+func NewUserCheckingService(svc *Service, users UserDirectory) *Service {
+	svc.users = users
+	return svc
 }

@@ -13,7 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-var ErrInventoryNotAccessible = errors.New("inventory not accessible")
+var ErrInventoryNotAccessible = domain.ErrResourceAccessDenied
 
 type Client struct {
 	api inventoryapi.InventoryServiceClient
@@ -21,8 +21,8 @@ type Client struct {
 
 func NewClient(api inventoryapi.InventoryServiceClient) *Client { return &Client{api: api} }
 
-// CheckOwners fails closed if any chosen inventory is inaccessible or cannot be checked.
-func (c *Client) CheckOwners(ctx context.Context, userID uuid.UUID, inventories []uuid.UUID) error {
+// CheckEditors fails closed if any chosen inventory is inaccessible or cannot be checked.
+func (c *Client) CheckEditors(ctx context.Context, userID uuid.UUID, inventories []uuid.UUID) error {
 	if userID == uuid.Nil() || len(inventories) == 0 {
 		return ErrInventoryNotAccessible
 	}
@@ -30,14 +30,18 @@ func (c *Client) CheckOwners(ctx context.Context, userID uuid.UUID, inventories 
 		if inventoryID == uuid.Nil() {
 			return ErrInventoryNotAccessible
 		}
-		result, err := c.api.IsInventoryOwner(
+		result, err := c.api.CheckInventoryAccess(
 			ctx,
-			&inventoryapi.IsInventoryOwnerRequest{UserId: userID.String(), InventoryId: inventoryID.String()},
+			&inventoryapi.CheckInventoryAccessRequest{
+				UserId:       userID.String(),
+				InventoryId:  inventoryID.String(),
+				RequiredRole: "editor",
+			},
 		)
 		if err != nil {
 			return fmt.Errorf("check inventory ownership: %w", err)
 		}
-		if result == nil || !result.GetIsOwner() {
+		if result == nil || !result.GetAllowed() {
 			return ErrInventoryNotAccessible
 		}
 	}

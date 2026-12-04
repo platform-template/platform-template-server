@@ -9,10 +9,10 @@
 
 ## Контракты
 
-- HTTP: `/api/public/v1/meal-plans`, вложенные `items`, `completion` и `cancellation`.
-- Входящего gRPC API нет; сервис использует gRPC-клиентов Access, Inventory и Recipes.
+- HTTP: `/api/public/v1/meal-plans`, вложенные `items`, `completion`, `cancellation` и `members`.
+- Входящего gRPC API нет; сервис использует gRPC-клиентов Identity, Inventory, Recipes и Shopping.
 - Входящие события: результаты распределения, отмены, списания, пополнения из Inventory и подтверждение отмены дефицитов из Shopping.
-- Исходящие события: `MealPlanningRequested`, `MealCancellationRequested`, `MealCompletionRequested`, запросы аудита, уведомлений и регистрации владельца.
+- Исходящие события: `MealPlanningRequested`, `MealCancellationRequested`, `MealCompletionRequested`, запросы аудита и уведомлений.
 
 Контракты HTTP и событий описаны в `api/`. Публичные маршруты проходят через Gateway; внутренние вызовы выполняются в доверенной сети.
 
@@ -77,7 +77,7 @@ mise run //modules/mealplanner:generate-migration "Описание"
 mise run //modules/mealplanner:build
 ```
 
-Сборка генерирует контракты и создаёт Linux-бинарник в `dist/mealplanner`. Исторические миграции не переписываются; новые изменения схемы оформляются отдельными миграциями.
+Сборка генерирует контракты и создаёт Linux-бинарник в `dist/mealplanner`. Первый владелец и план создаются атомарно; роли хранятся в `meal_plan_members`. Схема ACL рассчитана на новую базу без переноса старых прав. Не применяйте её поверх прежних данных без отдельного плана миграции.
 
 ## Проверки
 

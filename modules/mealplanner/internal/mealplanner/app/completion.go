@@ -17,11 +17,8 @@ func (s *Service) CompleteItem(ctx context.Context, actor, planID, itemID uuid.U
 	if err := validateItemOperation(actor, planID, itemID); err != nil {
 		return err
 	}
-	if err := s.checkMealPlanAccess(ctx, actor, planID, true); err != nil {
-		return err
-	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := s.getPlan(ctx, p, actor, planID)
+		plan, err := s.getPlan(ctx, p, actor, planID, domain.Editor)
 		if err != nil {
 			return err
 		}

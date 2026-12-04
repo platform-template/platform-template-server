@@ -29,6 +29,9 @@ func (s *Service) ReviseItem(
 		return err
 	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if _, err := s.getPlan(ctx, p, actor, input.PlanID, domain.Editor); err != nil {
+			return err
+		}
 		item, version, err := p.Item(ctx).Get(input.PlanID, itemID)
 		if err != nil {
 			return err

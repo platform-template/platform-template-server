@@ -19,7 +19,7 @@ func TestResourceListsBeyondHomePreview(t *testing.T) {
 	admin := adminUser(ctx, t)
 	owner := createSystemUser(ctx, t, "Owner")
 	member := createSystemUser(ctx, t, "Member")
-	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping", "access")
+	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
 	c.grantModules(ctx, t, admin, member, "inventory", "mealplanner", "shopping")
 	type resource struct {
 		ID   string
@@ -76,7 +76,7 @@ func TestResourceListsBeyondHomePreview(t *testing.T) {
 			require.True(t, found, "missing navigation for %s", tc.module)
 			outside := actual[21]
 			c.expect(ctx, t, member, http.MethodGet, tc.path+"/"+outside.ID, nil, 200)
-			memberPath := accessPath + "/" + tc.kind + "/" + outside.ID + "/members/" + member.id
+			memberPath := resourcePath(tc.kind) + "/" + outside.ID + "/members/" + member.id
 			c.expect(ctx, t, owner, http.MethodDelete, memberPath, nil, 204)
 			var remaining []resource
 			for _, item := range shared {

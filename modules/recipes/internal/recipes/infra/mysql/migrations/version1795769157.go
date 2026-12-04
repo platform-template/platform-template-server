@@ -47,11 +47,15 @@ func (v *version1795769157) Up(ctx context.Context) error {
 			CHECK (quantity > 0),
 			CONSTRAINT recipe_ingredients_recipe_fk FOREIGN KEY (recipe_id) REFERENCES recipes(id)
 		) ENGINE=InnoDB`,
-		`CREATE TABLE IF NOT EXISTS recipe_owners (
-			recipe_id BINARY(16) NOT NULL PRIMARY KEY,
+		`CREATE TABLE IF NOT EXISTS recipe_members (
+			recipe_id BINARY(16) NOT NULL,
 			user_id BINARY(16) NOT NULL,
-			KEY recipe_owners_user (user_id, recipe_id),
-			CONSTRAINT recipe_owners_recipe_fk FOREIGN KEY (recipe_id) REFERENCES recipes(id)
+			role ENUM('owner','editor','viewer') NOT NULL,
+			granted_by BINARY(16) NOT NULL,
+			granted_at DATETIME(6) NOT NULL,
+			PRIMARY KEY (recipe_id, user_id),
+			KEY recipe_members_user (user_id, recipe_id),
+			CONSTRAINT recipe_members_recipe_fk FOREIGN KEY (recipe_id) REFERENCES recipes(id)
 		) ENGINE=InnoDB`,
 	}
 	for _, statement := range statements {

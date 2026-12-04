@@ -15,7 +15,7 @@ import (
 func TestConcurrentPurchaseAttribution(t *testing.T) {
 	service, unit := newOutboxService(t)
 	ctx := t.Context()
-	inventory, err := service.CreateInventory(ctx, "Холодос для рейда")
+	inventory, err := service.CreateOwnedInventory(ctx, uuid.New(), "Холодос для рейда")
 	require.NoError(t, err)
 	product, err := service.CreateProduct(ctx, "Гречка "+uuid.New().String(), domain.Unit("g"))
 	require.NoError(t, err)
@@ -28,7 +28,7 @@ func TestConcurrentPurchaseAttribution(t *testing.T) {
 		ShoppingListID: request.ShoppingListID, PlanID: request.PlanID, ItemID: request.ItemID,
 		Revision: request.Revision, DemandID: uuid.New(),
 	}
-	require.NoError(t, service.AddStock(ctx, inventory.ID(), product.ID(), 600))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID(), 600))
 	require.NoError(t, service.AllocateMeal(ctx, request))
 
 	first, second := uuid.New(), uuid.New()
@@ -59,7 +59,7 @@ func TestConcurrentPurchaseAttribution(t *testing.T) {
 	for range operations {
 		require.NoError(t, <-results)
 	}
-	stock, err := service.GetStock(ctx, inventory.ID(), product.ID())
+	stock, err := service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 1050, stock.Quantity)
 	require.EqualValues(t, 1000, stock.ReservedQuantity)

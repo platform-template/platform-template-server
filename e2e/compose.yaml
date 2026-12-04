@@ -67,7 +67,6 @@ services:
       - ../modules/recipes/docker/mysql/init.sql:/docker-entrypoint-initdb.d/05-recipes.sql:ro
       - ../modules/mealplanner/docker/mysql/init.sql:/docker-entrypoint-initdb.d/06-mealplanner.sql:ro
       - ../modules/shopping/docker/mysql/init.sql:/docker-entrypoint-initdb.d/07-shopping.sql:ro
-      - ../modules/access/docker/mysql/init.sql:/docker-entrypoint-initdb.d/08-access.sql:ro
       - ../modules/audit/docker/mysql/init.sql:/docker-entrypoint-initdb.d/09-audit.sql:ro
       - ../modules/notifications/docker/mysql/init.sql:/docker-entrypoint-initdb.d/10-notifications.sql:ro
       - ../modules/subscription/docker/mysql/init.sql:/docker-entrypoint-initdb.d/12-subscription.sql:ro
@@ -259,36 +258,6 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  access-service:
-    <<: *service
-    image: distributed-programming-access:e2e
-    command: [service]
-    environment:
-      ACCESS_MYSQL_ADDRESS: mysql:3306
-      ACCESS_APP_GRACE_TIMEOUT: 2s
-      ACCESS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-    depends_on:
-      mysql:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-
-  access-message-handler:
-    <<: *service
-    image: distributed-programming-access:e2e
-    command: [message-handler]
-    environment:
-      ACCESS_MYSQL_ADDRESS: mysql:3306
-      ACCESS_APP_GRACE_TIMEOUT: 2s
-      ACCESS_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-    depends_on:
-      access-service:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-
   audit-service:
     <<: *service
     image: distributed-programming-audit:e2e
@@ -416,8 +385,6 @@ services:
       - ../modules/recipes/config/gateway/routes.yaml:/config/recipes-routes.yaml:ro
       - ../modules/mealplanner/config/gateway/routes.yaml:/config/mealplanner-routes.yaml:ro
       - ../modules/shopping/config/gateway/routes.yaml:/config/shopping-routes.yaml:ro
-      - ../modules/access/config/gateway/interceptor.yaml:/config/access-interceptor.yaml:ro
-      - ../modules/access/config/gateway/routes.yaml:/config/access-routes.yaml:ro
       - ../modules/audit/config/gateway/routes.yaml:/config/audit-routes.yaml:ro
       - ../modules/notifications/config/gateway/routes.yaml:/config/notifications-routes.yaml:ro
       - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
@@ -440,8 +407,6 @@ services:
       mealplanner-service:
         condition: service_healthy
       shopping-service:
-        condition: service_healthy
-      access-service:
         condition: service_healthy
       audit-service:
         condition: service_healthy

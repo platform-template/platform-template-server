@@ -1,18 +1,12 @@
 package main
 
 import (
-	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
-
-	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/urfave/cli/v3"
-	grpcclient "google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
 	"github.com/distributed-programming-2026/lib/runtime/http"
@@ -20,7 +14,6 @@ import (
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/config"
 	eventinfra "inventory/internal/inventory/infra/event"
-	accessclient "inventory/internal/inventory/infra/grpc/access"
 )
 
 func (a *application) messageHandlerCmd() *cli.Command {
@@ -49,22 +42,7 @@ func messageHandler(ctx context.Context, logger *slog.Logger, conf config.Env) (
 	if err != nil {
 		return err
 	}
-	accessAddress := conf.Access.Address
-	if accessAddress == "" {
-		accessAddress = "access-service:8081"
-	}
-	accessConn, err := runtimegrpc.NewClient(
-		accessAddress,
-		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
-	)
-	if err != nil {
-		return fmt.Errorf("create access client: %w", err)
-	}
-	defer func() { err = errors.Join(err, accessConn.Close()) }()
-	svc := app.NewAccessCheckingService(
-		app.NewService(db.unit, eventinfra.NewDispatcherFactory(appID, dispatcher)),
-		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
-	)
+	svc := app.NewService(db.unit, eventinfra.NewDispatcherFactory(appID, dispatcher))
 	handler, err := newMessageHandler(logger, conf, db, svc)
 	if err != nil {
 		return err

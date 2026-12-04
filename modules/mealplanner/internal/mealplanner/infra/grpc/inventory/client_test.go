@@ -22,13 +22,15 @@ type ownershipServer struct {
 	owner, allowed string
 }
 
-func (s ownershipServer) IsInventoryOwner(
+func (s ownershipServer) CheckInventoryAccess(
 	_ context.Context,
-	req *inventoryapi.IsInventoryOwnerRequest,
-) (*inventoryapi.IsInventoryOwnerResponse, error) {
-	return &inventoryapi.IsInventoryOwnerResponse{IsOwner: req.UserId == s.owner && req.InventoryId == s.allowed}, nil
+	req *inventoryapi.CheckInventoryAccessRequest,
+) (*inventoryapi.CheckInventoryAccessResponse, error) {
+	return &inventoryapi.CheckInventoryAccessResponse{
+		Allowed: req.UserId == s.owner && req.InventoryId == s.allowed && req.RequiredRole == "editor",
+	}, nil
 }
-func TestCheckOwnersOverGRPC(t *testing.T) {
+func TestCheckEditorsOverGRPC(t *testing.T) {
 	owner, inventoryID := uuid.New(), uuid.New()
 	listener := bufconn.Listen(1024 * 1024)
 	server := grpc.NewServer()
@@ -46,16 +48,20 @@ func TestCheckOwnersOverGRPC(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	client := NewClient(inventoryapi.NewInventoryServiceClient(conn))
-	require.NoError(t, client.CheckOwners(t.Context(), owner, []uuid.UUID{inventoryID}))
+	require.NoError(t, client.CheckEditors(t.Context(), owner, []uuid.UUID{inventoryID}))
 	require.ErrorIs(
 		t,
-		client.CheckOwners(t.Context(), owner, []uuid.UUID{inventoryID, uuid.New()}),
+		client.CheckEditors(t.Context(), owner, []uuid.UUID{inventoryID, uuid.New()}),
 		ErrInventoryNotAccessible,
 	)
-	require.ErrorIs(t, client.CheckOwners(t.Context(), uuid.New(), []uuid.UUID{inventoryID}), ErrInventoryNotAccessible)
-	require.ErrorIs(t, client.CheckOwners(t.Context(), owner, nil), ErrInventoryNotAccessible)
+	require.ErrorIs(
+		t,
+		client.CheckEditors(t.Context(), uuid.New(), []uuid.UUID{inventoryID}),
+		ErrInventoryNotAccessible,
+	)
+	require.ErrorIs(t, client.CheckEditors(t.Context(), owner, nil), ErrInventoryNotAccessible)
 	server.Stop()
-	require.Error(t, client.CheckOwners(t.Context(), owner, []uuid.UUID{inventoryID}))
+	require.Error(t, client.CheckEditors(t.Context(), owner, []uuid.UUID{inventoryID}))
 }
 
 type productClient struct {

@@ -6,8 +6,6 @@ import (
 	"testing"
 	"uuid"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
-
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 
@@ -28,23 +26,6 @@ type catalogStub struct{}
 
 func (catalogStub) ValidateProduct(context.Context, uuid.UUID) error { return nil }
 
-type recipeAccessStub struct {
-	allowed bool
-	err     error
-}
-
-func (s recipeAccessStub) CanViewRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return s.allowed, s.err
-}
-
-func (s recipeAccessStub) CanEditRecipe(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return s.allowed, s.err
-}
-
-func (recipeAccessStub) ListRecipes(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error) {
-	return nil, nil
-}
-
 func TestCreateRecipeReturnsPersistenceError(t *testing.T) {
 	persistenceErr := errors.New("persistence failed")
 	service := NewService(failingUnit{err: persistenceErr}, nil, catalogStub{})
@@ -56,10 +37,9 @@ func TestCreateRecipeReturnsPersistenceError(t *testing.T) {
 	require.ErrorIs(t, err, persistenceErr)
 }
 
-func TestGetRecipeRejectsUserWithoutAccessBeforePersistence(t *testing.T) {
-	service := NewAccessCheckingService(NewService(failingUnit{}, nil, catalogStub{}), recipeAccessStub{})
-
+func TestGetRecipeReturnsPersistenceError(t *testing.T) {
+	expected := errors.New("transaction failed")
+	service := NewService(failingUnit{err: expected}, nil, catalogStub{})
 	_, err := service.GetRecipe(t.Context(), uuid.New(), uuid.New())
-
-	require.ErrorIs(t, err, domain.ErrRecipeNotFound)
+	require.ErrorIs(t, err, expected)
 }

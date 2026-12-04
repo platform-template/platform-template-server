@@ -3,6 +3,7 @@ package mysql_tests
 import (
 	"context"
 	"errors"
+	"inventory/internal/inventory/app"
 	"testing"
 	"uuid"
 
@@ -33,7 +34,7 @@ func TestAdditionalAllocation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
 
-			inventory, err := service.CreateInventory(ctx, "Холодос Величайшего")
+			inventory, err := service.CreateOwnedInventory(ctx, uuid.New(), "Холодос Величайшего")
 			require.NoError(t, err)
 
 			product, err := service.CreateProduct(
@@ -64,14 +65,14 @@ func TestAdditionalAllocation(t *testing.T) {
 			assertStock := func(quantity, reserved int64) {
 				t.Helper()
 
-				stock, err := service.GetStock(ctx, inventoryID, productID)
+				stock, err := service.GetStock(app.WithTrustedInternal(ctx), inventoryID, productID)
 				require.NoError(t, err)
 				require.NotNil(t, stock)
 				require.Equal(t, quantity, stock.Quantity)
 				require.Equal(t, reserved, stock.ReservedQuantity)
 			}
 
-			require.NoError(t, service.AddStock(ctx, inventoryID, productID, 600))
+			require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventoryID, productID, 600))
 
 			var result domain.AllocationResult
 			var changed bool
@@ -92,7 +93,7 @@ func TestAdditionalAllocation(t *testing.T) {
 
 			assertStock(600, 600)
 
-			require.NoError(t, service.AddStock(ctx, inventoryID, productID, 250))
+			require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventoryID, productID, 250))
 
 			extend := func() error {
 				return execute(func(repo domain.AllocationRepository) error {
@@ -139,7 +140,7 @@ func TestAdditionalAllocation(t *testing.T) {
 			require.False(t, changed)
 			require.Equal(t, previous, result)
 
-			require.NoError(t, service.AddStock(ctx, inventoryID, productID, 200))
+			require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventoryID, productID, 200))
 
 			require.NoError(t, extend())
 			require.True(t, changed)

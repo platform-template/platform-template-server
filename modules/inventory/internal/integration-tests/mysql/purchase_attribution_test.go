@@ -3,6 +3,7 @@ package mysql_tests
 import (
 	"context"
 	"errors"
+	"inventory/internal/inventory/app"
 	"testing"
 	"uuid"
 
@@ -18,7 +19,7 @@ func TestPurchaseAttribution(t *testing.T) {
 	for _, terminal := range []string{"cancel", consume} {
 		t.Run(terminal, func(t *testing.T) {
 			ctx := t.Context()
-			inventory, err := service.CreateInventory(ctx, "Холодос для хайграунда")
+			inventory, err := service.CreateOwnedInventory(ctx, uuid.New(), "Холодос для хайграунда")
 			require.NoError(t, err)
 			product, err := service.CreateProduct(ctx, "Рис "+uuid.New().String(), domain.Unit("g"))
 			require.NoError(t, err)
@@ -40,12 +41,12 @@ func TestPurchaseAttribution(t *testing.T) {
 			}
 			assertStock := func(quantity, reserved int64) {
 				t.Helper()
-				stock, err := service.GetStock(ctx, inventory.ID(), product.ID())
+				stock, err := service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 				require.NoError(t, err)
 				require.Equal(t, quantity, stock.Quantity)
 				require.Equal(t, reserved, stock.ReservedQuantity)
 			}
-			require.NoError(t, service.AddStock(ctx, inventory.ID(), product.ID(), 600))
+			require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID(), 600))
 			var initial domain.AllocationResult
 			require.NoError(t, execute(func(repo domain.AllocationRepository) error {
 				if err := repo.BindIdentity(identity); err != nil {

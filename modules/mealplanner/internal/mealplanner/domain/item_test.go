@@ -159,10 +159,10 @@ func TestItemUserCancellationWinsOverLegacyRetry(t *testing.T) {
 	require.Equal(t, Cancelled, item.Data().State)
 }
 
-func TestPlanRequiresOwnerAndName(t *testing.T) {
-	_, err := NewPlan(uuid.New(), uuid.Nil(), "Plan")
+func TestPlanRequiresIDAndName(t *testing.T) {
+	_, err := NewPlan(uuid.Nil(), "Plan")
 	require.ErrorIs(t, err, ErrInvalidPlan)
-	plan, err := NewPlan(uuid.New(), uuid.New(), "Plan")
+	plan, err := NewPlan(uuid.New(), "Plan")
 	require.NoError(t, err)
 	require.ErrorIs(t, plan.Rename("  "), ErrInvalidPlan)
 	require.NoError(t, plan.Rename("Week"))

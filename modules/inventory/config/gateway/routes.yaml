@@ -12,9 +12,6 @@ routes:
       - id: session
       - id: authz
         parameters: {module_key: inventory}
-      - id: access-interceptor
-        pathParametersPattern: '^/api/public/v1/inventories/{resource_id}(?:/stocks(?:/[^/]+(?:/(?:add|remove))?)?)?$'
-        parameters: {policy: resource, resource_type: inventory, required_role: by_method}
   - pattern: '^/inventory/api/public/v1/products(?:/[^/]+)?$'
     rewrite:
       old: '^/inventory/(.*)$'

@@ -18,8 +18,22 @@ const (
 	recipesPath       = "/recipes/api/public/v1/recipes"
 	plansPath         = "/mealplanner/api/public/v1/meal-plans"
 	shoppingListsPath = "/shopping/api/public/v1/shopping-lists"
-	accessPath        = "/access/api/public/v1/resources"
 )
+
+func resourcePath(kind string) string {
+	switch kind {
+	case "inventory":
+		return inventoriesPath
+	case "recipe":
+		return recipesPath
+	case "meal_plan":
+		return plansPath
+	case "shopping_list":
+		return shoppingListsPath
+	default:
+		panic("unknown resource type: " + kind)
+	}
+}
 
 type identifier struct {
 	ID string
@@ -78,10 +92,8 @@ func (c systemHTTP) createResource(ctx context.Context, t *testing.T, owner syst
 	t.Helper()
 	id := decodeJSON[identifier](t, c.expect(ctx, t, owner, http.MethodPost, path, input, 201)).ID
 	require.NotEmpty(t, id)
-	// Owner registration is an asynchronous transaction, not an HTTP side effect.
-	c.waitJSON(ctx, t, owner, path+"/"+id, func(collected *assert.CollectT, data []byte) {
-		require.Equal(collected, id, decodeJSON[identifier](collected, data).ID)
-	})
+	// The first owner is created in the same transaction as the resource.
+	require.Equal(t, id, decodeJSON[identifier](t, c.expect(ctx, t, owner, http.MethodGet, path+"/"+id, nil, 200)).ID)
 	return id
 }
 
@@ -89,7 +101,7 @@ func (c systemHTTP) share(
 	ctx context.Context, t *testing.T, owner, member systemUser, resourceType, id, role string,
 ) {
 	t.Helper()
-	c.expect(ctx, t, owner, http.MethodPost, accessPath+"/"+resourceType+"/"+id+"/members",
+	c.expect(ctx, t, owner, http.MethodPost, resourcePath(resourceType)+"/"+id+"/members",
 		map[string]string{"userId": member.id, "role": role}, http.StatusNoContent)
 }
 
@@ -101,7 +113,7 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 	member := createSystemUser(ctx, t, "VJLink")
 	c := newSystemHTTP(ctx, t)
 	for _, user := range []systemUser{owner, member} {
-		c.grantModules(ctx, t, admin, user, "inventory", "recipes", "mealplanner", "shopping", "access")
+		c.grantModules(ctx, t, admin, user, "inventory", "recipes", "mealplanner", "shopping")
 	}
 
 	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
@@ -130,7 +142,7 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 		map[string]string{"name": "Forbidden"},
 		http.StatusNotFound,
 	)
-	c.expect(ctx, t, owner, http.MethodPut, accessPath+"/inventory/"+inventory+"/members/"+member.id,
+	c.expect(ctx, t, owner, http.MethodPut, inventoriesPath+"/"+inventory+"/members/"+member.id,
 		map[string]string{"role": "editor"}, http.StatusNoContent)
 	c.share(ctx, t, owner, member, "shopping_list", list, "editor")
 	c.share(ctx, t, owner, member, "meal_plan", plan, "editor")

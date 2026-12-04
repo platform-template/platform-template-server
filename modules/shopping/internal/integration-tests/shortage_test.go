@@ -24,9 +24,8 @@ func TestShortageDelivery(t *testing.T) {
 	_, err := client.ExecContext(
 		ctx,
 		"fixture.shopping_list",
-		`INSERT INTO shopping_lists (id, owner_id, name) VALUES (?, ?, ?)`,
+		`INSERT INTO shopping_lists (id, name) VALUES (?, ?)`,
 		list[:],
-		owner[:],
 		"List",
 	)
 	require.NoError(t, err)

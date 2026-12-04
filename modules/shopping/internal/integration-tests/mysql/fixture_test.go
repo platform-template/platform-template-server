@@ -102,7 +102,7 @@ func newFixture(t *testing.T) fixture {
 	for _, query := range []string{
 		"DELETE FROM event_inbox",
 		"DELETE FROM event_outbox",
-		"DELETE FROM owner_registration_backfill",
+		"DELETE FROM shopping_list_members",
 		"DELETE FROM shopping_purchases",
 		"DELETE FROM shopping_demands",
 		"DELETE FROM shopping_source_states",
@@ -122,6 +122,7 @@ func newFixture(t *testing.T) fixture {
 	service := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
 
 	app.NewProductCheckingService(service, existingProduct{})
+	app.NewUserCheckingService(service, existingUser{})
 	app.NewInventoryAccessCheckingService(service, allowedInventory{})
 
 	return fixture{client: testClient, unit: unit, dispatcher: dispatcher, service: service}

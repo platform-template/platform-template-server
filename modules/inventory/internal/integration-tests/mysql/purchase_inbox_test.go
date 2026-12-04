@@ -3,6 +3,7 @@ package mysql_tests
 import (
 	"context"
 	"errors"
+	"inventory/internal/inventory/app"
 	"log/slog"
 	"testing"
 	"uuid"
@@ -35,7 +36,7 @@ func TestPurchaseInbox(t *testing.T) {
 	product, err := service.CreateProduct(ctx, "Молоко", domain.UnitMillilitres)
 	require.NoError(t, err)
 
-	require.NoError(t, service.AddStock(ctx, inventory.ID(), product.ID(), 500))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID(), 500))
 
 	envelope, err := event.New(ctx, "shopping", "PurchaseConfirmed", &shoppingevents.PurchaseConfirmed{
 		PurchaseId:     purchaseID.String(),
@@ -75,7 +76,7 @@ func TestPurchaseInbox(t *testing.T) {
 
 	require.ErrorIs(t, wrapped.Handle(ctx, envelope), failure)
 
-	stock, err := service.GetStock(ctx, inventory.ID(), product.ID())
+	stock, err := service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.NotNil(t, stock)
 	require.EqualValues(t, 500, stock.Quantity)
@@ -119,7 +120,7 @@ func TestPurchaseInbox(t *testing.T) {
 	require.NoError(t, wrapped.Handle(ctx, envelope))
 	require.NoError(t, wrapped.Handle(ctx, envelope))
 
-	stock, err = service.GetStock(ctx, inventory.ID(), product.ID())
+	stock, err = service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.NotNil(t, stock)
 	require.EqualValues(t, 1500, stock.Quantity)

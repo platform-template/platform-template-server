@@ -1,6 +1,7 @@
 package mysql_tests
 
 import (
+	"inventory/internal/inventory/app"
 	"testing"
 
 	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
@@ -19,8 +20,12 @@ func TestStockAdditionAtPublicLimit(t *testing.T) {
 	require.NoError(t, err)
 	repo := repository.NewStockRepository(ctx, client)
 	require.NoError(t, repo.Create(stock))
-	require.NoError(t, svc.AddStock(ctx, testInventoryID, product.ID(), 1))
-	require.ErrorIs(t, svc.AddStock(ctx, testInventoryID, product.ID(), 1), domain.ErrInvalidStock)
+	require.NoError(t, svc.AddStock(app.WithTrustedInternal(ctx), testInventoryID, product.ID(), 1))
+	require.ErrorIs(
+		t,
+		svc.AddStock(app.WithTrustedInternal(ctx), testInventoryID, product.ID(), 1),
+		domain.ErrInvalidStock,
+	)
 	actual, err := repo.GetByProductID(testInventoryID, product.ID())
 	require.NoError(t, err)
 	require.Equal(t, jsonnumber.MaxSafeInteger, actual.Quantity)

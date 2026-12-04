@@ -27,7 +27,7 @@ func TestMealInbox(t *testing.T) {
 	require.NoError(t, err)
 	product, err := service.CreateProduct(ctx, "Meal allocation", domain.Unit("g"))
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, inventory.ID(), product.ID(), 3))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID(), 3))
 	request := &mealplannerevents.MealPlanningRequested{
 		PlanId:         uuid.New().String(),
 		ItemId:         uuid.New().String(),
@@ -56,7 +56,7 @@ func TestMealInbox(t *testing.T) {
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&before),
 	)
 	require.ErrorIs(t, wrapped.Handle(ctx, envelope), failure)
-	stock, err := service.GetStock(ctx, inventory.ID(), product.ID())
+	stock, err := service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, stock.ReservedQuantity)
 	require.NoError(
@@ -75,7 +75,7 @@ func TestMealInbox(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, wrapped.Handle(ctx, envelope))
 	require.NoError(t, wrapped.Handle(ctx, envelope))
-	stock, err = service.GetStock(ctx, inventory.ID(), product.ID())
+	stock, err = service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stock.ReservedQuantity)
 	require.NoError(
@@ -112,7 +112,7 @@ func TestMealInbox(t *testing.T) {
 	forged.ActorID = other
 	forged.InventoryIDs = []uuid.UUID{foreign.ID()}
 	require.ErrorIs(t, service.CancelMealAllocation(ctx, forged), domain.ErrAllocationConflict)
-	unchanged, err := service.GetStock(ctx, inventory.ID(), product.ID())
+	unchanged, err := service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 3, unchanged.ReservedQuantity)
 	require.NoError(
@@ -128,7 +128,7 @@ func TestMealInbox(t *testing.T) {
 	})
 	done()
 	require.ErrorIs(t, err, failure)
-	unchanged, err = service.GetStock(ctx, inventory.ID(), product.ID())
+	unchanged, err = service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 3, unchanged.ReservedQuantity)
 	require.NoError(
@@ -153,7 +153,7 @@ func TestMealInbox(t *testing.T) {
 	require.NoError(t, wrapped.Handle(ctx, cancellation))
 	require.NoError(t, wrapped.Handle(ctx, cancellation))
 	require.NoError(t, service.CancelMealAllocation(ctx, identity))
-	released, err := service.GetStock(ctx, inventory.ID(), product.ID())
+	released, err := service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, released.ReservedQuantity)
 	early := identity
@@ -169,7 +169,7 @@ func TestMealInbox(t *testing.T) {
 		Items:          []domain.ReservationItem{{ProductID: product.ID(), Quantity: 1}},
 	}
 	require.NoError(t, service.AllocateMeal(ctx, late))
-	released, err = service.GetStock(ctx, inventory.ID(), product.ID())
+	released, err = service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, released.ReservedQuantity)
 
@@ -232,7 +232,7 @@ func TestMealInbox(t *testing.T) {
 	for err := range results {
 		require.NoError(t, err)
 	}
-	released, err = service.GetStock(ctx, inventory.ID(), product.ID())
+	released, err = service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, released.ReservedQuantity)
 
@@ -268,7 +268,7 @@ func TestMealInbox(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, wrapped.Handle(ctx, completion))
 	require.NoError(t, wrapped.Handle(ctx, completion))
-	consumed, err := service.GetStock(ctx, inventory.ID(), product.ID())
+	consumed, err := service.GetStock(app.WithTrustedInternal(ctx), inventory.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, consumed.ReservedQuantity)
 	require.EqualValues(t, 1, consumed.Quantity)

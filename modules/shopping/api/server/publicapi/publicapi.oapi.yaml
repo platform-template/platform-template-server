@@ -138,6 +138,90 @@ paths:
         '400': {description: Invalid input}
         '403': {description: Inventory access denied}
         '404': {description: List or demand not found}
+  /api/public/v1/shopping-lists/{listId}/members:
+    get:
+      operationId: listMembers
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: listId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Resource members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/memberList"
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
+    post:
+      operationId: grantMember
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: listId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/memberRoleRequest"
+      responses:
+        "204":
+          description: Access granted
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
+  /api/public/v1/shopping-lists/{listId}/members/{userId}:
+    put:
+      operationId: changeMemberRole
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: listId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/roleRequest"
+      responses:
+        "204":
+          description: Role changed
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
+    delete:
+      operationId: revokeMember
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: listId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "204":
+          description: Access revoked
+        "400":
+          description: Invalid request
+        "401":
+          description: Authentication required
+        "403":
+          description: Access denied
+        "500":
+          description: Internal server error
 components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
@@ -207,3 +291,47 @@ components:
         pending: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991, description: "Registered quantity not yet acknowledged as replenished"}
         cancelled: {type: boolean}
         automatic: {type: boolean}
+    memberRoleRequest:
+      type: object
+      required:
+        - userId
+        - role
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+    roleRequest:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+    member:
+      type: object
+      required: [userId, role, grantedBy, grantedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+        grantedBy:
+          type: string
+          format: uuid
+        grantedAt:
+          type: string
+          format: date-time
+    memberList:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/member"

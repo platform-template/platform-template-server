@@ -8,7 +8,6 @@ import (
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"google.golang.org/protobuf/proto"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"inventory/internal/inventory/infra/mysql"
@@ -18,24 +17,20 @@ type DispatcherFactory interface {
 	NewDispatcher(ctx context.Context) domainevent.Dispatcher
 }
 
-type InventoryAccessChecker interface {
-	CanViewInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListInventories(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
-}
-
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
-	access            InventoryAccessChecker
-}
-
-func NewAccessCheckingService(svc *Service, access InventoryAccessChecker) *Service {
-	svc.access = access
-	return svc
+	users             UserDirectory
 }
 
 type actorKey struct{}
+type trustedInternalKey struct{}
+
+// WithTrustedInternal marks an explicit invocation from the trusted internal
+// transport, not an unauthenticated public request.
+func WithTrustedInternal(ctx context.Context) context.Context {
+	return context.WithValue(ctx, trustedInternalKey{}, true)
+}
 
 func WithActor(ctx context.Context, id uuid.UUID) context.Context {
 	return context.WithValue(ctx, actorKey{}, id)
@@ -72,4 +67,13 @@ func NewService(
 		unit:              unit,
 		dispatcherFactory: dispatcherFactory,
 	}
+}
+
+type UserDirectory interface {
+	UserExists(context.Context, uuid.UUID) (bool, error)
+}
+
+func NewUserCheckingService(svc *Service, users UserDirectory) *Service {
+	svc.users = users
+	return svc
 }

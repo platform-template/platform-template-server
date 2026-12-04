@@ -3,7 +3,6 @@ module mealplanner
 go 1.27.1
 
 require (
-	access v0.0.0
 	audit v0.0.0
 	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.6
 	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.6
@@ -24,6 +23,7 @@ require (
 	golang.org/x/sync v0.22.0
 	google.golang.org/grpc v1.84.0
 	google.golang.org/protobuf v1.36.12
+	identity v0.0.0
 	inventory v0.0.0
 	notifications v0.0.0
 	recipes v0.0.0
@@ -93,8 +93,6 @@ require (
 )
 
 replace github.com/distributed-programming-2026/lib => ../../lib
-
-replace access => ../access
 
 replace audit => ../audit
 

@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"fmt"
+	"time"
 	"uuid"
 
 	"google.golang.org/grpc/codes"
@@ -31,4 +32,24 @@ func (c *Client) ProductExists(ctx context.Context, productID uuid.UUID) (bool, 
 		return false, fmt.Errorf("invalid catalog product response")
 	}
 	return true, nil
+}
+
+func (c *Client) CanEditInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
+	if userID == uuid.Nil() || inventoryID == uuid.Nil() {
+		return false, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	response, err := c.client.CheckInventoryAccess(ctx, &inventoryapi.CheckInventoryAccessRequest{
+		UserId:       userID.String(),
+		InventoryId:  inventoryID.String(),
+		RequiredRole: "editor",
+	})
+	if err != nil {
+		return false, fmt.Errorf("check inventory access: %w", err)
+	}
+	if response == nil {
+		return false, fmt.Errorf("invalid inventory access response")
+	}
+	return response.GetAllowed(), nil
 }

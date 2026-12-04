@@ -22,7 +22,7 @@ func TestMealLinkedResourceAccess(t *testing.T) {
 	member := createSystemUser(ctx, t, "Editor")
 	c := newSystemHTTP(ctx, t)
 	for _, user := range []systemUser{owner, member} {
-		c.grantModules(ctx, t, admin, user, "inventory", "recipes", "mealplanner", "shopping", "access")
+		c.grantModules(ctx, t, admin, user, "inventory", "recipes", "mealplanner", "shopping")
 	}
 	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
 		map[string]string{"name": "Rice " + uuid.NewString(), "unit": "g"}, 201)).ID
@@ -49,10 +49,10 @@ func TestMealLinkedResourceAccess(t *testing.T) {
 
 	// Editing a plan does not authorize mutations of its linked resources.
 	c.expect(ctx, t, member, http.MethodPost, itemsPath, input, 403)
-	inventoryGrant := accessPath + "/inventory/" + inventory + "/members/" + member.id
+	inventoryGrant := inventoriesPath + "/" + inventory + "/members/" + member.id
 	c.expect(ctx, t, owner, http.MethodPut, inventoryGrant, map[string]string{"role": "editor"}, 204)
 	c.expect(ctx, t, member, http.MethodPost, itemsPath, input, 403)
-	listGrant := accessPath + "/shopping_list/" + list + "/members/" + member.id
+	listGrant := shoppingListsPath + "/" + list + "/members/" + member.id
 	c.expect(ctx, t, owner, http.MethodPut, listGrant, map[string]string{"role": "editor"}, 204)
 	c.expect(ctx, t, member, http.MethodPost, itemsPath, input, 403)
 	input["recipeId"] = uuid.NewString()
@@ -92,7 +92,7 @@ func TestMealLinkedResourceAccess(t *testing.T) {
 	c.expect(ctx, t, owner, http.MethodPut, listGrant, map[string]string{"role": "viewer"}, 204)
 	c.expect(ctx, t, member, http.MethodPut, revisionPath, input, 403)
 	c.expect(ctx, t, owner, http.MethodPut, listGrant, map[string]string{"role": "editor"}, 204)
-	c.expect(ctx, t, owner, http.MethodDelete, accessPath+"/recipe/"+recipe+"/members/"+member.id, nil, 204)
+	c.expect(ctx, t, owner, http.MethodDelete, recipesPath+"/"+recipe+"/members/"+member.id, nil, 204)
 	c.expect(ctx, t, member, http.MethodPut, revisionPath, input, 403)
 
 	// Rejected replacements leave the active revision and its allocation intact.

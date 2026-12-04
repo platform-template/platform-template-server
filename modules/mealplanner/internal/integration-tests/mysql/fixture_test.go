@@ -101,7 +101,7 @@ func newFixture(t *testing.T) fixture {
 	for _, query := range []string{
 		"DELETE FROM event_inbox",
 		"DELETE FROM event_outbox",
-		"DELETE FROM owner_registration_backfill",
+		"DELETE FROM meal_plan_members",
 		"DELETE FROM meal_items",
 		"DELETE FROM meal_plans",
 	} {

@@ -1,13 +1,14 @@
 package main
 
 import (
-	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
 	"fmt"
+	identityapi "identity/api/server/internalapi"
 	inventoryapi "inventory/api/server/internalapi"
 	"log/slog"
 	recipesapi "recipes/api/server/internalapi"
+	shoppingapi "shopping/api/server/internalapi"
 
 	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
 
@@ -20,9 +21,10 @@ import (
 	"mealplanner/internal/mealplanner/app"
 	"mealplanner/internal/mealplanner/config"
 	eventinfra "mealplanner/internal/mealplanner/infra/event"
-	accessclient "mealplanner/internal/mealplanner/infra/grpc/access"
+	identityclient "mealplanner/internal/mealplanner/infra/grpc/identity"
 	inventoryclient "mealplanner/internal/mealplanner/infra/grpc/inventory"
 	recipesclient "mealplanner/internal/mealplanner/infra/grpc/recipes"
+	shoppingclient "mealplanner/internal/mealplanner/infra/grpc/shopping"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -60,19 +62,15 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
-	accessConn, err := runtimegrpc.NewClient(
-		conf.Access.Address,
+	identityConn, err := runtimegrpc.NewClient(
+		conf.Identity.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
 	if err != nil {
-		return fmt.Errorf("create access client: %w", err)
+		return fmt.Errorf("create identity client: %w", err)
 	}
-	defer func() { err = errors.Join(err, accessConn.Close()) }()
-	accessClient := accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn))
-	if err := svc.BackfillOwnerRegistrations(ctx); err != nil {
-		return err
-	}
-	svc = app.NewAccessCheckingService(svc, accessClient)
+	defer func() { err = errors.Join(err, identityConn.Close()) }()
+	svc = app.NewUserCheckingService(svc, identityclient.NewClient(identityapi.NewIdentityServiceClient(identityConn)))
 	inventoryConn, err := runtimegrpc.NewClient(
 		conf.Inventory.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
@@ -89,10 +87,18 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("create recipes client: %w", err)
 	}
 	defer func() { err = errors.Join(err, recipesConn.Close()) }()
+	shoppingConn, err := runtimegrpc.NewClient(
+		conf.Shopping.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("create shopping client: %w", err)
+	}
+	defer func() { err = errors.Join(err, shoppingConn.Close()) }()
 	svc = app.NewPlanningService(svc, app.PlanningDependencies{
 		Inventory: inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 		Recipes:   recipesclient.NewClient(recipesapi.NewRecipesServiceClient(recipesConn)),
-		Access:    accessClient,
+		Shopping:  shoppingclient.NewClient(shoppingapi.NewShoppingServiceClient(shoppingConn)),
 	})
 	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {

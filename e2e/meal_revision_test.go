@@ -19,7 +19,7 @@ func TestMealRevisionCompensatesOldReservations(t *testing.T) {
 	admin := adminUser(ctx, t)
 	owner := createSystemUser(ctx, t, "Papich")
 	c := newSystemHTTP(ctx, t)
-	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping", "access")
+	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
 	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
 		map[string]string{"name": "Рис для реванша " + uuid.NewString(), "unit": "g"}, 201)).ID
 	first := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Первый холодильник"})

@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"uuid"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
-
 	auditevents "audit/api/events"
 	"shopping/internal/shopping/domain"
 	"shopping/internal/shopping/infra/mysql"
@@ -34,7 +32,10 @@ func (s *Service) recordListAudit(ctx context.Context, actor uuid.UUID, plan *do
 }
 
 func (s *Service) CreateList(ctx context.Context, owner uuid.UUID, name string) (*domain.List, error) {
-	plan, err := domain.NewList(uuid.New(), owner, name)
+	if owner == uuid.Nil() {
+		return nil, domain.ErrInvalidList
+	}
+	plan, err := domain.NewList(uuid.New(), name)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +43,7 @@ func (s *Service) CreateList(ctx context.Context, owner uuid.UUID, name string) 
 		if err := provider.List(ctx).Create(plan); err != nil {
 			return err
 		}
-		if err := s.requestOwnerRegistration(ctx, plan.ID(), owner); err != nil {
+		if err := s.createOwner(ctx, provider, plan.ID(), owner); err != nil {
 			return err
 		}
 		return s.recordListAudit(ctx, owner, plan, "shopping_list.created")
@@ -61,36 +62,27 @@ func (s *Service) ListLists(ctx context.Context, owner uuid.UUID) ([]*domain.Lis
 func (s *Service) ListListsWithRoles(
 	ctx context.Context,
 	owner uuid.UUID,
-) ([]*domain.List, sharedaccess.ResourceRoles, error) {
+) ([]*domain.List, map[uuid.UUID]string, error) {
 	if owner == uuid.Nil() {
 		return nil, nil, domain.ErrInvalidList
 	}
-	var plans []*domain.List
-	var roles sharedaccess.ResourceRoles
-	if s.listAccess != nil {
-		var err error
-		roles, err = s.listAccess.ListShoppingLists(ctx, owner)
-		if err != nil {
-			return nil, nil, fmt.Errorf("list shopping list access: %w", err)
-		}
-	}
+	plans := make([]*domain.List, 0)
+	roles := make(map[uuid.UUID]string)
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		var err error
-		if s.listAccess != nil {
-			plans, err = provider.List(ctx).ListByIDs(roles.IDs())
-		} else {
-			plans, err = provider.List(ctx).List(owner)
+		grants, err := provider.Grant(ctx).ListByUser(owner)
+		if err != nil {
+			return err
 		}
+		ids := make([]uuid.UUID, 0, len(grants))
+		for _, grant := range grants {
+			ids = append(ids, grant.ResourceID())
+			roles[grant.ResourceID()] = string(grant.Role())
+		}
+		plans, err = provider.List(ctx).ListByIDs(ids)
 		return err
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("list shopping lists: %w", err)
-	}
-	if s.listAccess == nil {
-		roles = make(sharedaccess.ResourceRoles, len(plans))
-		for _, plan := range plans {
-			roles[plan.ID()] = "owner"
-		}
 	}
 	return plans, roles, nil
 }
@@ -99,17 +91,10 @@ func (s *Service) GetList(ctx context.Context, owner, planID uuid.UUID) (*domain
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return nil, domain.ErrInvalidList
 	}
-	if err := s.checkShoppingListViewer(ctx, owner, planID); err != nil {
-		return nil, err
-	}
 	var plan *domain.List
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var err error
-		if s.listAccess != nil {
-			plan, err = provider.List(ctx).GetByID(planID)
-		} else {
-			plan, err = provider.List(ctx).Get(owner, planID)
-		}
+		plan, err = s.getList(ctx, provider, owner, planID, domain.Viewer)
 		if err != nil {
 			return err
 		}
@@ -128,17 +113,10 @@ func (s *Service) RenameList(ctx context.Context, owner, planID uuid.UUID, name 
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return domain.ErrInvalidList
 	}
-	if err := s.checkShoppingListEditor(ctx, owner, planID); err != nil {
-		return err
-	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var plan *domain.List
 		var err error
-		if s.listAccess != nil {
-			plan, err = provider.List(ctx).GetByID(planID)
-		} else {
-			plan, err = provider.List(ctx).Get(owner, planID)
-		}
+		plan, err = s.getList(ctx, provider, owner, planID, domain.Editor)
 		if err != nil {
 			return err
 		}

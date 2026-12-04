@@ -20,6 +20,10 @@ import (
 func testRecipeHTTP(t *testing.T, service *app.Service, product uuid.UUID) {
 	t.Helper()
 	users := map[string]uuid.UUID{"owner": uuid.New(), "stranger": uuid.New()}
+	app.NewUserCheckingService(
+		service,
+		knownUsers{ids: map[uuid.UUID]bool{users["owner"]: true, users["stranger"]: true}},
+	)
 	register, err := public.Register(service, slog.Default())
 	require.NoError(t, err)
 	router := chi.NewRouter()
@@ -64,6 +68,20 @@ func testRecipeHTTP(t *testing.T, service *app.Service, product uuid.UUID) {
 	require.Contains(t, scaled.Body.String(), `"quantity":8`)
 	require.Equal(t, http.StatusNoContent, request("PUT", path, "owner", body, "").Code)
 	require.Equal(t, http.StatusNotFound, request("DELETE", path, "stranger", "", "").Code)
+	membersPath := path + "/members"
+	grant := fmt.Sprintf(`{"userId":%q,"role":"viewer"}`, users["stranger"].String())
+	require.Equal(t, http.StatusForbidden, request("GET", membersPath, "stranger", "", "").Code)
+	require.Equal(t, http.StatusNoContent, request("POST", membersPath, "owner", grant, "").Code)
+	require.Equal(t, http.StatusOK, request("GET", membersPath, "stranger", "", "").Code)
+	require.Equal(t, http.StatusOK, request("GET", path, "stranger", "", "").Code)
+	require.Equal(t, http.StatusNotFound, request("PUT", path, "stranger", body, "").Code)
+	memberPath := membersPath + "/" + users["stranger"].String()
+	require.Equal(t, http.StatusForbidden, request("PUT", memberPath, "stranger", `{"role":"owner"}`, "").Code)
+	require.Equal(t, http.StatusNoContent, request("PUT", memberPath, "owner", `{"role":"editor"}`, "").Code)
+	require.Equal(t, http.StatusNoContent, request("PUT", path, "stranger", body, "").Code)
+	require.Equal(t, http.StatusNoContent, request("DELETE", memberPath, "owner", "", "").Code)
+	require.Equal(t, http.StatusNotFound, request("GET", path, "stranger", "", "").Code)
+
 	require.Equal(t, http.StatusNoContent, request("DELETE", path, "owner", "", "").Code)
 	require.Equal(t, http.StatusNotFound, request("GET", path, "owner", "", "").Code)
 }

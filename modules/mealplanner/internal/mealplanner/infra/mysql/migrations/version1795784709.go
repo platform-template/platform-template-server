@@ -29,8 +29,8 @@ func (v *version1795784709) Description() string {
 func (v *version1795784709) Up(ctx context.Context) error {
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS meal_plans (
-    id BINARY(16) NOT NULL PRIMARY KEY, owner_id BINARY(16) NOT NULL,
-    name VARCHAR(255) NOT NULL, KEY meal_plans_owner (owner_id, id)
+    id BINARY(16) NOT NULL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 		`CREATE TABLE IF NOT EXISTS meal_items (
     id BINARY(16) NOT NULL PRIMARY KEY, plan_id BINARY(16) NOT NULL,
@@ -38,6 +38,16 @@ func (v *version1795784709) Up(ctx context.Context) error {
     KEY meal_items_calendar (plan_id, scheduled_at, id),
     CONSTRAINT meal_items_plan_fk FOREIGN KEY (plan_id) REFERENCES meal_plans(id)
    ) ENGINE=InnoDB`,
+		`CREATE TABLE IF NOT EXISTS meal_plan_members (
+            plan_id BINARY(16) NOT NULL,
+            user_id BINARY(16) NOT NULL,
+            role ENUM('owner','editor','viewer') NOT NULL,
+            granted_by BINARY(16) NOT NULL,
+            granted_at DATETIME(6) NOT NULL,
+            PRIMARY KEY (plan_id, user_id),
+            KEY meal_plan_members_user (user_id, plan_id),
+            CONSTRAINT meal_plan_members_plan_fk FOREIGN KEY (plan_id) REFERENCES meal_plans(id)
+        ) ENGINE=InnoDB`,
 	}
 	for _, statement := range statements {
 		if _, err := v.client.ExecContext(ctx, "mealplanner.create_schema", statement); err != nil {

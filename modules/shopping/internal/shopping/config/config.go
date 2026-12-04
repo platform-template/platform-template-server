@@ -13,15 +13,15 @@ type Env struct {
 	AMQP      AMQP      `envconfig:"amqp"`
 	Relay     Relay     `envconfig:"relay"`
 	Inventory Inventory `envconfig:"inventory"`
-	Access    Access    `envconfig:"access"`
+	Identity  Identity  `envconfig:"identity"`
 }
 
 type Inventory struct {
 	Address string `envconfig:"address" default:"inventory-service:8081"`
 }
 
-type Access struct {
-	Address string `envconfig:"address" default:"access-service:8081"`
+type Identity struct {
+	Address string `envconfig:"address" default:"identity-service:8081"`
 }
 
 type App struct {
@@ -51,14 +51,14 @@ type MySQL struct {
 }
 
 type AMQP struct {
-	AccessQueue      string        `envconfig:"access_queue"      default:"access.echo"`
-	MealPlannerQueue string        `envconfig:"mealplanner_queue" default:"mealplanner.echo"`
-	InventoryQueue   string        `envconfig:"inventory_queue"   default:"inventory.echo"`
-	AuditQueue       string        `envconfig:"audit_queue"       default:"audit.echo"`
-	URL              string        `envconfig:"url"               default:"amqp://local:local@localhost:5672/"`
-	Queue            string        `envconfig:"queue"             default:"shopping.echo"`
-	ConnectTimeout   time.Duration `envconfig:"connect_timeout"   default:"5s"`
-	PrefetchCount    int           `envconfig:"prefetch_count"    default:"10"`
+	NotificationsQueue string        `envconfig:"notifications_queue" default:"notifications.echo"`
+	MealPlannerQueue   string        `envconfig:"mealplanner_queue"   default:"mealplanner.echo"`
+	InventoryQueue     string        `envconfig:"inventory_queue"     default:"inventory.echo"`
+	AuditQueue         string        `envconfig:"audit_queue"         default:"audit.echo"`
+	URL                string        `envconfig:"url"                 default:"amqp://local:local@localhost:5672/"`
+	Queue              string        `envconfig:"queue"               default:"shopping.echo"`
+	ConnectTimeout     time.Duration `envconfig:"connect_timeout"     default:"5s"`
+	PrefetchCount      int           `envconfig:"prefetch_count"      default:"10"`
 }
 
 type Relay struct {
@@ -69,8 +69,8 @@ type Relay struct {
 }
 
 func (c Env) Validate() error {
-	if c.AMQP.AccessQueue == "" {
-		return errors.New("access queue must not be empty")
+	if c.AMQP.NotificationsQueue == "" {
+		return errors.New("notifications queue must not be empty")
 	}
 	if c.App.GraceTimeout <= 0 || c.AMQP.ConnectTimeout <= 0 || c.Relay.Interval <= 0 || c.Relay.PublishTimeout <= 0 ||
 		c.Relay.LockTimeout < 0 {
@@ -90,7 +90,7 @@ func (c Env) Validate() error {
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" ||
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
-		c.GRPC.Address == "" || c.Inventory.Address == "" || c.Access.Address == "" {
+		c.GRPC.Address == "" || c.Inventory.Address == "" || c.Identity.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
 	return nil

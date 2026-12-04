@@ -2,6 +2,7 @@ package mysql_tests
 
 import (
 	"errors"
+	"inventory/internal/inventory/app"
 	"sync"
 	"testing"
 	"uuid"
@@ -92,11 +93,11 @@ func TestConsumeLifecycle(t *testing.T) {
 	require.NoError(t, svc.Consume(t.Context(), testInventoryID, id))
 	require.ErrorIs(t, svc.Release(t.Context(), testInventoryID, id), domain.ErrReservationConsumed)
 	require.ErrorIs(t, svc.Reserve(t.Context(), testInventoryID, id, items), domain.ErrReservationConsumed)
-	stock, err := svc.GetStock(t.Context(), testInventoryID, first)
+	stock, err := svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, first)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stock.Quantity)
 	require.Zero(t, stock.ReservedQuantity)
-	stock, err = svc.GetStock(t.Context(), testInventoryID, second)
+	stock, err = svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, second)
 	require.NoError(t, err)
 	require.EqualValues(t, 16, stock.Quantity)
 	require.Zero(t, stock.ReservedQuantity)
@@ -141,7 +142,7 @@ func TestConcurrentConsume(t *testing.T) {
 					)
 				}
 			}
-			stock, err := svc.GetStock(t.Context(), testInventoryID, productID)
+			stock, err := svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, productID)
 			require.NoError(t, err)
 			require.Zero(t, stock.ReservedQuantity)
 			if !release {
@@ -181,7 +182,7 @@ func TestConsumeRollsBackAllStocks(t *testing.T) {
 	)
 	require.NoError(t, err)
 	require.ErrorIs(t, svc.Consume(t.Context(), testInventoryID, id), domain.ErrInvalidStock)
-	stock, err := svc.GetStock(t.Context(), testInventoryID, first)
+	stock, err := svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, first)
 	require.NoError(t, err)
 	require.EqualValues(t, 10, stock.Quantity)
 	require.EqualValues(t, 3, stock.ReservedQuantity)
@@ -192,12 +193,14 @@ func TestConcurrentAddStock(t *testing.T) {
 	productID := addProduct(t, svc, 1)
 	results := make(chan error, 8)
 	for range 8 {
-		go func() { results <- svc.AddStock(testOperationContext(), testInventoryID, productID, 2) }()
+		go func() {
+			results <- svc.AddStock(app.WithTrustedInternal(testOperationContext()), testInventoryID, productID, 2)
+		}()
 	}
 	for range 8 {
 		require.NoError(t, <-results)
 	}
-	stock, err := svc.GetStock(t.Context(), testInventoryID, productID)
+	stock, err := svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, productID)
 	require.NoError(t, err)
 	require.EqualValues(t, 17, stock.Quantity)
 }
@@ -222,7 +225,7 @@ func TestConcurrentReserveAndConsume(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrReservationConsumed)
 	}
 	require.NoError(t, <-consumeResult)
-	stock, err := svc.GetStock(t.Context(), testInventoryID, productID)
+	stock, err := svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, productID)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stock.Quantity)
 	require.Zero(t, stock.ReservedQuantity)

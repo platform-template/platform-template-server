@@ -2,7 +2,6 @@ go 1.27.1
 
 use (
 	./e2e
-	./modules/access
 	./modules/audit
 	./modules/auth
 	./modules/authz

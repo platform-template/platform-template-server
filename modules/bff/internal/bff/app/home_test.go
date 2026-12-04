@@ -39,7 +39,7 @@ func (r homeReader) UnreadCount(_ context.Context, token string) (int64, error) 
 
 func TestHomeUsesOnlyGrantedModules(t *testing.T) {
 	user := uuid.New()
-	svc := NewBootstrapService(&fakeSessions{user: user}, &fakeAccess{modules: []string{shoppingModule, "access"}})
+	svc := NewBootstrapService(&fakeSessions{user: user}, &fakeAccess{modules: []string{shoppingModule, "audit"}})
 	svc.SetProfileReader(homeProfile{id: user})
 	calls := make(chan string, 6)
 	svc.SetHomeReader(homeReader{calls: calls})

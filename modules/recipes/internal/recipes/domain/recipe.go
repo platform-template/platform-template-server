@@ -119,11 +119,6 @@ type RecipeRepository interface {
 	Update(*Recipe) error
 	GetByID(uuid.UUID) (*Recipe, error)
 	List(RecipeFilter) ([]*Recipe, error)
-	ListByOwner(uuid.UUID, RecipeFilter) ([]*Recipe, error)
+	ListByMember(uuid.UUID, RecipeFilter) ([]*Recipe, error)
 	ListByIDs([]uuid.UUID, RecipeFilter) ([]*Recipe, error)
-}
-
-type RecipeOwnership interface {
-	Create(recipeID, userID uuid.UUID) error
-	IsOwner(recipeID, userID uuid.UUID) (bool, error)
 }

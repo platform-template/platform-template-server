@@ -3,7 +3,7 @@ package mysql_tests
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"uuid"
-
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
 
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
@@ -22,38 +20,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type inventoryGrants struct {
-	inventoryID uuid.UUID
-	role        string
-	err         error
-}
+type knownUsers struct{ ids map[uuid.UUID]bool }
 
-func (g *inventoryGrants) CanViewInventory(_ context.Context, userID, inventoryID uuid.UUID) (bool, error) {
-	return userID == httpUserID && inventoryID == g.inventoryID && g.role != "", g.err
-}
-
-func (g *inventoryGrants) CanEditInventory(_ context.Context, userID, inventoryID uuid.UUID) (bool, error) {
-	return userID == httpUserID && inventoryID == g.inventoryID && g.role == "editor", g.err
-}
-
-func (g *inventoryGrants) ListInventories(_ context.Context, userID uuid.UUID) (sharedaccess.ResourceRoles, error) {
-	if userID != httpUserID || g.role == "" {
-		return nil, g.err
-	}
-	return sharedaccess.ResourceRoles{g.inventoryID: g.role}, g.err
-}
+func (u knownUsers) UserExists(_ context.Context, id uuid.UUID) (bool, error) { return u.ids[id], nil }
 
 func TestSharedInventoryHTTP(t *testing.T) {
 	svc := newService()
 	shared, err := svc.CreateOwnedInventory(t.Context(), httpAdminID, "Холодос Величайшего")
 	require.NoError(t, err)
-	_, err = svc.CreateOwnedInventory(t.Context(), httpUserID, "Закуп на лейт")
+	_, err = svc.CreateOwnedInventory(t.Context(), uuid.New(), "Закуп на лейт")
 	require.NoError(t, err)
 	product, err := svc.CreateProduct(t.Context(), "Рис "+uuid.New().String(), domain.UnitGrams)
 	require.NoError(t, err)
 
-	grants := &inventoryGrants{inventoryID: shared.ID(), role: "viewer"}
-	app.NewAccessCheckingService(svc, grants)
+	app.NewUserCheckingService(svc, knownUsers{ids: map[uuid.UUID]bool{httpUserID: true, httpAdminID: true}})
 	register, err := public.Register(
 		svc,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -77,6 +57,13 @@ func TestSharedInventoryHTTP(t *testing.T) {
 	base := "/api/public/v1/inventories"
 	inventoryPath := base + "/" + shared.ID().String()
 	stockPath := inventoryPath + "/stocks/" + product.ID().String()
+	membersPath := inventoryPath + "/members"
+	grant := func(id uuid.UUID) string {
+		return fmt.Sprintf(`{"userId":%q,"role":"viewer"}`, id.String())
+	}
+	require.Equal(t, http.StatusBadRequest, request(http.MethodPost, membersPath, "admin", grant(uuid.New())).Code)
+	response := request(http.MethodPost, membersPath, "admin", grant(httpUserID))
+	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
 
 	t.Run("viewer sees only accessible inventory", func(t *testing.T) {
 		response := request(http.MethodGet, base, "user", "")
@@ -103,23 +90,38 @@ func TestSharedInventoryHTTP(t *testing.T) {
 	})
 
 	t.Run("editor can replenish shared inventory", func(t *testing.T) {
-		grants.role = "editor"
+		require.Equal(
+			t,
+			http.StatusNoContent,
+			request(http.MethodPut, membersPath+"/"+httpUserID.String(), "admin", `{"role":"editor"}`).Code,
+		)
 		response := request(http.MethodPost, stockPath+"/add", "user", `{"quantity":250}`)
 		require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
 
-		stock, err := svc.GetStock(t.Context(), shared.ID(), product.ID())
+		stock, err := svc.GetStock(app.WithTrustedInternal(t.Context()), shared.ID(), product.ID())
 		require.NoError(t, err)
 		require.EqualValues(t, 250, stock.Quantity)
 	})
 
-	t.Run("legacy ownership does not override Access", func(t *testing.T) {
-		response := request(http.MethodGet, inventoryPath, "admin", "")
-		require.Equal(t, http.StatusNotFound, response.Code)
-	})
-
-	t.Run("unavailable Access does not fall back to ownership", func(t *testing.T) {
-		grants.err = errors.New("access unavailable")
-		require.Equal(t, http.StatusInternalServerError, request(http.MethodGet, base, "admin", "").Code)
-		require.Equal(t, http.StatusInternalServerError, request(http.MethodGet, inventoryPath, "admin", "").Code)
+	t.Run("owner can manage membership, editor cannot", func(t *testing.T) {
+		require.Equal(t, http.StatusOK, request(http.MethodGet, inventoryPath+"/members", "user", "").Code)
+		body := `{"role":"owner"}`
+		require.Equal(
+			t,
+			http.StatusForbidden,
+			request(http.MethodPut, inventoryPath+"/members/"+httpUserID.String(), "user", body).Code,
+		)
+		require.Equal(
+			t,
+			http.StatusForbidden,
+			request(http.MethodDelete, inventoryPath+"/members/"+httpAdminID.String(), "admin", "").Code,
+		)
+		require.Equal(
+			t,
+			http.StatusNoContent,
+			request(http.MethodDelete, inventoryPath+"/members/"+httpUserID.String(), "admin", "").Code,
+		)
+		require.Equal(t, http.StatusNotFound, request(http.MethodGet, inventoryPath, "user", "").Code)
+		require.Equal(t, http.StatusOK, request(http.MethodGet, inventoryPath, "admin", "").Code)
 	})
 }

@@ -10,9 +10,9 @@
 ## Контракты
 
 - HTTP: `/api/public/v1/shopping-lists`, вложенные `demands` и `purchases`.
-- Внутренний gRPC: `IsListOwner`.
+- Внутренний gRPC: `CheckShoppingListAccess`.
 - Входящие события: `inventory.AllocationCompleted`, `StockReplenished`, `PurchaseAllocationResolved` и `mealplanner.MealCancellationRequested`.
-- Исходящие события: `PurchaseConfirmed`, `ShortagesCancelled`, запросы аудита и регистрации владельца.
+- Исходящие события: `PurchaseConfirmed`, `ShortagesCancelled`, запросы аудита и уведомлений.
 
 Контракты HTTP и событий описаны в `api/`. Публичные маршруты проходят через Gateway; внутренние вызовы выполняются в доверенной сети.
 
@@ -78,7 +78,7 @@ mise run //modules/shopping:generate-migration "Описание"
 mise run //modules/shopping:build
 ```
 
-Сборка генерирует контракты и создаёт Linux-бинарник в `dist/shopping`. Исторические миграции не переписываются; новые изменения схемы оформляются отдельными миграциями.
+Сборка генерирует контракты и создаёт Linux-бинарник в `dist/shopping`. Схема локальных участников рассчитана на чистую базу; переноса прежних централизованных прав нет. Не применяйте её поверх старых данных без отдельного плана миграции.
 
 ## Проверки
 
@@ -95,3 +95,5 @@ Unit-тесты находятся рядом с проверяемым кодо
 а проверки репозиториев, транзакций, inbox/outbox и миграций MySQL — в
 `internal/integration-tests/mysql`. Проверки обновления исторических данных находятся в
 `internal/integration-tests/mysql/migrations`. Задача `integration-tests` запускает все подпакеты.
+
+Права на списки покупок хранятся локально в Shopping; первый владелец создаётся атомарно со списком. Участники управляются через `/api/public/v1/shopping-lists/{listId}/members`.

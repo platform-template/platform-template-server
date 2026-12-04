@@ -12,31 +12,31 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPlanRepositoryOwnershipAndRename(t *testing.T) {
+func TestPlanRepositoryRename(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	owner, planID := uuid.New(), uuid.New()
-	plan, err := domain.NewPlan(planID, owner, "Week")
+	planID := uuid.New()
+	plan, err := domain.NewPlan(planID, "Week")
 	require.NoError(t, err)
 	repo := mealdb.NewRepositoryProvider(f.client)
 	require.NoError(t, repo.Plan(ctx).Create(plan))
 
-	loadedPlan, err := repo.Plan(ctx).Get(owner, planID)
+	loadedPlan, err := repo.Plan(ctx).GetByID(planID)
 	require.NoError(t, err)
 	require.Equal(t, "Week", loadedPlan.Name())
 	require.NoError(t, repo.Plan(ctx).Update(loadedPlan))
 	require.NoError(t, loadedPlan.Rename("Renamed"))
 	require.NoError(t, repo.Plan(ctx).Update(loadedPlan))
-	loadedPlan, err = repo.Plan(ctx).Get(owner, planID)
+	loadedPlan, err = repo.Plan(ctx).GetByID(planID)
 	require.NoError(t, err)
 	require.Equal(t, "Renamed", loadedPlan.Name())
-	wrongPlan, err := domain.NewPlan(planID, uuid.New(), "Wrong")
+	wrongPlan, err := domain.NewPlan(uuid.New(), "Wrong")
 	require.NoError(t, err)
 	require.ErrorIs(t, repo.Plan(ctx).Update(wrongPlan), domain.ErrPlanNotFound)
-	absent, err := repo.Plan(ctx).Get(uuid.New(), planID)
+	absent, err := repo.Plan(ctx).GetByID(uuid.New())
 	require.NoError(t, err)
 	require.Nil(t, absent)
-	plans, err := repo.Plan(ctx).List(owner)
+	plans, err := repo.Plan(ctx).ListByIDs([]uuid.UUID{planID})
 	require.NoError(t, err)
 	require.Len(t, plans, 1)
 }
@@ -45,8 +45,8 @@ func TestItemRepositoryRoundTripAndOptimisticLock(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	unit, client := f.unit, f.client
-	owner, planID, itemID, product, revision := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	plan, err := domain.NewPlan(planID, owner, "Week")
+	planID, itemID, product, revision := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	plan, err := domain.NewPlan(planID, "Week")
 	require.NoError(t, err)
 	when := time.Now().UTC().Truncate(time.Microsecond)
 	item, err := domain.NewItem(

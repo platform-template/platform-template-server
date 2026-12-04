@@ -1,10 +1,10 @@
 package main
 
 import (
-	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
 	"fmt"
+	identityapi "identity/api/server/internalapi"
 	"log/slog"
 
 	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
@@ -18,8 +18,8 @@ import (
 	"recipes/internal/recipes/app"
 	"recipes/internal/recipes/config"
 	eventinfra "recipes/internal/recipes/infra/event"
-	accessclient "recipes/internal/recipes/infra/grpc/access"
 	"recipes/internal/recipes/infra/grpc/catalog"
+	identityclient "recipes/internal/recipes/infra/grpc/identity"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -69,19 +69,15 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		dispatcherFactory,
 		catalog.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 	)
-	accessConn, err := runtimegrpc.NewClient(
-		conf.Access.Address,
+	identityConn, err := runtimegrpc.NewClient(
+		conf.Identity.Address,
 		grpcclient.WithTransportCredentials(insecure.NewCredentials()),
 	)
 	if err != nil {
-		return fmt.Errorf("create access client: %w", err)
+		return fmt.Errorf("create identity client: %w", err)
 	}
-	defer func() { err = errors.Join(err, accessConn.Close()) }()
-	accessClient := accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn))
-	if err := svc.BackfillOwnerRegistrations(ctx); err != nil {
-		return err
-	}
-	svc = app.NewAccessCheckingService(svc, accessClient)
+	defer func() { err = errors.Join(err, identityConn.Close()) }()
+	svc = app.NewUserCheckingService(svc, identityclient.NewClient(identityapi.NewIdentityServiceClient(identityConn)))
 	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
 		return err

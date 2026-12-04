@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"uuid"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
-
 	auditevents "audit/api/events"
 	"mealplanner/internal/mealplanner/domain"
 	"mealplanner/internal/mealplanner/infra/mysql"
@@ -32,7 +30,10 @@ func (s *Service) recordPlanAudit(ctx context.Context, actor uuid.UUID, plan *do
 }
 
 func (s *Service) CreatePlan(ctx context.Context, owner uuid.UUID, name string) (*domain.Plan, error) {
-	plan, err := domain.NewPlan(uuid.New(), owner, name)
+	if owner == uuid.Nil() {
+		return nil, domain.ErrInvalidPlan
+	}
+	plan, err := domain.NewPlan(uuid.New(), name)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +41,7 @@ func (s *Service) CreatePlan(ctx context.Context, owner uuid.UUID, name string) 
 		if err := provider.Plan(ctx).Create(plan); err != nil {
 			return err
 		}
-		if err := s.requestOwnerRegistration(ctx, plan.ID(), owner); err != nil {
+		if err := s.createOwner(ctx, provider, plan.ID(), owner); err != nil {
 			return err
 		}
 		return s.recordPlanAudit(ctx, owner, plan, "meal_plan.created")
@@ -59,36 +60,27 @@ func (s *Service) ListPlans(ctx context.Context, owner uuid.UUID) ([]*domain.Pla
 func (s *Service) ListPlansWithRoles(
 	ctx context.Context,
 	owner uuid.UUID,
-) ([]*domain.Plan, sharedaccess.ResourceRoles, error) {
+) ([]*domain.Plan, map[uuid.UUID]string, error) {
 	if owner == uuid.Nil() {
 		return nil, nil, domain.ErrInvalidPlan
 	}
+	roles := make(map[uuid.UUID]string)
 	var plans []*domain.Plan
-	var roles sharedaccess.ResourceRoles
-	if s.planAccess != nil {
-		var err error
-		roles, err = s.planAccess.ListMealPlans(ctx, owner)
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		grants, err := p.Grant(ctx).ListByUser(owner)
 		if err != nil {
-			return nil, nil, fmt.Errorf("list meal plan access: %w", err)
+			return err
 		}
-	}
-	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		var err error
-		if s.planAccess != nil {
-			plans, err = provider.Plan(ctx).ListByIDs(roles.IDs())
-		} else {
-			plans, err = provider.Plan(ctx).List(owner)
+		ids := make([]uuid.UUID, 0, len(grants))
+		for _, g := range grants {
+			ids = append(ids, g.ResourceID())
+			roles[g.ResourceID()] = string(g.Role())
 		}
+		plans, err = p.Plan(ctx).ListByIDs(ids)
 		return err
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("list meal plans: %w", err)
-	}
-	if s.planAccess == nil {
-		roles = make(sharedaccess.ResourceRoles, len(plans))
-		for _, plan := range plans {
-			roles[plan.ID()] = "owner"
-		}
 	}
 	return plans, roles, nil
 }
@@ -97,13 +89,10 @@ func (s *Service) GetPlan(ctx context.Context, owner, planID uuid.UUID) (*domain
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return nil, domain.ErrInvalidPlan
 	}
-	if err := s.checkMealPlanAccess(ctx, owner, planID, false); err != nil {
-		return nil, err
-	}
 	var plan *domain.Plan
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		var err error
-		plan, err = s.getPlan(ctx, provider, owner, planID)
+		plan, err = s.getPlan(ctx, provider, owner, planID, domain.Viewer)
 		if err != nil {
 			return err
 		}
@@ -122,11 +111,8 @@ func (s *Service) RenamePlan(ctx context.Context, owner, planID uuid.UUID, name 
 	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return domain.ErrInvalidPlan
 	}
-	if err := s.checkMealPlanAccess(ctx, owner, planID, true); err != nil {
-		return err
-	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		plan, err := s.getPlan(ctx, provider, owner, planID)
+		plan, err := s.getPlan(ctx, provider, owner, planID, domain.Editor)
 		if err != nil {
 			return err
 		}
@@ -150,35 +136,31 @@ func (s *Service) RenamePlan(ctx context.Context, owner, planID uuid.UUID, name 
 	return nil
 }
 
+// Read current membership while holding the resource lock, in the same UOW
+// as the protected operation. Saga callbacks use GetByID, not this user path.
 func (s *Service) getPlan(
 	ctx context.Context,
-	provider *mysql.RepositoryProvider,
-	owner, planID uuid.UUID,
+	p *mysql.RepositoryProvider,
+	actor, planID uuid.UUID,
+	required domain.Role,
 ) (*domain.Plan, error) {
-	if s.planAccess != nil {
-		return provider.Plan(ctx).GetByID(planID)
-	}
-	return provider.Plan(ctx).Get(owner, planID)
-}
-
-func (s *Service) checkMealPlanAccess(ctx context.Context, userID, planID uuid.UUID, edit bool) error {
-	if s.planAccess == nil {
-		return nil
-	}
-	var (
-		allowed bool
-		err     error
-	)
-	if edit {
-		allowed, err = s.planAccess.CanEditMealPlan(ctx, userID, planID)
-	} else {
-		allowed, err = s.planAccess.CanViewMealPlan(ctx, userID, planID)
+	grants, err := lockMembers(ctx, p, planID)
+	if errors.Is(err, domain.ErrAccessDenied) {
+		return nil, domain.ErrPlanNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("check meal plan access: %w", err)
+		return nil, err
 	}
-	if !allowed {
-		return domain.ErrPlanNotFound
+	grant, _, _ := findGrants(grants, actor, uuid.Nil())
+	if grant == nil || !grant.Role().Allows(required) {
+		return nil, domain.ErrPlanNotFound
 	}
-	return nil
+	return p.Plan(ctx).GetByID(planID)
+}
+
+func (s *Service) checkMealPlanAccess(ctx context.Context, actor, planID uuid.UUID, required domain.Role) error {
+	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		_, err := s.getPlan(ctx, p, actor, planID, required)
+		return err
+	})
 }

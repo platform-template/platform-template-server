@@ -80,7 +80,11 @@ func createRepositoryRecipe(t *testing.T, execute recipeTransaction) repositoryR
 			if err := p.Recipe(c).Create(recipe); err != nil {
 				return err
 			}
-			return p.RecipeOwnership(c).Create(id, owner)
+			grant, err := domain.NewGrant(id, owner, domain.Owner, owner, time.Now())
+			if err != nil {
+				return err
+			}
+			return p.Grant(c).Create(grant)
 		}),
 	)
 	return repositoryRecipeFixture{recipe: recipe, owner: owner, first: first, second: second}
@@ -167,10 +171,10 @@ func TestRecipeRepositorySearchAndOwnerFiltering(t *testing.T) {
 		found, err := p.Recipe(c).List(domain.RecipeFilter{Search: "ГРЕЧ", Limit: 10})
 		require.NoError(t, err)
 		require.Len(t, found, 1)
-		owned, err := p.Recipe(c).ListByOwner(owner, domain.RecipeFilter{Limit: 1})
+		owned, err := p.Recipe(c).ListByMember(owner, domain.RecipeFilter{Limit: 1})
 		require.NoError(t, err)
 		require.Len(t, owned, 1)
-		foreign, err := p.Recipe(c).ListByOwner(uuid.New(), domain.RecipeFilter{Limit: 1})
+		foreign, err := p.Recipe(c).ListByMember(uuid.New(), domain.RecipeFilter{Limit: 1})
 		require.NoError(t, err)
 		require.Empty(t, foreign)
 		return nil
@@ -285,7 +289,7 @@ func TestRecipeSnapshot(t *testing.T) {
 	)
 	require.NoError(t, err)
 	testRecipeSnapshot(t, service, owner, stranger, recipe.Data().ID, product)
-	// Creation emits registration, business and audit events; revision emits two more.
+	// Creation emits owner audit, business and audit events; revision emits two more.
 	var count int
 	require.NoError(
 		t,
@@ -299,11 +303,6 @@ func TestRecipeHTTP(t *testing.T) {
 	product := uuid.New()
 	service := newRecipeService(t, unit, product)
 	testRecipeHTTP(t, service, product)
-}
-
-func TestHistoricalOwnersAreBackfilledAtomically(t *testing.T) {
-	ctx, client, unit := newRecipeDatabase(t)
-	testHistoricalOwnerBackfill(ctx, t, client, unit)
 }
 
 type fakeCatalog struct{ products map[uuid.UUID]bool }

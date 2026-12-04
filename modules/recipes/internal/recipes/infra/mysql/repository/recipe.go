@@ -111,7 +111,7 @@ func (r *recipeRepository) List(filter domain.RecipeFilter) ([]*domain.Recipe, e
 	return r.list(filter, nil)
 }
 
-func (r *recipeRepository) ListByOwner(ownerID uuid.UUID, filter domain.RecipeFilter) ([]*domain.Recipe, error) {
+func (r *recipeRepository) ListByMember(ownerID uuid.UUID, filter domain.RecipeFilter) ([]*domain.Recipe, error) {
 	if ownerID == uuid.Nil() {
 		return nil, domain.ErrInvalidRecipe
 	}
@@ -146,7 +146,7 @@ func (r *recipeRepository) list(filter domain.RecipeFilter, ownerID *uuid.UUID) 
 	query := `SELECT r.id, r.name, r.description, r.instructions, r.servings, r.archived FROM recipes r`
 	args := make([]any, 0, 4)
 	if ownerID != nil {
-		query += ` JOIN recipe_owners o ON o.recipe_id = r.id AND o.user_id = ?`
+		query += ` JOIN recipe_members o ON o.recipe_id = r.id AND o.user_id = ?`
 		args = append(args, ownerID[:])
 	}
 	query += ` WHERE r.archived = FALSE AND r.name COLLATE utf8mb4_0900_ai_ci LIKE ? ESCAPE '!'

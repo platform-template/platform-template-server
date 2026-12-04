@@ -119,12 +119,12 @@ func runTests(m *testing.M) (exitCode int) {
 
 func TestMigrationPreservesReservation(t *testing.T) {
 	svc := newService()
-	stock, err := svc.GetStock(t.Context(), testInventoryID, upgradedProductID)
+	stock, err := svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, upgradedProductID)
 	require.NoError(t, err)
 	require.EqualValues(t, 10, stock.Quantity)
 	require.EqualValues(t, 4, stock.ReservedQuantity)
 	require.NoError(t, svc.Consume(t.Context(), testInventoryID, upgradedReservationID))
-	stock, err = svc.GetStock(t.Context(), testInventoryID, upgradedProductID)
+	stock, err = svc.GetStock(app.WithTrustedInternal(t.Context()), testInventoryID, upgradedProductID)
 	require.NoError(t, err)
 	require.EqualValues(t, 6, stock.Quantity)
 	require.Zero(t, stock.ReservedQuantity)
@@ -140,7 +140,7 @@ func addProduct(t *testing.T, svc *app.Service, quantity int64) uuid.UUID {
 	t.Helper()
 	product, err := svc.CreateProduct(t.Context(), "product", domain.UnitGrams)
 	require.NoError(t, err)
-	require.NoError(t, svc.AddStock(t.Context(), testInventoryID, product.ID(), quantity))
+	require.NoError(t, svc.AddStock(app.WithTrustedInternal(t.Context()), testInventoryID, product.ID(), quantity))
 	return product.ID()
 }
 

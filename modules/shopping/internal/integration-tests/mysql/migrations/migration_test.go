@@ -41,11 +41,11 @@ func TestUpgradePreservesUnknownPurchaseAttribution(t *testing.T) {
 	}
 	require.NoError(t, runner.Migrate(ctx, "shopping", before...))
 
-	listID, ownerID, demandID := uuid.New(), uuid.New(), uuid.New()
+	listID, demandID := uuid.New(), uuid.New()
 	productID, inventoryID, operationID := uuid.New(), uuid.New(), uuid.New()
 	planID, itemID, revision := uuid.New(), uuid.New(), uuid.New()
 	_, err = client.ExecContext(ctx, "fixture.list",
-		"INSERT INTO shopping_lists (id,owner_id,name) VALUES (?,?,'Legacy')", listID[:], ownerID[:])
+		"INSERT INTO shopping_lists (id,name) VALUES (?,'Legacy')", listID[:])
 	require.NoError(t, err)
 	_, err = client.ExecContext(ctx, "fixture.demand", `
 		INSERT INTO shopping_demands

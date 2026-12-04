@@ -31,8 +31,9 @@ func TestMealPlanningDelivery(t *testing.T) {
 	_, err = client.ExecContext(
 		ctx,
 		"fixture.owner",
-		`INSERT INTO inventory_owners (inventory_id, user_id) VALUES (?, ?)`,
+		`INSERT INTO inventory_members (inventory_id, user_id, role, granted_by, granted_at) VALUES (?, ?, 'owner', ?, UTC_TIMESTAMP(6))`,
 		inventoryID[:],
+		ownerID[:],
 		ownerID[:],
 	)
 	require.NoError(t, err)

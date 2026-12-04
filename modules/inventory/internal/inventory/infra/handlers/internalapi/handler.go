@@ -28,10 +28,10 @@ type handler struct {
 	inventoryinternalapi.UnimplementedInventoryServiceServer
 }
 
-func (h handler) IsInventoryOwner(
+func (h handler) CheckInventoryAccess(
 	ctx context.Context,
-	req *inventoryinternalapi.IsInventoryOwnerRequest,
-) (*inventoryinternalapi.IsInventoryOwnerResponse, error) {
+	req *inventoryinternalapi.CheckInventoryAccessRequest,
+) (*inventoryinternalapi.CheckInventoryAccessResponse, error) {
 	userID, err := parseID(req.GetUserId())
 	if err != nil {
 		return nil, err
@@ -40,11 +40,15 @@ func (h handler) IsInventoryOwner(
 	if err != nil {
 		return nil, err
 	}
-	owner, err := h.svc.IsInventoryOwner(ctx, userID, inventoryID)
+	role, err := domain.NewRole(req.GetRequiredRole())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid required role")
+	}
+	allowed, err := h.svc.Check(ctx, userID, inventoryID, role)
 	if err != nil {
 		return nil, h.operationError(ctx, err)
 	}
-	return &inventoryinternalapi.IsInventoryOwnerResponse{IsOwner: owner}, nil
+	return &inventoryinternalapi.CheckInventoryAccessResponse{Allowed: allowed}, nil
 }
 
 func (h handler) GetProduct(
@@ -78,7 +82,7 @@ func (h handler) GetStock(
 	if err != nil {
 		return nil, err
 	}
-	stock, err := h.svc.GetStock(ctx, inventoryID, productID)
+	stock, err := h.svc.GetStock(app.WithTrustedInternal(ctx), inventoryID, productID)
 	if err != nil {
 		return nil, h.operationError(ctx, err)
 	}

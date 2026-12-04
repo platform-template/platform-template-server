@@ -48,7 +48,7 @@ func newOutboxService(
 
 func createTestInventory(t *testing.T, service *app.Service, name string) uuid.UUID {
 	t.Helper()
-	inventory, err := service.CreateInventory(t.Context(), name)
+	inventory, err := service.CreateOwnedInventory(t.Context(), uuid.New(), name)
 	require.NoError(t, err)
 	return inventory.ID()
 }
@@ -81,9 +81,9 @@ func TestReservationCannotConsumeFromAnotherInventory(t *testing.T) {
 	}
 	otherID := createTestInventory(t, service, "Морозилка")
 	productID := createTestProduct(t, service)
-	require.NoError(t, service.AddStock(ctx, otherID, productID, 20))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), otherID, productID, 20))
 	legacyID, reservationID := testInventoryID, uuid.New()
-	require.NoError(t, service.AddStock(ctx, legacyID, productID, 10))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), legacyID, productID, 10))
 	require.NoError(
 		t,
 		service.Reserve(ctx, legacyID, reservationID, []domain.ReservationItem{{ProductID: productID, Quantity: 4}}),
@@ -185,7 +185,7 @@ func TestMissingStockRollsBackPartialReservation(t *testing.T) {
 	}
 	otherID := createTestInventory(t, service, "Морозилка")
 	productID := createTestProduct(t, service)
-	require.NoError(t, service.AddStock(ctx, otherID, productID, 20))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), otherID, productID, 20))
 	missingID, failedReservationID := productID, uuid.New()
 	for i := len(missingID) - 1; i >= 0; i-- {
 		missingID[i]++
@@ -229,9 +229,9 @@ func TestNestedStockTransactionRollsBack(t *testing.T) {
 	}
 	otherID := createTestInventory(t, service, "Морозилка")
 	productID := createTestProduct(t, service)
-	require.NoError(t, service.AddStock(ctx, otherID, productID, 20))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), otherID, productID, 20))
 	rollback := errors.New("roll back outer transaction")
-	opCtx, done := context.WithCancel(ctx)
+	opCtx, done := context.WithCancel(app.WithTrustedInternal(ctx))
 	err := unit.ExecuteWithRepositoryProvider(opCtx, func(_ *inventorymysql.RepositoryProvider) error {
 		if err := service.AddStock(opCtx, otherID, productID, 7); err != nil {
 			return err
@@ -252,24 +252,28 @@ func TestInventoryAndStockLifecycle(t *testing.T) {
 	ctx := t.Context()
 	service, _ := newOutboxService(t)
 	productID := createTestProduct(t, service)
-	newInventory, err := service.CreateInventory(ctx, "Шкаф")
+	newInventory, err := service.CreateOwnedInventory(ctx, uuid.New(), "Шкаф")
 	require.NoError(t, err)
-	require.NoError(t, service.RenameInventory(ctx, newInventory.ID(), "Буфет"))
-	loaded, err := service.GetInventory(ctx, newInventory.ID())
+	require.NoError(t, service.RenameInventory(app.WithTrustedInternal(ctx), newInventory.ID(), "Буфет"))
+	loaded, err := service.GetInventory(app.WithTrustedInternal(ctx), newInventory.ID())
 	require.NoError(t, err)
 	require.Equal(t, "Буфет", loaded.Name())
-	stock, err := service.GetStock(ctx, newInventory.ID(), productID)
+	stock, err := service.GetStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID)
 	require.NoError(t, err)
 	require.Nil(t, stock)
-	require.NoError(t, service.CreateStock(ctx, newInventory.ID(), productID))
-	require.ErrorIs(t, service.CreateStock(ctx, newInventory.ID(), productID), domain.ErrStockExists)
-	stock, err = service.GetStock(ctx, newInventory.ID(), productID)
+	require.NoError(t, service.CreateStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID))
+	require.ErrorIs(
+		t,
+		service.CreateStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID),
+		domain.ErrStockExists,
+	)
+	stock, err = service.GetStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID)
 	require.NoError(t, err)
 	require.NotNil(t, stock)
 	require.Zero(t, stock.Quantity)
-	require.NoError(t, service.AddStock(ctx, newInventory.ID(), productID, 5))
-	require.NoError(t, service.RemoveStock(ctx, newInventory.ID(), productID, 2))
-	stock, err = service.GetStock(ctx, newInventory.ID(), productID)
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID, 5))
+	require.NoError(t, service.RemoveStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID, 2))
+	stock, err = service.GetStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stock.Quantity)
 }
@@ -278,9 +282,9 @@ func TestInventoryGRPCReservationLifecycle(t *testing.T) {
 	ctx := t.Context()
 	service, _ := newOutboxService(t)
 	productID := createTestProduct(t, service)
-	newInventory, err := service.CreateInventory(ctx, "GRPC inventory")
+	newInventory, err := service.CreateOwnedInventory(ctx, uuid.New(), "GRPC inventory")
 	require.NoError(t, err)
-	require.NoError(t, service.AddStock(ctx, newInventory.ID(), productID, 3))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), newInventory.ID(), productID, 3))
 	grpcHandler := internalhandler.NewHandler(service, slog.Default())
 	response, err := grpcHandler.GetStock(ctx, &internalapi.GetStockRequest{
 		InventoryId: newInventory.ID().String(), ProductId: productID.String(),
@@ -334,43 +338,59 @@ func TestOwnedInventoryRegistrationAndGRPC(t *testing.T) {
 	require.NoError(t, envelope.UnmarshalPayload(&created))
 	require.Equal(t, owned.ID().String(), created.InventoryId)
 	require.Equal(t, ownerID.String(), created.ActorId)
-	isOwner, err := service.IsInventoryOwner(ctx, ownerID, owned.ID())
+	isOwner, err := service.Check(ctx, ownerID, owned.ID(), domain.Owner)
 	require.NoError(t, err)
 	require.True(t, isOwner)
-	isOwner, err = service.IsInventoryOwner(ctx, strangerID, owned.ID())
+	isOwner, err = service.Check(ctx, strangerID, owned.ID(), domain.Owner)
 	require.NoError(t, err)
 	require.False(t, isOwner)
-	ownership, err := grpcHandler.IsInventoryOwner(
+	ownership, err := grpcHandler.CheckInventoryAccess(
 		ctx,
-		&internalapi.IsInventoryOwnerRequest{UserId: ownerID.String(), InventoryId: owned.ID().String()},
+		&internalapi.CheckInventoryAccessRequest{
+			RequiredRole: string(domain.Owner),
+			UserId:       ownerID.String(),
+			InventoryId:  owned.ID().String(),
+		},
 	)
 	require.NoError(t, err)
-	require.True(t, ownership.GetIsOwner())
-	ownership, err = grpcHandler.IsInventoryOwner(
+	require.True(t, ownership.GetAllowed())
+	ownership, err = grpcHandler.CheckInventoryAccess(
 		ctx,
-		&internalapi.IsInventoryOwnerRequest{UserId: strangerID.String(), InventoryId: owned.ID().String()},
+		&internalapi.CheckInventoryAccessRequest{
+			RequiredRole: string(domain.Owner),
+			UserId:       strangerID.String(),
+			InventoryId:  owned.ID().String(),
+		},
 	)
 	require.NoError(t, err)
-	require.False(t, ownership.GetIsOwner())
-	ownership, err = grpcHandler.IsInventoryOwner(
+	require.False(t, ownership.GetAllowed())
+	ownership, err = grpcHandler.CheckInventoryAccess(
 		ctx,
-		&internalapi.IsInventoryOwnerRequest{UserId: ownerID.String(), InventoryId: uuid.New().String()},
+		&internalapi.CheckInventoryAccessRequest{
+			RequiredRole: string(domain.Owner),
+			UserId:       ownerID.String(),
+			InventoryId:  uuid.New().String(),
+		},
 	)
 	require.NoError(t, err)
-	require.False(t, ownership.GetIsOwner())
-	_, err = grpcHandler.IsInventoryOwner(
+	require.False(t, ownership.GetAllowed())
+	_, err = grpcHandler.CheckInventoryAccess(
 		ctx,
-		&internalapi.IsInventoryOwnerRequest{UserId: "invalid", InventoryId: owned.ID().String()},
+		&internalapi.CheckInventoryAccessRequest{
+			RequiredRole: string(domain.Owner),
+			UserId:       "invalid",
+			InventoryId:  owned.ID().String(),
+		},
 	)
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
-	isOwner, err = service.IsInventoryOwner(ctx, ownerID, legacyID)
+	isOwner, err = service.Check(ctx, ownerID, legacyID, domain.Owner)
 	require.NoError(t, err)
 	require.False(t, isOwner)
-	inventories, err := service.ListOwnedInventories(ctx, ownerID)
+	inventories, _, err := service.ListAccessibleInventoriesWithRoles(ctx, ownerID)
 	require.NoError(t, err)
 	require.Len(t, inventories, 1)
 	require.Equal(t, owned.ID(), inventories[0].ID())
-	inventories, err = service.ListOwnedInventories(ctx, strangerID)
+	inventories, _, err = service.ListAccessibleInventoriesWithRoles(ctx, strangerID)
 	require.NoError(t, err)
 	require.Empty(t, inventories)
 }
@@ -418,9 +438,9 @@ func TestOwnedInventoryAndOutboxRollback(t *testing.T) {
 		client.QueryRowContext(ctx, "test.count_outbox", `SELECT COUNT(*) FROM event_outbox`).Scan(&eventsAfter),
 	)
 	require.Equal(t, eventsBefore, eventsAfter)
-	_, err = service.GetInventory(ctx, rolledBackID)
+	_, err = service.GetInventory(app.WithTrustedInternal(ctx), rolledBackID)
 	require.ErrorIs(t, err, domain.ErrInventoryNotFound)
-	isOwner, err := service.IsInventoryOwner(ctx, ownerID, rolledBackID)
+	isOwner, err := service.Check(ctx, ownerID, rolledBackID, domain.Owner)
 	require.NoError(t, err)
 	require.False(t, isOwner)
 }
@@ -440,7 +460,7 @@ func TestReservationOutboxIdempotencyAndRollback(t *testing.T) {
 	service, _ := newOutboxService(t)
 	inventoryID := createTestInventory(t, service, "Outbox inventory")
 	productID := createTestProduct(t, service)
-	require.NoError(t, service.AddStock(ctx, inventoryID, productID, 20))
+	require.NoError(t, service.AddStock(app.WithTrustedInternal(ctx), inventoryID, productID, 20))
 	testReservationEvents(t, service, client, inventoryID, productID)
 }
 
@@ -457,13 +477,13 @@ func testReservationEvents(
 	failure := errors.New("outbox unavailable")
 	failingService := app.NewService(unit, failingDispatcherFactory{err: failure})
 	failedID := uuid.New()
-	before, err := service.GetStock(t.Context(), inventoryID, productID)
+	before, err := service.GetStock(app.WithTrustedInternal(t.Context()), inventoryID, productID)
 	require.NoError(t, err)
 	require.ErrorIs(t, failingService.Reserve(t.Context(), inventoryID, failedID, items), failure)
 	reservation, err := repository.NewReservationRepository(t.Context(), client).GetByID(inventoryID, failedID)
 	require.NoError(t, err)
 	require.Nil(t, reservation)
-	after, err := service.GetStock(t.Context(), inventoryID, productID)
+	after, err := service.GetStock(app.WithTrustedInternal(t.Context()), inventoryID, productID)
 	require.NoError(t, err)
 	require.Equal(t, before.ReservedQuantity, after.ReservedQuantity)
 	results := make(chan error, 2)

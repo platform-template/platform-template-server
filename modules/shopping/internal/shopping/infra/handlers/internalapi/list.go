@@ -2,7 +2,6 @@ package internalapi
 
 import (
 	"context"
-	"errors"
 	"uuid"
 
 	shoppinginternalapi "shopping/api/server/internalapi"
@@ -13,10 +12,10 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func (h handler) IsListOwner(
+func (h handler) CheckShoppingListAccess(
 	ctx context.Context,
-	req *shoppinginternalapi.IsListOwnerRequest,
-) (*shoppinginternalapi.IsListOwnerResponse, error) {
+	req *shoppinginternalapi.CheckShoppingListAccessRequest,
+) (*shoppinginternalapi.CheckShoppingListAccessResponse, error) {
 	user, err := uuid.Parse(req.GetUserId())
 	if err != nil || user == uuid.Nil() {
 		return nil, status.Error(codes.InvalidArgument, "invalid user ID")
@@ -25,13 +24,14 @@ func (h handler) IsListOwner(
 	if err != nil || list == uuid.Nil() {
 		return nil, status.Error(codes.InvalidArgument, "invalid list ID")
 	}
-	_, err = h.svc.GetList(ctx, user, list)
-	if errors.Is(err, domain.ErrListNotFound) {
-		return &shoppinginternalapi.IsListOwnerResponse{}, nil
-	}
+	role, err := domain.NewRole(req.GetRequiredRole())
 	if err != nil {
-		h.logger.ErrorContext(ctx, "check list owner failed", logging.Error(err))
-		return nil, status.Error(codes.Internal, "check list owner failed")
+		return nil, status.Error(codes.InvalidArgument, "invalid required role")
 	}
-	return &shoppinginternalapi.IsListOwnerResponse{IsOwner: true}, nil
+	allowed, err := h.svc.Check(ctx, user, list, role)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "check shopping list access failed", logging.Error(err))
+		return nil, status.Error(codes.Internal, "check shopping list access failed")
+	}
+	return &shoppinginternalapi.CheckShoppingListAccessResponse{Allowed: allowed}, nil
 }

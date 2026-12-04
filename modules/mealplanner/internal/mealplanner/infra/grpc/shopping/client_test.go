@@ -14,32 +14,33 @@ import (
 
 type fakeShopping struct {
 	shoppingapi.ShoppingServiceClient
-	response *shoppingapi.IsListOwnerResponse
+	response *shoppingapi.CheckShoppingListAccessResponse
 	err      error
-	request  *shoppingapi.IsListOwnerRequest
+	request  *shoppingapi.CheckShoppingListAccessRequest
 }
 
-func (f *fakeShopping) IsListOwner(
+func (f *fakeShopping) CheckShoppingListAccess(
 	_ context.Context,
-	req *shoppingapi.IsListOwnerRequest,
+	req *shoppingapi.CheckShoppingListAccessRequest,
 	_ ...grpc.CallOption,
-) (*shoppingapi.IsListOwnerResponse, error) {
+) (*shoppingapi.CheckShoppingListAccessResponse, error) {
 	f.request = req
 	return f.response, f.err
 }
-func TestCheckOwner(t *testing.T) {
+func TestCheckEditor(t *testing.T) {
 	owner, list := uuid.New(), uuid.New()
-	api := &fakeShopping{response: &shoppingapi.IsListOwnerResponse{IsOwner: true}}
+	api := &fakeShopping{response: &shoppingapi.CheckShoppingListAccessResponse{Allowed: true}}
 	client := NewClient(api)
-	require.NoError(t, client.CheckOwner(t.Context(), owner, list))
+	require.NoError(t, client.CheckEditor(t.Context(), owner, list))
 	require.Equal(t, owner.String(), api.request.GetUserId())
 	require.Equal(t, list.String(), api.request.GetListId())
-	api.response.IsOwner = false
-	require.ErrorIs(t, client.CheckOwner(t.Context(), owner, list), ErrListNotAccessible)
+	require.Equal(t, "editor", api.request.GetRequiredRole())
+	api.response.Allowed = false
+	require.ErrorIs(t, client.CheckEditor(t.Context(), owner, list), ErrListNotAccessible)
 	api.response = nil
-	require.ErrorIs(t, client.CheckOwner(t.Context(), owner, list), ErrListNotAccessible)
+	require.ErrorIs(t, client.CheckEditor(t.Context(), owner, list), ErrListNotAccessible)
 	failure := errors.New("unavailable")
 	api.err = failure
-	require.ErrorIs(t, client.CheckOwner(t.Context(), owner, list), failure)
-	require.ErrorIs(t, client.CheckOwner(t.Context(), uuid.Nil(), list), ErrListNotAccessible)
+	require.ErrorIs(t, client.CheckEditor(t.Context(), owner, list), failure)
+	require.ErrorIs(t, client.CheckEditor(t.Context(), uuid.Nil(), list), ErrListNotAccessible)
 }

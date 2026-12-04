@@ -1,10 +1,10 @@
 package main
 
 import (
-	accessapi "access/api/server/internalapi"
 	"context"
 	"errors"
 	"fmt"
+	identityapi "identity/api/server/internalapi"
 	inventoryapi "inventory/api/server/internalapi"
 	"log/slog"
 
@@ -19,7 +19,7 @@ import (
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/config"
 	eventinfra "shopping/internal/shopping/infra/event"
-	accessclient "shopping/internal/shopping/infra/grpc/access"
+	identityclient "shopping/internal/shopping/infra/grpc/identity"
 	inventoryclient "shopping/internal/shopping/infra/grpc/inventory"
 )
 
@@ -70,24 +70,21 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		svc,
 		inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 	)
-	accessConn, err := runtimegrpc.NewClient(
-		conf.Access.Address,
+	identityConn, err := runtimegrpc.NewClient(
+		conf.Identity.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
 	if err != nil {
-		return fmt.Errorf("create access client: %w", err)
+		return fmt.Errorf("create identity client: %w", err)
 	}
-	defer func() { err = errors.Join(err, accessConn.Close()) }()
+	defer func() { err = errors.Join(err, identityConn.Close()) }()
 	svc = app.NewInventoryAccessCheckingService(
 		svc,
-		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
+		inventoryclient.NewClient(inventoryapi.NewInventoryServiceClient(inventoryConn)),
 	)
-	if err := svc.BackfillOwnerRegistrations(ctx); err != nil {
-		return err
-	}
-	svc = app.NewAccessCheckingService(
+	svc = app.NewUserCheckingService(
 		svc,
-		accessclient.NewClient(accessapi.NewAccessServiceClient(accessConn)),
+		identityclient.NewClient(identityapi.NewIdentityServiceClient(identityConn)),
 	)
 	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {

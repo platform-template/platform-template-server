@@ -16,12 +16,9 @@ func (s *Service) GetItem(ctx context.Context, owner, planID, itemID uuid.UUID) 
 	if owner == uuid.Nil() || planID == uuid.Nil() || itemID == uuid.Nil() {
 		return nil, domain.ErrInvalidItem
 	}
-	if err := s.checkMealPlanAccess(ctx, owner, planID, false); err != nil {
-		return nil, err
-	}
 	var item *domain.Item
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := s.getPlan(ctx, p, owner, planID)
+		plan, err := s.getPlan(ctx, p, owner, planID, domain.Viewer)
 		if err != nil {
 			return err
 		}
@@ -52,12 +49,9 @@ func (s *Service) ListCalendar(
 	if owner == uuid.Nil() || planID == uuid.Nil() || from.IsZero() || to.IsZero() || !from.Before(to) {
 		return nil, domain.ErrInvalidItem
 	}
-	if err := s.checkMealPlanAccess(ctx, owner, planID, false); err != nil {
-		return nil, err
-	}
 	var items []*domain.Item
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		plan, err := s.getPlan(ctx, p, owner, planID)
+		plan, err := s.getPlan(ctx, p, owner, planID, domain.Viewer)
 		if err != nil {
 			return err
 		}

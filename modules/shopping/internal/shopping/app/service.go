@@ -6,7 +6,6 @@ import (
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
-	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"shopping/internal/shopping/infra/mysql"
@@ -24,10 +23,8 @@ type InventoryAccessChecker interface {
 	CanEditInventory(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 }
 
-type ShoppingListAccessChecker interface {
-	CanViewShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	CanEditShoppingList(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	ListShoppingLists(context.Context, uuid.UUID) (sharedaccess.ResourceRoles, error)
+type UserChecker interface {
+	UserExists(context.Context, uuid.UUID) (bool, error)
 }
 
 type Service struct {
@@ -35,7 +32,7 @@ type Service struct {
 	dispatcherFactory DispatcherFactory
 	products          ProductChecker
 	inventoryAccess   InventoryAccessChecker
-	listAccess        ShoppingListAccessChecker
+	users             UserChecker
 }
 
 func NewInventoryAccessCheckingService(svc *Service, inventoryAccess InventoryAccessChecker) *Service {
@@ -43,8 +40,8 @@ func NewInventoryAccessCheckingService(svc *Service, inventoryAccess InventoryAc
 	return svc
 }
 
-func NewAccessCheckingService(svc *Service, listAccess ShoppingListAccessChecker) *Service {
-	svc.listAccess = listAccess
+func NewUserCheckingService(svc *Service, users UserChecker) *Service {
+	svc.users = users
 	return svc
 }
 

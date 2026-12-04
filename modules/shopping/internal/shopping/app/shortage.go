@@ -102,34 +102,6 @@ func recordAllocationShortages(
 	return reconcileAutomaticDemands(ctx, p, result)
 }
 
-func (s *Service) checkShoppingListEditor(ctx context.Context, userID, listID uuid.UUID) error {
-	return s.checkShoppingListAccess(ctx, userID, listID, true)
-}
-
-func (s *Service) checkShoppingListViewer(ctx context.Context, userID, listID uuid.UUID) error {
-	return s.checkShoppingListAccess(ctx, userID, listID, false)
-}
-
-func (s *Service) checkShoppingListAccess(ctx context.Context, userID, listID uuid.UUID, edit bool) error {
-	if s.listAccess == nil {
-		return nil
-	}
-	var allowed bool
-	var err error
-	if edit {
-		allowed, err = s.listAccess.CanEditShoppingList(ctx, userID, listID)
-	} else {
-		allowed, err = s.listAccess.CanViewShoppingList(ctx, userID, listID)
-	}
-	if err != nil {
-		return fmt.Errorf("check shopping list access: %w", err)
-	}
-	if !allowed {
-		return domain.ErrListNotFound
-	}
-	return nil
-}
-
 func reconcileAutomaticDemands(
 	ctx context.Context,
 	p *mysql.RepositoryProvider,

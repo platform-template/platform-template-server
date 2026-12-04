@@ -21,10 +21,10 @@ func TestAuxiliaryModuleGatewayAuthorization(t *testing.T) {
 	admin := adminUser(ctx, t)
 	owner := createSystemUser(ctx, t, "Access owner")
 	member := createSystemUser(ctx, t, "Access member")
-	c.grantModules(ctx, t, admin, owner, "access", "inventory")
-	c.grantModules(ctx, t, admin, member, "access", "audit")
+	c.grantModules(ctx, t, admin, owner, "inventory")
+	c.grantModules(ctx, t, admin, member, "inventory", "audit")
 	inventory := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Private inventory"})
-	resources := accessPath + "/inventory"
+	resources := inventoriesPath
 	members := resources + "/" + inventory + "/members"
 
 	for _, path := range []string{resources, members, notificationsPath, notificationsPath + "/unread-count", auditPath, auditPath + "/by-event-id?eventId=missing"} {
@@ -32,7 +32,7 @@ func TestAuxiliaryModuleGatewayAuthorization(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, http.StatusUnauthorized, code, path)
 	}
-	// A global grant for Access or Audit cannot grant ownership or superuser rights.
+	// A global grant for Inventory or Audit cannot grant ownership or superuser rights.
 	code, _, err := c.call(ctx, member, http.MethodGet, members, nil, http.Header{"X-Auth-User": {owner.id}})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusForbidden, code)
@@ -54,7 +54,7 @@ func TestAuxiliaryModuleGatewayAuthorization(t *testing.T) {
 	c.expect(ctx, t, member, http.MethodGet, resources, nil, 200)
 
 	// Session is required at the edge of all three modules. Authz is required
-	// only for Access and Audit; Notifications must not acquire that dependency.
+	// only for Inventory and Audit; Notifications must not acquire that dependency.
 	for _, dependency := range []string{"session-service", "authz-service"} {
 		t.Run(dependency+" unavailable", func(t *testing.T) {
 			require.NoError(t, env.StopService(ctx, dependency))
@@ -74,10 +74,11 @@ func TestAuxiliaryModuleGatewayAuthorization(t *testing.T) {
 			}
 		})
 	}
-	c.expect(ctx, t, admin, http.MethodDelete, grantPath+"/"+member.id+"/access", nil, 204)
+	c.expect(ctx, t, admin, http.MethodDelete, grantPath+"/"+member.id+"/inventory", nil, 204)
 	c.expect(ctx, t, member, http.MethodGet, resources, nil, 403)
+	c.expect(ctx, t, member, http.MethodGet, members, nil, 403)
 	c.expect(ctx, t, member, http.MethodGet, notificationsPath, nil, 200)
-	c.grantModules(ctx, t, admin, member, "access")
+	c.grantModules(ctx, t, admin, member, "inventory")
 	auth, err := clients.Auth(ctx, env)
 	require.NoError(t, err)
 	response, err := auth.LogoutWithResponse(ctx, withCookie(member.cookie))
