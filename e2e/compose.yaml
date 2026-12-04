@@ -138,22 +138,6 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  identity-message-handler:
-    <<: *service
-    image: distributed-programming-identity:e2e
-    command: [message-handler]
-    environment:
-      IDENTITY_MYSQL_ADDRESS: mysql:3306
-      IDENTITY_APP_GRACE_TIMEOUT: 2s
-      IDENTITY_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-    depends_on:
-      identity-service:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-
   session-service:
     <<: *service
     image: distributed-programming-session:e2e

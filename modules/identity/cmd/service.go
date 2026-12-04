@@ -39,20 +39,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		err = errors.Join(err, xaDB.Close())
 	}()
 
-	connection := newConnection(logger, conf)
-	defer func() {
-		err = errors.Join(err, connection.Stop())
-	}()
-
-	_, relay, err := newDispatcher(logger, conf, db, connection)
-	if err != nil {
-		return err
-	}
-
-	if err := connection.Start(); err != nil {
-		return err
-	}
-
 	svc := app.NewService(db.unit)
 	registrationParticipant := registration.NewService(xaResource)
 
@@ -73,9 +59,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	})
 	errGroup.Go(func() error {
 		return grpcServer.Serve(egCtx)
-	})
-	errGroup.Go(func() error {
-		return runRelay(egCtx, logger, relay, conf.Relay)
 	})
 
 	return errGroup.Wait()
