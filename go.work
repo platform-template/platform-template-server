@@ -12,6 +12,7 @@ use (
 	./modules/mealplanner
 	./modules/notifications
 	./modules/recipes
+	./modules/registration
 	./modules/session
 	./modules/shopping
 	./modules/subscription

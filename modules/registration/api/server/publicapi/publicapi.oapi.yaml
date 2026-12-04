@@ -1,0 +1,73 @@
+
+openapi: 3.0.0
+
+info:
+  title: Registration service API
+  version: 1.0.0
+  x-api-identifier: registrationpublicapi
+
+paths:
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      summary: Register user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/registerRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/registerResponseData"
+        "400":
+          description: Invalid user data
+        "409":
+          description: Login already exists
+        "503":
+          description: Registration requires reconciliation
+        "500":
+          description: Internal server error
+
+
+components:
+  schemas:
+    registerRequest:
+      type: object
+      required:
+        - firstName
+        - lastName
+        - login
+        - email
+        - password
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+        lastName:
+          type: string
+          minLength: 1
+        middleName:
+          type: string
+        login:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    registerResponseData:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: string
+          format: uuid
