@@ -7,7 +7,10 @@ import (
 
 	inventoryevents "inventory/api/events"
 	"inventory/internal/inventory/domain"
+
 	"inventory/internal/inventory/infra/mysql"
+
+	"github.com/distributed-programming-2026/lib/nutrition"
 )
 
 // The same context must be used by nested units of work so Inbox, business data
@@ -237,12 +240,25 @@ func (s *Service) ListStocks(ctx context.Context, inventoryID uuid.UUID) ([]doma
 }
 
 func (s *Service) AddStock(ctx context.Context, inventoryID, productID uuid.UUID, quantity int64) error {
+	if !nutrition.ValidQuantity(quantity) {
+		return domain.ErrInvalidStock
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		if err := requireResources(ctx, p, inventoryID, productID); err != nil {
 			return err
 		}
-		if err := p.Stock(ctx).Add(inventoryID, productID, quantity); err != nil {
+		stocks := p.Stock(ctx)
+		if err := stocks.Add(inventoryID, productID, quantity); err != nil {
 			return err
+		}
+		// The upsert holds the row lock until commit. Roll back an addition
+		// that would make this stock unrepresentable on the public API.
+		stock, err := stocks.GetByProductID(inventoryID, productID)
+		if err != nil {
+			return err
+		}
+		if stock == nil || !nutrition.SafeQuantities(stock.Quantity) {
+			return domain.ErrInvalidStock
 		}
 		return s.dispatch(ctx, &inventoryevents.StockAdjusted{
 			InventoryId:   inventoryID.String(),
@@ -280,6 +296,9 @@ func (s *Service) CreateStock(ctx context.Context, inventoryID, productID uuid.U
 }
 
 func (s *Service) RemoveStock(ctx context.Context, inventoryID, productID uuid.UUID, quantity int64) error {
+	if !nutrition.ValidQuantity(quantity) {
+		return domain.ErrInvalidQuantityToRemove
+	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		if err := requireResources(ctx, p, inventoryID, productID); err != nil {
 			return err

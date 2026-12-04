@@ -5,6 +5,8 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/nutrition"
+
 	openapitypes "github.com/oapi-codegen/runtime/types"
 
 	publicapi "inventory/api/server/publicapi"
@@ -101,9 +103,17 @@ func inventoryResponse(inventory *domain.Inventory) publicapi.Inventory {
 	return publicapi.Inventory{Id: openapitypes.UUID(inventory.ID()), Name: inventory.Name()}
 }
 
-func stockResponse(stock domain.Stock) publicapi.Stock {
-	return publicapi.Stock{ProductId: openapitypes.UUID(stock.ProductID), Exists: true,
-		Quantity: stock.Quantity, ReservedQuantity: stock.ReservedQuantity, Available: stock.Available()}
+func stockResponse(stock domain.Stock) (publicapi.Stock, error) {
+	if !nutrition.SafeQuantities(stock.Quantity, stock.ReservedQuantity, stock.Available()) {
+		return publicapi.Stock{}, nutrition.ErrUnsafePublicNumber
+	}
+	return publicapi.Stock{
+		ProductId:        openapitypes.UUID(stock.ProductID),
+		Exists:           true,
+		Quantity:         stock.Quantity,
+		ReservedQuantity: stock.ReservedQuantity,
+		Available:        stock.Available(),
+	}, nil
 }
 
 func (h handler) ListInventories(
@@ -218,7 +228,11 @@ func (h handler) ListStocks(
 	}
 	result := publicapi.ListStocks200JSONResponse{Stocks: make([]publicapi.Stock, 0, len(stocks))}
 	for _, stock := range stocks {
-		result.Stocks = append(result.Stocks, stockResponse(stock))
+		output, err := stockResponse(stock)
+		if err != nil {
+			return nil, err
+		}
+		result.Stocks = append(result.Stocks, output)
 	}
 	return result, nil
 }
@@ -245,7 +259,11 @@ func (h handler) GetStock(
 	if stock == nil {
 		return publicapi.GetStock200JSONResponse{ProductId: req.ProductId}, nil
 	}
-	return publicapi.GetStock200JSONResponse(stockResponse(*stock)), nil
+	output, err := stockResponse(*stock)
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.GetStock200JSONResponse(output), nil
 }
 
 func (h handler) CreateStock(
@@ -280,7 +298,7 @@ func (h handler) AddStock(
 	ctx context.Context,
 	req publicapi.AddStockRequestObject,
 ) (publicapi.AddStockResponseObject, error) {
-	if req.Body == nil {
+	if req.Body == nil || !nutrition.ValidQuantity(req.Body.Quantity) {
 		return publicapi.AddStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)
@@ -308,7 +326,7 @@ func (h handler) RemoveStock(
 	ctx context.Context,
 	req publicapi.RemoveStockRequestObject,
 ) (publicapi.RemoveStockResponseObject, error) {
-	if req.Body == nil {
+	if req.Body == nil || !nutrition.ValidQuantity(req.Body.Quantity) {
 		return publicapi.RemoveStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)

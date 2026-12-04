@@ -5,6 +5,8 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/nutrition"
+
 	publicapi "recipes/api/server/publicapi"
 	"recipes/internal/recipes/domain"
 
@@ -13,13 +15,13 @@ import (
 )
 
 func recipeInput(input *publicapi.RecipeInput) (domain.RecipeData, error) {
-	if input == nil {
+	if input == nil || !nutrition.ValidServings(input.Servings) {
 		return domain.RecipeData{}, domain.ErrInvalidRecipe
 	}
 	ingredients := make([]domain.Ingredient, 0, len(input.Ingredients))
 	for _, item := range input.Ingredients {
 		id, err := uuid.Parse(item.ProductId)
-		if err != nil {
+		if err != nil || !nutrition.ValidQuantity(item.Quantity) {
 			return domain.RecipeData{}, domain.ErrInvalidRecipe
 		}
 		ingredients = append(ingredients, domain.Ingredient{ProductID: id, Quantity: item.Quantity})
@@ -32,23 +34,33 @@ func recipeInput(input *publicapi.RecipeInput) (domain.RecipeData, error) {
 		Ingredients:  ingredients,
 	}, nil
 }
-func recipeOutput(recipe *domain.Recipe) publicapi.Recipe {
+func recipeOutput(recipe *domain.Recipe) (publicapi.Recipe, error) {
 	data := recipe.Data()
+	if !nutrition.SafeQuantities(data.Servings) {
+		return publicapi.Recipe{}, nutrition.ErrUnsafePublicNumber
+	}
+	ingredients, err := ingredientsOutput(data.Ingredients)
+	if err != nil {
+		return publicapi.Recipe{}, err
+	}
 	return publicapi.Recipe{
 		Id:           data.ID.String(),
 		Name:         data.Name,
 		Description:  data.Description,
 		Instructions: data.Instructions,
 		Servings:     data.Servings,
-		Ingredients:  ingredientsOutput(data.Ingredients),
-	}
+		Ingredients:  ingredients,
+	}, nil
 }
-func ingredientsOutput(items []domain.Ingredient) []publicapi.Ingredient {
+func ingredientsOutput(items []domain.Ingredient) ([]publicapi.Ingredient, error) {
 	result := make([]publicapi.Ingredient, 0, len(items))
 	for _, item := range items {
+		if !nutrition.SafeQuantities(item.Quantity) {
+			return nil, nutrition.ErrUnsafePublicNumber
+		}
 		result = append(result, publicapi.Ingredient{ProductId: item.ProductID.String(), Quantity: item.Quantity})
 	}
-	return result
+	return result, nil
 }
 func userID(ctx context.Context) (uuid.UUID, error) {
 	id, ok := ctx.Value(userIDKey{}).(uuid.UUID)
@@ -91,7 +103,10 @@ func (h handler) ListRecipes(
 	}
 	result := make([]publicapi.Recipe, 0, len(items))
 	for _, item := range items {
-		output := recipeOutput(item)
+		output, err := recipeOutput(item)
+		if err != nil {
+			return nil, err
+		}
 		role := roles[item.Data().ID]
 		output.Role = &role
 		result = append(result, output)
@@ -121,7 +136,11 @@ func (h handler) CreateRecipe(
 	if err != nil {
 		return nil, err
 	}
-	return publicapi.CreateRecipe201JSONResponse(recipeOutput(recipe)), nil
+	output, err := recipeOutput(recipe)
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.CreateRecipe201JSONResponse(output), nil
 }
 
 func (h handler) GetRecipe(
@@ -143,7 +162,11 @@ func (h handler) GetRecipe(
 	if err != nil {
 		return nil, err
 	}
-	return publicapi.GetRecipe200JSONResponse(recipeOutput(recipe)), nil
+	output, err := recipeOutput(recipe)
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.GetRecipe200JSONResponse(output), nil
 }
 
 func (h handler) ReviseRecipe(
@@ -209,7 +232,7 @@ func (h handler) ScaleIngredients(
 		return nil, err
 	}
 	id, err := uuid.Parse(req.Id)
-	if err != nil || id == uuid.Nil() {
+	if err != nil || id == uuid.Nil() || !nutrition.ValidServings(req.Params.Servings) {
 		return publicapi.ScaleIngredients400Response{}, nil
 	}
 	recipe, err := h.svc.GetRecipe(ctx, owner, id)
@@ -226,5 +249,12 @@ func (h handler) ScaleIngredients(
 	if err != nil {
 		return nil, err
 	}
-	return publicapi.ScaleIngredients200JSONResponse{Ingredients: ingredientsOutput(ingredients)}, nil
+	output, err := ingredientsOutput(ingredients)
+	if errors.Is(err, nutrition.ErrUnsafePublicNumber) {
+		return publicapi.ScaleIngredients400Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.ScaleIngredients200JSONResponse{Ingredients: output}, nil
 }

@@ -12,7 +12,7 @@ paths:
       parameters:
         - {name: search, in: query, schema: {type: string}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
-        - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647}}
       responses:
         '200':
           description: Recipes
@@ -80,7 +80,7 @@ paths:
   /api/public/v1/recipes/{id}/ingredients:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
-      - {name: servings, in: query, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      - {name: servings, in: query, required: true, schema: {type: integer, format: int64, minimum: 1, maximum: 10000}}
     get:
       operationId: scaleIngredients
       security:
@@ -106,7 +106,13 @@ components:
       required: [productId, quantity]
       properties:
         productId: {type: string}
-        quantity: {type: integer, format: int64, minimum: 1}
+        quantity: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+    ingredientInput:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: {type: string}
+        quantity: {type: integer, format: int64, minimum: 1, maximum: 1000000000}
     recipeInput:
       type: object
       required: [name, description, instructions, servings, ingredients]
@@ -114,13 +120,16 @@ components:
         name: {type: string, minLength: 1}
         description: {type: string}
         instructions: {type: string}
-        servings: {type: integer, format: int64, minimum: 1}
-        ingredients: {type: array, minItems: 1, items: {$ref: '#/components/schemas/ingredient'}}
+        servings: {type: integer, format: int64, minimum: 1, maximum: 10000}
+        ingredients: {type: array, minItems: 1, items: {$ref: '#/components/schemas/ingredientInput'}}
     recipe:
-      allOf:
-        - $ref: '#/components/schemas/recipeInput'
-        - type: object
-          required: [id]
-          properties:
-            id: {type: string}
-            role: {type: string, description: "Caller's resource role in list responses."}
+      type: object
+      required: [id, name, description, instructions, servings, ingredients]
+      properties:
+        id: {type: string}
+        name: {type: string, minLength: 1}
+        description: {type: string}
+        instructions: {type: string}
+        servings: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+        ingredients: {type: array, minItems: 1, items: {$ref: '#/components/schemas/ingredient'}}
+        role: {type: string, description: "Caller's resource role in list responses."}

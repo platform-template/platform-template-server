@@ -10,7 +10,10 @@ import (
 	auditevents "audit/api/events"
 	shoppingevents "shopping/api/events"
 	"shopping/internal/shopping/domain"
+
 	"shopping/internal/shopping/infra/mysql"
+
+	"github.com/distributed-programming-2026/lib/nutrition"
 )
 
 func (s *Service) CreateManualDemand(
@@ -210,6 +213,11 @@ func (s *Service) ConfirmPurchase(
 		if err != nil || !created {
 			return err
 		}
+		// The insert is part of this transaction. Exact legacy replays have already
+		// returned above; reject a new oversized purchase and roll back its insert.
+		if !validNewPurchase(demand.Data(), quantity) {
+			return domain.ErrInvalidPurchase
+		}
 		changed, err := demand.ApplyPurchase(purchase)
 		if err != nil || !changed {
 			return err
@@ -217,33 +225,57 @@ func (s *Service) ConfirmPurchase(
 		if err := p.Demand(ctx).Update(demand); err != nil {
 			return err
 		}
-		if s.dispatcherFactory == nil {
-			return errors.New("event dispatcher is not configured")
-		}
-		dispatcher := s.dispatcherFactory.NewDispatcher(ctx)
-		event := &shoppingevents.PurchaseConfirmed{
-			PurchaseId:     purchaseID.String(),
-			ShoppingListId: listID.String(),
-			DemandId:       demandID.String(),
-			ProductId:      data.ProductID.String(),
-			InventoryId:    inventoryID.String(),
-			Quantity:       quantity,
-			ActorId:        owner.String(),
-		}
-		if source := demand.Data().Source; source != nil {
-			event.MealPlanId = source.MealPlanID.String()
-			event.MealItemId = source.MealItemID.String()
-			event.Revision = source.Revision.String()
-		}
-		if err := dispatcher.Dispatch(event); err != nil {
-			return err
-		}
-		return s.recordDemandAudit(ctx, owner, demand, "shopping_purchase.confirmed")
+		return s.dispatchPurchaseConfirmed(ctx, owner, listID, data, demand)
 	})
 	if err != nil {
 		return fmt.Errorf("confirm purchase: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) dispatchPurchaseConfirmed(
+	ctx context.Context, owner, listID uuid.UUID, data domain.PurchaseData, demand *domain.Demand,
+) error {
+	if s.dispatcherFactory == nil {
+		return errors.New("event dispatcher is not configured")
+	}
+	dispatcher := s.dispatcherFactory.NewDispatcher(ctx)
+	event := &shoppingevents.PurchaseConfirmed{
+		PurchaseId:     data.ID.String(),
+		ShoppingListId: listID.String(),
+		DemandId:       data.DemandID.String(),
+		ProductId:      data.ProductID.String(),
+		InventoryId:    data.InventoryID.String(),
+		Quantity:       data.Quantity,
+		ActorId:        owner.String(),
+	}
+	if source := demand.Data().Source; source != nil {
+		event.MealPlanId = source.MealPlanID.String()
+		event.MealItemId = source.MealItemID.String()
+		event.Revision = source.Revision.String()
+	}
+	if err := dispatcher.Dispatch(event); err != nil {
+		return err
+	}
+	return s.recordDemandAudit(ctx, owner, demand, "shopping_purchase.confirmed")
+}
+
+// Reserve headroom for both the purchased total and the latest known shortage.
+// The next automatic allocation may keep the same shortage, so its historical
+// required total must still be representable. This applies only to new commands;
+// processing already accepted events retains the domain's int64 range.
+func validNewPurchase(data domain.DemandData, quantity int64) bool {
+	if !nutrition.ValidQuantity(quantity) || !nutrition.SafeQuantities(data.Purchased, data.Required) {
+		return false
+	}
+	headroom := nutrition.MaxPublicInteger - data.Purchased
+	if quantity > headroom {
+		return false
+	}
+	if data.Source != nil && !data.Cancelled && data.AllocationShortage != nil {
+		return *data.AllocationShortage <= headroom-quantity
+	}
+	return true
 }
 
 func validatePurchaseInput(

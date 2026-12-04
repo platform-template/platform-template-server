@@ -12,6 +12,8 @@ import (
 	mealplannerevents "mealplanner/api/events"
 	"mealplanner/internal/mealplanner/domain"
 	"mealplanner/internal/mealplanner/infra/mysql"
+
+	"github.com/distributed-programming-2026/lib/nutrition"
 )
 
 type InventoryAccess interface {
@@ -154,7 +156,7 @@ func (s *Service) prepareItem(ctx context.Context, owner uuid.UUID, input Schedu
 	}
 	switch input.Kind {
 	case domain.Dish:
-		if input.ProductID != uuid.Nil() || input.Quantity != 0 {
+		if input.ProductID != uuid.Nil() || input.Quantity != 0 || !nutrition.ValidServings(input.Servings) {
 			return nil, domain.ErrInvalidItem
 		}
 		snapshot, err := s.planning.Recipes.Snapshot(ctx, owner, input.RecipeID, input.Servings)
@@ -169,9 +171,15 @@ func (s *Service) prepareItem(ctx context.Context, owner uuid.UUID, input Schedu
 		data.RecipeDescription = snapshot.Description
 		data.RecipeInstructions = snapshot.Instructions
 		data.Servings = snapshot.Servings
+		// Reject an unrepresentable legacy recipe before persisting an item or dispatching a Saga.
+		for _, ingredient := range snapshot.Ingredients {
+			if !nutrition.SafeQuantities(ingredient.Quantity) {
+				return nil, domain.ErrInvalidItem
+			}
+		}
 		data.Ingredients = snapshot.Ingredients
 	case domain.Product:
-		if input.RecipeID != uuid.Nil() || input.Servings != 0 || input.Quantity <= 0 {
+		if input.RecipeID != uuid.Nil() || input.Servings != 0 || !nutrition.ValidQuantity(input.Quantity) {
 			return nil, domain.ErrInvalidItem
 		}
 		if err := s.planning.Inventory.ValidateProduct(ctx, input.ProductID); err != nil {

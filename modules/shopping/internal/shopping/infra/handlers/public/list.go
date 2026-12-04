@@ -5,6 +5,8 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/nutrition"
+
 	publicapi "shopping/api/server/publicapi"
 	"shopping/internal/shopping/domain"
 )
@@ -20,9 +22,12 @@ func listOutput(list *domain.List) publicapi.ShoppingList {
 	return publicapi.ShoppingList{Id: list.ID().String(), Name: list.Name()}
 }
 
-func demandOutput(demand *domain.Demand) publicapi.ShoppingDemand {
+func demandOutput(demand *domain.Demand) (publicapi.ShoppingDemand, error) {
 	data := demand.Data()
 	remaining := demand.Remaining()
+	if !nutrition.SafeQuantities(data.Required, data.Purchased, data.Pending, remaining) {
+		return publicapi.ShoppingDemand{}, nutrition.ErrUnsafePublicNumber
+	}
 	var remainingQuantity *int64
 	if data.Source == nil || data.Cancelled || data.AllocationShortage != nil {
 		remainingQuantity = &remaining
@@ -36,7 +41,7 @@ func demandOutput(demand *domain.Demand) publicapi.ShoppingDemand {
 		Pending:   data.Pending,
 		Cancelled: data.Cancelled,
 		Automatic: data.Source != nil,
-	}
+	}, nil
 }
 
 func (h handler) ListLists(
@@ -142,7 +147,7 @@ func (h handler) CreateManualDemand(
 		return publicapi.CreateManualDemand400Response{}, nil
 	}
 	productID, err := uuid.Parse(req.Body.ProductId)
-	if err != nil || productID == uuid.Nil() || req.Body.Quantity <= 0 {
+	if err != nil || productID == uuid.Nil() || !nutrition.ValidQuantity(req.Body.Quantity) {
 		return publicapi.CreateManualDemand400Response{}, nil
 	}
 	demand, err := h.svc.CreateManualDemand(ctx, owner, listID, productID, req.Body.Quantity)
@@ -155,7 +160,11 @@ func (h handler) CreateManualDemand(
 	if err != nil {
 		return nil, err
 	}
-	return publicapi.CreateManualDemand201JSONResponse(demandOutput(demand)), nil
+	output, err := demandOutput(demand)
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.CreateManualDemand201JSONResponse(output), nil
 }
 
 func (h handler) ListDemands(
@@ -179,7 +188,11 @@ func (h handler) ListDemands(
 	}
 	result := make([]publicapi.ShoppingDemand, 0, len(demands))
 	for _, demand := range demands {
-		result = append(result, demandOutput(demand))
+		output, err := demandOutput(demand)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, output)
 	}
 	return publicapi.ListDemands200JSONResponse{Demands: result}, nil
 }
@@ -193,7 +206,7 @@ func (h handler) UpdateManualDemand(
 		return nil, err
 	}
 	listID, demandID, err := parseDemandIDs(req.Id, req.DemandId)
-	if err != nil || req.Body == nil || req.Body.Quantity <= 0 {
+	if err != nil || req.Body == nil || !nutrition.ValidQuantity(req.Body.Quantity) {
 		return publicapi.UpdateManualDemand400Response{}, nil
 	}
 	err = h.svc.UpdateManualDemand(ctx, owner, listID, demandID, req.Body.Quantity)
@@ -255,7 +268,8 @@ func (h handler) ConfirmPurchase(
 		return publicapi.ConfirmPurchase400Response{}, nil
 	}
 	inventoryID, err := uuid.Parse(req.Body.InventoryId)
-	if err != nil || inventoryID == uuid.Nil() || req.Body.Quantity <= 0 {
+	if err != nil || inventoryID == uuid.Nil() || req.Body.Quantity <= 0 ||
+		!nutrition.SafeQuantities(req.Body.Quantity) {
 		return publicapi.ConfirmPurchase400Response{}, nil
 	}
 	err = h.svc.ConfirmPurchase(ctx, owner, listID, operationID, demandID, inventoryID, req.Body.Quantity)
