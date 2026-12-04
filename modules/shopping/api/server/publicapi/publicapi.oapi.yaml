@@ -79,6 +79,7 @@ paths:
                     items: {$ref: '#/components/schemas/shoppingDemand'}
         '400': {description: Invalid identifier}
         '404': {description: List not found}
+        '500': {description: Internal error or stored numeric value outside the safe JSON integer range}
   /api/public/v1/shopping-lists/{id}/demands/{demandId}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
@@ -123,6 +124,7 @@ paths:
                     items: {$ref: '#/components/schemas/purchase'}
         '400': {description: Invalid identifier}
         '404': {description: List or demand not found}
+        '500': {description: Internal error or stored numeric value outside the safe JSON integer range}
     post:
       operationId: confirmPurchase
       security: [{sessionCookie: []}]

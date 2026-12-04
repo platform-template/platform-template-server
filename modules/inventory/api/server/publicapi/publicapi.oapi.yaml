@@ -233,6 +233,7 @@ paths:
           description: Not found
         '503':
           description: Unavailable
+        '500': {description: Internal error or stored numeric value outside the safe JSON integer range}
   /api/public/v1/inventories/{inventoryId}/stocks/{productId}:
     parameters:
     - $ref: '#/components/parameters/inventoryID'
@@ -258,6 +259,7 @@ paths:
           description: Not found
         '503':
           description: Unavailable
+        '500': {description: Internal error or stored numeric value outside the safe JSON integer range}
     post:
       operationId: createStock
       security:
