@@ -84,3 +84,21 @@ func TestChangePassword(t *testing.T) {
 	require.Equal(t, http.StatusOK, newProfile.StatusCode())
 	require.Equal(t, id, newProfile.JSON200.UserId.String())
 }
+
+func TestIncorrectCurrentPasswordPreservesSession(t *testing.T) {
+	ctx, client, user := scenario(t)
+	id := registeredUser(t, ctx, user)
+	cookie := loggedIn(t, ctx, client, user.Login, user.Password)
+
+	response, err := client.ChangePasswordWithResponse(
+		ctx,
+		authapi.ChangePasswordRequest{OldPassword: "wrong-password", NewPassword: "new-password-123"},
+		withCookie(cookie),
+	)
+
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnprocessableEntity, response.StatusCode())
+	result := profile(t, ctx, cookie)
+	require.Equal(t, http.StatusOK, result.StatusCode())
+	require.Equal(t, id, result.JSON200.UserId.String())
+}

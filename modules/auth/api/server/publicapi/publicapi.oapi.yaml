@@ -67,7 +67,9 @@ paths:
         "400":
           description: Invalid new password
         "401":
-          description: Invalid session or old password
+          description: Invalid session
+        "422":
+          description: Incorrect current password
         "409":
           description: New password matches the old password
         "500":

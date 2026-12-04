@@ -282,7 +282,7 @@ func TestAuthHTTPChangePassword(t *testing.T) {
 		OldPassword: incorrectPassword,
 		NewPassword: thirdPassword,
 	}, valid)
-	require.Equal(t, http.StatusUnauthorized, response.statusCode)
+	require.Equal(t, http.StatusUnprocessableEntity, response.statusCode)
 	_ = login(t, testUsers.password, changedPassword)
 
 	response = authRequest(t, authAPIPath+"/change-password", changePasswordRequest{

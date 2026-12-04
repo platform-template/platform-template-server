@@ -86,8 +86,9 @@ func (h *handler) ChangePassword(
 		switch {
 		case errors.Is(err, domain.ErrInvalidPassword):
 			return authResponse{status: http.StatusBadRequest}, nil
-		case errors.Is(err, app.ErrInvalidCredentials),
-			errors.Is(err, app.ErrInvalidSession),
+		case errors.Is(err, app.ErrInvalidCredentials):
+			return authResponse{status: http.StatusUnprocessableEntity}, nil
+		case errors.Is(err, app.ErrInvalidSession),
 			errors.Is(err, domain.ErrCredentialNotFound):
 			return authResponse{status: http.StatusUnauthorized}, nil
 		case errors.Is(err, domain.ErrPasswordUnchanged):
