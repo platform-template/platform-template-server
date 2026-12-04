@@ -3,11 +3,11 @@ module authz
 go 1.27.1
 
 require (
-	github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/uow v0.0.5
-	github.com/distributed-programming-2026/lib v0.0.0-00010101000000-000000000000
+	github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/uow v0.0.6
+	github.com/distributed-programming-2026/lib v0.0.0
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-chi/chi/v5 v5.3.2
 	github.com/go-sql-driver/mysql v1.10.1
@@ -19,6 +19,7 @@ require (
 	golang.org/x/sync v0.22.0
 	google.golang.org/grpc v1.84.0
 	google.golang.org/protobuf v1.36.12
+	session v0.0.0
 )
 
 require (
@@ -34,7 +35,7 @@ require (
 	github.com/containerd/log v0.1.0 // indirect
 	github.com/containerd/platforms v0.2.1 // indirect
 	github.com/cpuguy83/dockercfg v0.3.2 // indirect
-	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.5 // indirect
+	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.6 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/go-connections v0.7.0 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
@@ -84,3 +85,5 @@ require (
 )
 
 replace github.com/distributed-programming-2026/lib => ../../lib
+
+replace session => ../session
