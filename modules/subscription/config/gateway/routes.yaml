@@ -9,7 +9,6 @@ routes:
     target: subscription-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
   - pattern: '^/subscription/api/public/v1/users/[^/]+/subscriptions(?:/[^/]+/payment)?$'
     allowedMethods: [GET, POST]
@@ -19,7 +18,6 @@ routes:
     target: subscription-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: subscription, superuser: "true"}

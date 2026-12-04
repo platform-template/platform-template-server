@@ -138,7 +138,6 @@ def run_action(args, root, modules, env, command):
             # Validate with the exact image used at runtime before starting infrastructure.
             compose("run", "--rm", "--no-deps", "gateway", "--config", "/config", "check-config")
             subprocess.run(["mise", "run", "healthcheck-build"], cwd=root, env=env, check=True)
-            subprocess.run(["mise", "run", "request-id-build"], cwd=root, env=env, check=True)
             for path in modules:
                 subprocess.run(["mise", "run", f"//modules/{path.parent.name}:build"], cwd=root, env=env, check=True)
         compose("up", "-d", "--wait", "mysql", "rabbitmq")

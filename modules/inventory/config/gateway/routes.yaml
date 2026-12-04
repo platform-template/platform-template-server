@@ -9,7 +9,6 @@ routes:
     target: inventory-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: inventory}
@@ -23,7 +22,6 @@ routes:
     target: inventory-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: inventory, superuser: write}
@@ -34,7 +32,6 @@ routes:
     target: inventory-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: inventory}

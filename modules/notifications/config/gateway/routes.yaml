@@ -10,7 +10,6 @@ routes:
     target: notifications-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
   - pattern: '^/notifications/api/.*$'
     rewrite:
@@ -18,5 +17,4 @@ routes:
       new: '/$1'
     target: notifications-service:8082
     interceptors:
-      - id: request-id
       - id: session

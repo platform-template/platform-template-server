@@ -6,5 +6,3 @@ routes:
     allowedMethods: [POST]
     target: registration-service:8082
     disableHostRewrite: true
-    interceptors:
-      - id: request-id

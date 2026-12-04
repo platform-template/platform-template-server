@@ -48,12 +48,6 @@ services:
       timeout: 5s
       retries: 60
 
-  request-id:
-    <<: *service
-    image: distributed-programming-request-id:e2e
-    environment:
-      REQUEST_ID_SIGNING_KEY: ${REQUEST_ID_SIGNING_KEY:-}
-
   mysql:
     image: mysql:8.4
     command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
@@ -403,6 +397,8 @@ services:
 
   gateway:
     image: distributed-programming-gateway:e2e
+    environment:
+      REQUEST_ID_SIGNING_KEY: ${REQUEST_ID_SIGNING_KEY:-}
     ports: ["127.0.0.1::80", "127.0.0.1::15000"]
     healthcheck:
       <<: *healthcheck
@@ -410,7 +406,6 @@ services:
     volumes:
       - *healthcheck-binary
       - ../config/gateway/gateway.yaml:/config/0000-root.yaml:ro
-      - ../config/gateway/request-id.yaml:/config/request-id.yaml:ro
       - ../modules/auth/config/gateway/routes.yaml:/config/auth-routes.yaml:ro
       - ../modules/registration/config/gateway/routes.yaml:/config/registration-routes.yaml:ro
       - ../modules/identity/config/gateway/routes.yaml:/config/identity-routes.yaml:ro
@@ -428,8 +423,6 @@ services:
       - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
       - ../modules/subscription/config/gateway/routes.yaml:/config/subscription-routes.yaml:ro
     depends_on:
-      request-id:
-        condition: service_healthy
       auth-service:
         condition: service_healthy
       registration-service:

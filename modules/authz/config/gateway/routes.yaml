@@ -7,7 +7,6 @@ routes:
     target: authz-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: authz, superuser: "true"}
@@ -16,14 +15,12 @@ routes:
     target: authz-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
   - pattern: '^/api/v1/authz/grants/[0-9a-fA-F-]{36}$'
     allowedMethods: [GET]
     target: authz-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: authz, superuser: "true"}
@@ -32,7 +29,6 @@ routes:
     target: authz-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: authz, superuser: "true"}

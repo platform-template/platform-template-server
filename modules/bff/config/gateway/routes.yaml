@@ -9,5 +9,4 @@ routes:
     target: bff-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session

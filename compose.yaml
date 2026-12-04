@@ -33,28 +33,11 @@ services:
       timeout: 5s
       retries: 60
 
-  request-id:
-    image: distributed-programming-request-id:local
-    build:
-      context: ./lib
-      dockerfile: cmd/requestid/Dockerfile
-    environment:
-      REQUEST_ID_SIGNING_KEY: ${REQUEST_ID_SIGNING_KEY:-}
-    volumes:
-      - ./dist/healthcheck:/healthcheck:ro
-    healthcheck:
-      test: ["CMD", "/healthcheck", "http://127.0.0.1:8082/healthz"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
-
   gateway:
     image: ${LOCAL_GATEWAY_IMAGE:-distributed-programming-gateway:local}
     platform: linux/amd64
-    depends_on:
-      request-id:
-        condition: service_healthy
     environment:
+      REQUEST_ID_SIGNING_KEY: ${REQUEST_ID_SIGNING_KEY:-}
       LOCAL_GATEWAY_CONFIG_HASH: ${LOCAL_GATEWAY_CONFIG_HASH:-}
     ports:
       - "${LOCAL_GATEWAY_PORT:-80}:80"

@@ -1,6 +1,0 @@
-kind: gateway/service/v1
-name: request-id
-interceptor:
-  address: request-id:8081
-  transport: grpc
-  timeout: 2s

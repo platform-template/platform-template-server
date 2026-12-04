@@ -9,7 +9,6 @@ routes:
     target: mealplanner-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: mealplanner}
@@ -23,7 +22,6 @@ routes:
     target: mealplanner-service:8082
     disableHostRewrite: true
     interceptors:
-      - id: request-id
       - id: session
       - id: authz
         parameters: {module_key: mealplanner}
