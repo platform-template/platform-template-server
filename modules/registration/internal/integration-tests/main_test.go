@@ -20,7 +20,10 @@ import (
 	"registration/internal/registration/infra/mysql/migrations"
 )
 
-var journalDSN string
+var (
+	journalDSN     string
+	mysqlContainer *tcmysql.MySQLContainer
+)
 
 func TestMain(m *testing.M) {
 	os.Exit(runTests(m))
@@ -46,6 +49,7 @@ func runTests(m *testing.M) (code int) {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	mysqlContainer = container
 	journalDSN, err = container.ConnectionString(ctx, "parseTime=true")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
