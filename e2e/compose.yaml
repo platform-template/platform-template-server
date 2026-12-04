@@ -466,7 +466,6 @@ services:
       - ../modules/authz/config/gateway/routes.yaml:/config/authz-routes.yaml:ro
       - ../modules/inventory/config/gateway/routes.yaml:/config/inventory-routes.yaml:ro
       - ../modules/recipes/config/gateway/routes.yaml:/config/recipes-routes.yaml:ro
-      - ../modules/mealplanner/config/gateway/interceptor.yaml:/config/mealplanner-interceptor.yaml:ro
       - ../modules/mealplanner/config/gateway/routes.yaml:/config/mealplanner-routes.yaml:ro
       - ../modules/shopping/config/gateway/interceptor.yaml:/config/shopping-interceptor.yaml:ro
       - ../modules/shopping/config/gateway/routes.yaml:/config/shopping-routes.yaml:ro

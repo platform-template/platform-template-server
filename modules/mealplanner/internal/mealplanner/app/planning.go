@@ -164,7 +164,12 @@ func (s *Service) prepareItem(ctx context.Context, owner uuid.UUID, input Schedu
 		if snapshot.RecipeID != input.RecipeID || snapshot.Servings != input.Servings {
 			return nil, domain.ErrInvalidItem
 		}
-		data.RecipeID, data.RecipeName, data.RecipeDescription, data.RecipeInstructions, data.Servings, data.Ingredients = snapshot.RecipeID, snapshot.Name, snapshot.Description, snapshot.Instructions, snapshot.Servings, snapshot.Ingredients
+		data.RecipeID = snapshot.RecipeID
+		data.RecipeName = snapshot.Name
+		data.RecipeDescription = snapshot.Description
+		data.RecipeInstructions = snapshot.Instructions
+		data.Servings = snapshot.Servings
+		data.Ingredients = snapshot.Ingredients
 	case domain.Product:
 		if input.RecipeID != uuid.Nil() || input.Servings != 0 || input.Quantity <= 0 {
 			return nil, domain.ErrInvalidItem

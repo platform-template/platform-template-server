@@ -49,8 +49,11 @@ func (s *Service) CompleteItem(ctx context.Context, actor, planID, itemID uuid.U
 			return errors.New("event dispatcher is not configured")
 		}
 		request := &mealplannerevents.MealCompletionRequested{
-			PlanId: planID.String(), ItemId: itemID.String(), Revision: data.Revision.String(),
-			ActorId: actor.String(), ShoppingListId: data.ShoppingListID.String(),
+			PlanId:         planID.String(),
+			ItemId:         itemID.String(),
+			Revision:       data.Revision.String(),
+			ActorId:        actor.String(),
+			ShoppingListId: data.ShoppingListID.String(),
 		}
 		for _, inventoryID := range data.InventoryIDs {
 			request.InventoryIds = append(request.InventoryIds, inventoryID.String())

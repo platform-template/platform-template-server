@@ -157,7 +157,13 @@ func (s *Service) ConfirmCancellation(ctx context.Context, input CancellationCon
 			return err
 		}
 		return s.dispatcherFactory.NewDispatcher(ctx).
-			Dispatch(&auditevents.AuditRecordRequested{ActorId: input.ActorID.String(), Action: "meal_item.cancelled", TargetType: auditMealItemTarget, TargetId: input.ItemID.String(), MetadataJson: metadata})
+			Dispatch(&auditevents.AuditRecordRequested{
+				ActorId:      input.ActorID.String(),
+				Action:       "meal_item.cancelled",
+				TargetType:   auditMealItemTarget,
+				TargetId:     input.ItemID.String(),
+				MetadataJson: metadata,
+			})
 	})
 	if err != nil {
 		return fmt.Errorf("confirm meal cancellation: %w", err)

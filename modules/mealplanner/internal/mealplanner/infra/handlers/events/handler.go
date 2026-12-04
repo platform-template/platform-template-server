@@ -7,7 +7,6 @@ import (
 	"uuid"
 
 	inventoryevents "inventory/api/events"
-	mealplannerevents "mealplanner/api/events"
 	"mealplanner/internal/mealplanner/app"
 	"mealplanner/internal/mealplanner/domain"
 	shoppingevents "shopping/api/events"
@@ -24,12 +23,11 @@ type allocationHandler interface {
 	RetryAfterPurchase(context.Context, app.PurchaseConfirmation) error
 }
 type handler struct {
-	logger  *slog.Logger
 	service allocationHandler
 }
 
-func NewHandler(logger *slog.Logger, service allocationHandler) event.Handler {
-	return &handler{logger: logger, service: service}
+func NewHandler(_ *slog.Logger, service allocationHandler) event.Handler {
+	return &handler{service: service}
 }
 func parseID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
@@ -39,14 +37,6 @@ func parseID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
-	if envelope.Producer() == "mealplanner" && envelope.Type() == "Echo" {
-		var echo mealplannerevents.Echo
-		if err := envelope.UnmarshalPayload(&echo); err != nil {
-			return err
-		}
-		h.logger.InfoContext(ctx, "echo received", slog.String("echo_id", echo.ID), slog.String("body", echo.Body))
-		return nil
-	}
 	switch {
 	case envelope.Producer() == inventoryProducer && envelope.Type() == "AllocationCancelled":
 		return h.confirmInventoryCancellation(ctx, envelope)

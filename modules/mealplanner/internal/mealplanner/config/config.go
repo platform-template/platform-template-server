@@ -7,7 +7,6 @@ import (
 
 type Env struct {
 	App       App       `envconfig:"app"`
-	GRPC      GRPC      `envconfig:"grpc"`
 	HTTP      HTTP      `envconfig:"http"`
 	MySQL     MySQL     `envconfig:"mysql"`
 	AMQP      AMQP      `envconfig:"amqp"`
@@ -34,10 +33,6 @@ type Access struct {
 type App struct {
 	Debug        bool          `envconfig:"debug"`
 	GraceTimeout time.Duration `envconfig:"grace_timeout" default:"30s"`
-}
-
-type GRPC struct {
-	Address string `envconfig:"address" default:":8081"`
 }
 
 type HTTP struct {
@@ -95,7 +90,7 @@ func (c Env) Validate() error {
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" ||
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
-		c.GRPC.Address == "" || c.Inventory.Address == "" || c.Recipes.Address == "" ||
+		c.Inventory.Address == "" || c.Recipes.Address == "" ||
 		c.Shopping.Address == "" || c.Access.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}

@@ -294,19 +294,6 @@ func (i *Item) RequestCancellation() error {
 	}
 }
 
-// RequestRetry compensates the current partial allocation before creating a new
-// revision. Existing reservations stay terminal and cannot leak into the retry.
-func (i *Item) RequestRetry() error {
-	if i.data.State != Missing {
-		return ErrInvalidTransition
-	}
-	i.data.State = Cancelling
-	i.data.RetryRequested = true
-	i.data.InventoryCancellationConfirmed = false
-	i.data.ShoppingCancellationConfirmed = false
-	return nil
-}
-
 // CancelRetry gives an explicit user cancellation precedence over a purchase
 // notification that was already in flight.
 func (i *Item) CancelRetry() bool {

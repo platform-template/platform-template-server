@@ -54,8 +54,11 @@ func (s *Service) ReviseItem(
 			return err
 		}
 		request := &mealplannerevents.MealCancellationRequested{
-			PlanId: input.PlanID.String(), ItemId: itemID.String(), Revision: data.Revision.String(),
-			ActorId: actor.String(), ShoppingListId: data.ShoppingListID.String(),
+			PlanId:         input.PlanID.String(),
+			ItemId:         itemID.String(),
+			Revision:       data.Revision.String(),
+			ActorId:        actor.String(),
+			ShoppingListId: data.ShoppingListID.String(),
 		}
 		for _, id := range data.InventoryIDs {
 			request.InventoryIds = append(request.InventoryIds, id.String())

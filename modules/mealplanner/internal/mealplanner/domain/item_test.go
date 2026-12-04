@@ -78,7 +78,7 @@ func TestItemValidationAndCancellation(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidItem)
 }
 
-func TestItemRetriesAfterCompensatingPartialAllocation(t *testing.T) {
+func TestLegacyItemRetriesAfterCompensatingPartialAllocation(t *testing.T) {
 	product, inventory, revision := uuid.New(), uuid.New(), uuid.New()
 	item, err := NewItem(
 		ItemData{
@@ -103,7 +103,11 @@ func TestItemRetriesAfterCompensatingPartialAllocation(t *testing.T) {
 	require.True(t, changed)
 	require.Equal(t, Missing, item.Data().State)
 
-	require.NoError(t, item.RequestRetry())
+	legacy := item.Data()
+	legacy.State = Cancelling
+	legacy.RetryRequested = true
+	item, err = RestoreItem(legacy)
+	require.NoError(t, err)
 	_, err = item.ConfirmCancellation(revision, InventoryParticipant)
 	require.NoError(t, err)
 	_, err = item.ConfirmCancellation(revision, ShoppingParticipant)
@@ -124,7 +128,7 @@ func TestItemRetriesAfterCompensatingPartialAllocation(t *testing.T) {
 	require.Equal(t, Cancelling, item.Data().State)
 }
 
-func TestItemUserCancellationWinsOverRetry(t *testing.T) {
+func TestItemUserCancellationWinsOverLegacyRetry(t *testing.T) {
 	product, revision := uuid.New(), uuid.New()
 	item, err := NewItem(
 		ItemData{
@@ -142,7 +146,11 @@ func TestItemUserCancellationWinsOverRetry(t *testing.T) {
 	changed, err := item.ApplyReservation(revision, 1, []Ingredient{{ProductID: product, Quantity: 1}})
 	require.NoError(t, err)
 	require.True(t, changed)
-	require.NoError(t, item.RequestRetry())
+	legacy := item.Data()
+	legacy.State = Cancelling
+	legacy.RetryRequested = true
+	item, err = RestoreItem(legacy)
+	require.NoError(t, err)
 	require.True(t, item.CancelRetry())
 	_, err = item.ConfirmCancellation(revision, InventoryParticipant)
 	require.NoError(t, err)

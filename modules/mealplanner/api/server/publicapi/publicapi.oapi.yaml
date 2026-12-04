@@ -169,22 +169,6 @@ paths:
         '400': {description: Invalid state or identifier}
         '404': {description: Plan not found}
         '409': {description: Concurrent modification}
-  /api/public/v1/echo:
-    post:
-      operationId: echo
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/echoRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/echoResponseData"
 components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
@@ -250,17 +234,3 @@ components:
       properties:
         productId: {type: string}
         quantity: {type: integer, format: int64, minimum: 1}
-    echoRequest:
-      type: object
-      properties:
-        body:
-          type: string
-      required:
-        - body
-    echoResponseData:
-      type: object
-      properties:
-        operationID:
-          type: string
-      required:
-        - operationID
