@@ -5,12 +5,11 @@ import (
 	"errors"
 	"log/slog"
 
+	domainevent "github.com/distributed-programming-2026/lib/event"
 	"github.com/urfave/cli/v3"
-	"golang.org/x/sync/errgroup"
 
 	"notifications/internal/notifications/app"
 	"notifications/internal/notifications/config"
-	eventinfra "notifications/internal/notifications/infra/event"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -36,37 +35,19 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		err = errors.Join(err, connection.Stop())
 	}()
 
-	dispatcher, relay, err := newDispatcher(logger, conf, db, connection)
-	if err != nil {
-		return err
-	}
+	// Keep the durable business-event queue available before the consumer starts.
+	connection.Producer(domainevent.DomainExchange(), eventQueue(conf), eventBinding(conf))
 
 	err = connection.Start()
 	if err != nil {
 		return err
 	}
 
-	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
-	svc := app.NewService(db.unit, dispatcherFactory)
+	svc := app.NewService(db.unit)
 	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
 		return err
 	}
 
-	grpcServer, err := newGRPCServer(logger, conf, svc)
-	if err != nil {
-		return err
-	}
-
-	errGroup, egCtx := errgroup.WithContext(ctx)
-	errGroup.Go(func() error {
-		return httpServer.Serve(egCtx)
-	})
-	errGroup.Go(func() error {
-		return grpcServer.Serve(egCtx)
-	})
-	errGroup.Go(func() error {
-		return runRelay(egCtx, logger, relay, conf.Relay)
-	})
-	return errGroup.Wait()
+	return httpServer.Serve(ctx)
 }

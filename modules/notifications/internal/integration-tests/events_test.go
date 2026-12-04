@@ -71,7 +71,7 @@ func TestGenericNotificationDelivery(t *testing.T) {
 func TestNotificationInboxAtomicity(t *testing.T) {
 	client := testEnv.connector.TransactionalClient()
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), nmysql.NewRepositoryProvider)
-	handler := handlers.NewHandler(slog.Default(), app.NewService(unit, nil))
+	handler := handlers.NewHandler(app.NewService(unit))
 	user := uuid.New()
 	envelope, err := event.New(
 		t.Context(),

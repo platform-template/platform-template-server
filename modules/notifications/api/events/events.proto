@@ -3,12 +3,6 @@ package notificationsEvents;
 
 option go_package = "/.;notificationsevents";
 
-message Echo {
-  string ID = 1;
-  string Body = 2;
-  string request_id = 100;
-}
-
 // An initiating service provides the recipient and display content.
 message NotificationRequested {
   string user_id = 1;

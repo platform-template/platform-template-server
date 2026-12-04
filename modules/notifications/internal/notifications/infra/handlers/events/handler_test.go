@@ -2,7 +2,6 @@ package events
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"uuid"
 
@@ -44,7 +43,7 @@ func TestNotificationRequest(t *testing.T) {
 		},
 	)
 	require.NoError(t, err)
-	require.NoError(t, NewHandler(slog.Default(), creator).Handle(t.Context(), envelope))
+	require.NoError(t, NewHandler(creator).Handle(t.Context(), envelope))
 	require.Equal(
 		t,
 		app.CreateNotificationInput{
@@ -63,7 +62,7 @@ func TestNotificationRequest(t *testing.T) {
 		&notificationsevents.NotificationRequested{UserId: "invalid"},
 	)
 	require.NoError(t, err)
-	require.Error(t, NewHandler(slog.Default(), creator).Handle(t.Context(), invalid))
+	require.Error(t, NewHandler(creator).Handle(t.Context(), invalid))
 	require.Equal(t, 1, creator.calls)
 }
 

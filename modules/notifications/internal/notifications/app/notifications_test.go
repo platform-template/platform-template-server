@@ -23,7 +23,7 @@ func (u failingUnit) ExecuteWithRepositoryProvider(_ context.Context, _ func(*my
 }
 
 func TestListValidatesPaginationAndUser(t *testing.T) {
-	svc := NewService(failingUnit{}, nil)
+	svc := NewService(failingUnit{})
 	tests := []struct {
 		name    string
 		user    uuid.UUID
@@ -59,7 +59,7 @@ func TestListValidatesPaginationAndUser(t *testing.T) {
 }
 
 func TestCreateValidatesAndPreservesUnitErrors(t *testing.T) {
-	duplicate := NewService(failingUnit{err: domain.ErrDuplicate}, nil)
+	duplicate := NewService(failingUnit{err: domain.ErrDuplicate})
 	input := CreateNotificationInput{
 		UserID: uuid.New(),
 		Kind:   "access.granted",
@@ -80,7 +80,7 @@ func TestCreateValidatesAndPreservesUnitErrors(t *testing.T) {
 
 func TestOperationsPreserveUnitErrors(t *testing.T) {
 	expected := errors.New("transaction failed")
-	svc := NewService(failingUnit{err: expected}, nil)
+	svc := NewService(failingUnit{err: expected})
 	userID := uuid.New()
 
 	_, err := svc.ListNotifications(t.Context(), userID, domain.ListOptions{})
@@ -92,7 +92,7 @@ func TestOperationsPreserveUnitErrors(t *testing.T) {
 	err = svc.MarkAsRead(t.Context(), userID, uuid.New())
 	require.ErrorIs(t, err, expected)
 
-	svc = NewService(failingUnit{err: domain.ErrNotFound}, nil)
+	svc = NewService(failingUnit{err: domain.ErrNotFound})
 	err = svc.MarkAsRead(t.Context(), userID, uuid.New())
 	require.ErrorIs(t, err, domain.ErrNotFound)
 }

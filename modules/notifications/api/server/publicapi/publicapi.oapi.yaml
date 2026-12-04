@@ -87,22 +87,6 @@ paths:
           description: Internal error
         "503":
           description: Session service unavailable
-  /api/public/v1/echo:
-    post:
-      operationId: echo
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/echoRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/echoResponseData"
 components:
   securitySchemes:
     sessionCookie:
@@ -144,17 +128,3 @@ components:
         count:
           type: integer
           format: int64
-    echoRequest:
-      type: object
-      properties:
-        body:
-          type: string
-      required:
-        - body
-    echoResponseData:
-      type: object
-      properties:
-        operationID:
-          type: string
-      required:
-        - operationID

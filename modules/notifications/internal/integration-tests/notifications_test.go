@@ -31,7 +31,7 @@ func TestNotificationsHTTP(t *testing.T) {
 		mysql.NewConnectionPool(testEnv.connector.TransactionalClient()),
 		nmysql.NewRepositoryProvider,
 	)
-	svc := app.NewService(unit, nil)
+	svc := app.NewService(unit)
 
 	first, err := svc.CreateNotification(t.Context(), app.CreateNotificationInput{
 		UserID: user,
@@ -160,7 +160,7 @@ func TestApplicationDefaultLimit(t *testing.T) {
 		mysql.NewConnectionPool(testEnv.connector.TransactionalClient()),
 		nmysql.NewRepositoryProvider,
 	)
-	svc := app.NewService(unit, nil)
+	svc := app.NewService(unit)
 	for range app.DefaultLimit + 1 {
 		_, err := svc.CreateNotification(t.Context(), app.CreateNotificationInput{
 			UserID: userID,

@@ -16,7 +16,3 @@ func NewRepositoryProvider(client mysql.ClientContext) *RepositoryProvider {
 func (p *RepositoryProvider) Notification(ctx context.Context) domain.NotificationRepository {
 	return repository.New(ctx, p.client)
 }
-
-func (p *RepositoryProvider) Echo(ctx context.Context) domain.EchoRepository {
-	return repository.NewEchoRepository(ctx, p.client)
-}
