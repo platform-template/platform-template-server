@@ -145,27 +145,8 @@ services:
     environment:
       SESSION_MYSQL_ADDRESS: mysql:3306
       SESSION_APP_GRACE_TIMEOUT: 2s
-      SESSION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
       mysql:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-
-  session-message-handler:
-    <<: *service
-    image: distributed-programming-session:e2e
-    command: [message-handler]
-    environment:
-      SESSION_MYSQL_ADDRESS: mysql:3306
-      SESSION_APP_GRACE_TIMEOUT: 2s
-      SESSION_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-    depends_on:
-      session-service:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
-      rabbitmq:
         condition: service_healthy
 
   authz-service:
