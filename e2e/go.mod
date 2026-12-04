@@ -168,3 +168,7 @@ replace auth => ../modules/auth
 replace authz => ../modules/authz
 
 replace registration => ../modules/registration
+
+replace audit => ../modules/audit
+
+replace notifications => ../modules/notifications
