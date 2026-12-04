@@ -68,8 +68,9 @@ printf '%s\n' "$packages" | awk '!/\/internal\/integration-tests($|\/)/' | xargs
 run = "golangci-lint run"
 
 [tasks.integration-tests]
-depends = ["build"]
+depends = ["build", "//modules/registration:build", "//modules/identity:grpc-generate"]
 run = [
     "docker build --tag distributed-programming-auth:integration .",
+    "docker build --tag distributed-programming-registration:integration ../registration",
     "go test -v -count=1 ./internal/integration-tests",
 ]

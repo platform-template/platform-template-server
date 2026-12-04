@@ -101,8 +101,8 @@ type preparedIdentity struct {
 type identityRPCFaults struct {
 	mu sync.Mutex
 
-	failPrepare bool
-	failCommit  bool
+	failPrepare    bool
+	failAllCommits bool
 
 	prepareCalls int
 }
@@ -124,8 +124,7 @@ func (f *identityRPCFaults) intercept(
 		f.failPrepare = false
 
 	case strings.HasSuffix(info.FullMethod, "/CommitRegistration"):
-		fail = f.failCommit
-		f.failCommit = false
+		fail = f.failAllCommits
 	}
 
 	f.mu.Unlock()
@@ -146,10 +145,10 @@ func (f *identityRPCFaults) failNextPrepare() {
 	f.failPrepare = true
 }
 
-func (f *identityRPCFaults) failNextCommit() {
+func (f *identityRPCFaults) failCommitsUntilReset() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.failCommit = true
+	f.failAllCommits = true
 }
 
 func (f *identityRPCFaults) prepareCount() int {
@@ -162,7 +161,7 @@ func (f *identityRPCFaults) reset() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.failPrepare = false
-	f.failCommit = false
+	f.failAllCommits = false
 }
 
 type identityMock struct {

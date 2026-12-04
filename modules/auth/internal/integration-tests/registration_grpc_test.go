@@ -36,13 +36,13 @@ func TestRegistrationParticipantGRPC(t *testing.T) {
 		transaction := &api.RegistrationTransactionRequest{TransactionId: transactionID.String()}
 		_, err := client.PrepareRegistration(ctx, input)
 		require.NoError(t, err)
-		require.Zero(t, countCredentials(t, ctx, db, userID))
+		require.Zero(t, countCredentials(ctx, t, db, userID))
 
 		_, err = client.CommitRegistration(ctx, transaction)
 		require.NoError(t, err)
 		_, err = client.CommitRegistration(ctx, transaction)
 		require.NoError(t, err)
-		require.Equal(t, 1, countCredentials(t, ctx, db, userID))
+		require.Equal(t, 1, countCredentials(ctx, t, db, userID))
 
 		_, err = client.RollbackRegistration(ctx, transaction)
 		require.Equal(t, codes.FailedPrecondition, status.Code(err))
@@ -74,7 +74,7 @@ func TestRegistrationParticipantGRPC(t *testing.T) {
 			Password:      initialPassword,
 		})
 		require.Equal(t, codes.FailedPrecondition, status.Code(err))
-		require.Zero(t, countCredentials(t, ctx, db, userID))
+		require.Zero(t, countCredentials(ctx, t, db, userID))
 	})
 
 	t.Run("invalid input", func(t *testing.T) {

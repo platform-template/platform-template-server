@@ -32,7 +32,7 @@ func createSystemUser(ctx context.Context, t *testing.T, firstName string) syste
 	user, err := fixtures.User()
 	require.NoError(t, err)
 	user.FirstName = firstName
-	id := registeredUser(t, ctx, client, user)
+	id := registeredUser(t, ctx, user)
 	return systemUser{id: id, cookie: loggedIn(t, ctx, client, user.Login, user.Password)}
 }
 

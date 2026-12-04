@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"auth/internal/auth/app"
 	identityapi "identity/api/server/internalapi"
 
 	"github.com/stretchr/testify/require"
@@ -94,10 +93,14 @@ func authRequest(t *testing.T, path string, body any, cookie *http.Cookie) httpR
 		payload, err = json.Marshal(body)
 		require.NoError(t, err)
 	}
+	address := testEnv.conf.HTTP.Address
+	if path == authAPIPath+"/register" {
+		address = testEnv.registrationAddress
+	}
 	request, err := http.NewRequestWithContext(
 		t.Context(),
 		http.MethodPost,
-		"http://"+testEnv.conf.HTTP.Address+path,
+		"http://"+address+path,
 		bytes.NewReader(payload),
 	)
 	require.NoError(t, err)
@@ -172,16 +175,11 @@ SELECT password_hash FROM password_credentials WHERE user_id = ?`, userID)
 	require.Equal(t, userID, identityResponse.GetUserId())
 
 	var state string
-
-	err = testEnv.connector.TransactionalClient().GetContext(
-		t.Context(),
-		"test.auth.registration.state",
-		&state,
-		`SELECT state FROM registration_transactions WHERE user_id = ?`,
-		userID,
-	)
+	journal := registrationDB(t)
+	err = journal.QueryRowContext(t.Context(), "SELECT state FROM registration_transactions WHERE user_id = ?", userID).
+		Scan(&state)
 	require.NoError(t, err)
-	require.Equal(t, string(app.RegistrationCommitted), state)
+	require.Equal(t, registrationCommitted, state)
 
 	duplicate := testUsers.register
 	duplicate.email = "second@example.com"

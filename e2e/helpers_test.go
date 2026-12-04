@@ -11,11 +11,12 @@ import (
 	authapi "auth/api/server/publicapi"
 	"e2e/internal/clients"
 	"e2e/internal/fixtures"
+	registrationapi "registration/api/server/publicapi"
 
 	"github.com/stretchr/testify/require"
 )
 
-func scenario(t *testing.T) (context.Context, *authapi.ClientWithResponses, authapi.RegisterRequest) {
+func scenario(t *testing.T) (context.Context, *authapi.ClientWithResponses, registrationapi.RegisterRequest) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	t.Cleanup(cancel)
@@ -29,10 +30,11 @@ func scenario(t *testing.T) (context.Context, *authapi.ClientWithResponses, auth
 func registeredUser(
 	t *testing.T,
 	ctx context.Context,
-	client *authapi.ClientWithResponses,
-	user authapi.RegisterRequest,
+	user registrationapi.RegisterRequest,
 ) string {
 	t.Helper()
+	client, err := clients.Registration(ctx, env)
+	require.NoError(t, err)
 	response, err := client.RegisterWithResponse(ctx, user)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusCreated, response.StatusCode())

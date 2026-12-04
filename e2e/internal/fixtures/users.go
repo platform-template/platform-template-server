@@ -1,9 +1,9 @@
 package fixtures
 
 import (
-	publicapi "auth/api/server/publicapi"
 	"crypto/rand"
 	"encoding/hex"
+	publicapi "registration/api/server/publicapi"
 
 	openapi "github.com/oapi-codegen/runtime/types"
 )

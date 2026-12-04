@@ -78,6 +78,8 @@ services:
       - ../modules/notifications/docker/mysql/init.sql:/docker-entrypoint-initdb.d/10-notifications.sql:ro
       - ../modules/bff/docker/mysql/init.sql:/docker-entrypoint-initdb.d/11-bff.sql:ro
       - ../modules/subscription/docker/mysql/init.sql:/docker-entrypoint-initdb.d/12-subscription.sql:ro
+      - ../modules/registration/docker/mysql/init.sql:/docker-entrypoint-initdb.d/13-registration.sql:ro
+      - ../modules/registration/docker/mysql/cutover.sql:/docker-entrypoint-initdb.d/99-registration-cutover.sql:ro
 
   rabbitmq:
     image: rabbitmq:4.1-alpine
@@ -99,12 +101,28 @@ services:
       AUTH_MYSQL_ADDRESS: mysql:3306
       AUTH_APP_GRACE_TIMEOUT: 2s
       AUTH_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-      AUTH_IDENTITY_ADDRESS: identity-service:8081
       AUTH_SESSION_ADDRESS: session-service:8081
     depends_on:
       mysql:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+
+  registration-service:
+    <<: *service
+    image: distributed-programming-registration:e2e
+    command: [service]
+    environment:
+      REGISTRATION_MYSQL_ADDRESS: mysql:3306
+      REGISTRATION_AUTH_ADDRESS: auth-service:8081
+      REGISTRATION_IDENTITY_ADDRESS: identity-service:8081
+      REGISTRATION_APP_GRACE_TIMEOUT: 2s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      identity-service:
         condition: service_healthy
 
   identity-service:
@@ -475,6 +493,7 @@ services:
       - ../config/gateway/gateway.yaml:/config/0000-root.yaml:ro
       - ../config/gateway/request-id.yaml:/config/request-id.yaml:ro
       - ../modules/auth/config/gateway/routes.yaml:/config/auth-routes.yaml:ro
+      - ../modules/registration/config/gateway/routes.yaml:/config/registration-routes.yaml:ro
       - ../modules/identity/config/gateway/routes.yaml:/config/identity-routes.yaml:ro
       - ../modules/session/config/gateway/interceptor.yaml:/config/session-interceptor.yaml:ro
       - ../modules/authz/config/gateway/interceptor.yaml:/config/authz-interceptor.yaml:ro
@@ -501,6 +520,8 @@ services:
       request-id:
         condition: service_healthy
       auth-service:
+        condition: service_healthy
+      registration-service:
         condition: service_healthy
       identity-service:
         condition: service_healthy

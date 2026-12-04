@@ -2,7 +2,6 @@ package public
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -26,59 +25,6 @@ type handler struct {
 
 func NewHandler(svc *app.Service) publicapi.StrictServerInterface {
 	return &handler{svc: svc}
-}
-
-func (h *handler) Register(
-	ctx context.Context,
-	req publicapi.RegisterRequestObject,
-) (publicapi.RegisterResponseObject, error) {
-	if req.Body == nil {
-		return authResponse{status: http.StatusBadRequest}, nil
-	}
-
-	body := req.Body
-	if strings.TrimSpace(body.FirstName) == "" ||
-		strings.TrimSpace(body.LastName) == "" ||
-		strings.TrimSpace(body.Login) == "" ||
-		strings.TrimSpace(string(body.Email)) == "" {
-		return authResponse{status: http.StatusBadRequest}, nil
-	}
-
-	middleName := ""
-	if body.MiddleName != nil {
-		middleName = *body.MiddleName
-	}
-
-	userID, err := h.svc.Register(ctx, app.RegisterInput{
-		FirstName:  body.FirstName,
-		LastName:   body.LastName,
-		MiddleName: middleName,
-		Login:      body.Login,
-		Email:      string(body.Email),
-		Password:   body.Password,
-	})
-	if err != nil {
-		switch {
-		case errors.Is(err, domain.ErrInvalidPassword),
-			errors.Is(err, app.ErrInvalidUserData):
-			return authResponse{status: http.StatusBadRequest}, nil
-
-		case errors.Is(err, app.ErrLoginAlreadyExists),
-			errors.Is(err, domain.ErrCredentialAlreadyExists):
-			return authResponse{status: http.StatusConflict}, nil
-
-		case errors.Is(err, app.ErrRegistrationPending):
-			return authResponse{status: http.StatusServiceUnavailable}, nil
-
-		default:
-			return nil, err
-		}
-	}
-
-	return authResponse{
-		status: http.StatusCreated,
-		userID: userID.String(),
-	}, nil
 }
 
 func (h *handler) Login(ctx context.Context, req publicapi.LoginRequestObject) (publicapi.LoginResponseObject, error) {
@@ -161,22 +107,8 @@ func sessionTokenFromContext(ctx context.Context) string {
 
 type authResponse struct {
 	status      int
-	userID      string
 	token       string
 	clearCookie bool
-}
-
-func (r authResponse) VisitRegisterResponse(w http.ResponseWriter) error {
-	if r.status != http.StatusCreated {
-		return writeStatus(w, r.status)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-
-	return json.NewEncoder(w).Encode(struct {
-		UserID string `json:"userId"`
-	}{UserID: r.userID})
 }
 
 func (r authResponse) VisitLoginResponse(w http.ResponseWriter) error {

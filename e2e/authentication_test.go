@@ -13,7 +13,7 @@ import (
 
 func TestLoginCreatesSession(t *testing.T) {
 	ctx, client, user := scenario(t)
-	id := registeredUser(t, ctx, client, user)
+	id := registeredUser(t, ctx, user)
 
 	response, err := client.LoginWithResponse(ctx, authapi.LoginRequest{Login: user.Login, Password: user.Password})
 	require.NoError(t, err)
@@ -26,7 +26,7 @@ func TestLoginCreatesSession(t *testing.T) {
 
 func TestLoginRejectsInvalidCredentials(t *testing.T) {
 	ctx, client, user := scenario(t)
-	registeredUser(t, ctx, client, user)
+	registeredUser(t, ctx, user)
 
 	for _, tc := range []struct{ name, login, password string }{
 		{"unknown login", user.Login + "-absent", user.Password},
@@ -45,7 +45,7 @@ func TestLoginRejectsInvalidCredentials(t *testing.T) {
 
 func TestLogoutRevokesSession(t *testing.T) {
 	ctx, client, user := scenario(t)
-	registeredUser(t, ctx, client, user)
+	registeredUser(t, ctx, user)
 	cookie := loggedIn(t, ctx, client, user.Login, user.Password)
 	require.Equal(t, http.StatusOK, profile(t, ctx, cookie).StatusCode())
 
@@ -57,7 +57,7 @@ func TestLogoutRevokesSession(t *testing.T) {
 
 func TestChangePassword(t *testing.T) {
 	ctx, client, user := scenario(t)
-	id := registeredUser(t, ctx, client, user)
+	id := registeredUser(t, ctx, user)
 	current := loggedIn(t, ctx, client, user.Login, user.Password)
 	other := loggedIn(t, ctx, client, user.Login, user.Password)
 	const newPassword = "test-password-2"

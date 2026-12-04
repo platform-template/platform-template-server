@@ -19,48 +19,19 @@ var (
 type Service struct {
 	unit           uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	passwordHasher domain.PasswordHasher
-	registration   RegistrationRunner
-	identity       IdentityClient
 	session        SessionClient
-}
-
-type RegistrationRunner interface {
-	Register(
-		ctx context.Context,
-		input RegisterInput,
-	) (uuid.UUID, error)
 }
 
 func NewService(
 	unit uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider],
 	passwordHasher domain.PasswordHasher,
-	identity IdentityClient,
 	session SessionClient,
-	registration RegistrationRunner,
 ) *Service {
 	return &Service{
 		unit:           unit,
 		passwordHasher: passwordHasher,
-		identity:       identity,
 		session:        session,
-		registration:   registration,
 	}
-}
-
-type RegisterInput struct {
-	FirstName  string
-	LastName   string
-	MiddleName string
-	Login      string
-	Email      string
-	Password   string
-}
-
-func (s *Service) Register(
-	ctx context.Context,
-	input RegisterInput,
-) (uuid.UUID, error) {
-	return s.registration.Register(ctx, input)
 }
 
 func (s *Service) Login(ctx context.Context, login, password string) (string, error) {

@@ -1,6 +1,7 @@
 package integration_tests
 
 import (
+	"context"
 	"database/sql"
 	identityapi "identity/api/server/internalapi"
 	"net/http"
@@ -9,16 +10,29 @@ import (
 	"uuid"
 
 	"github.com/stretchr/testify/require"
+	"github.com/testcontainers/testcontainers-go"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-
-	"auth/internal/auth/app"
 )
+
+const (
+	registrationCommitted = "COMMITTED"
+	registrationAborted   = "ABORTED"
+)
+
+func registrationDB(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("mysql", testEnv.registrationDSN)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	require.NoError(t, db.PingContext(t.Context()))
+	return db
+}
 
 type registrationRow struct {
 	transactionID uuid.UUID
 	userID        uuid.UUID
-	state         app.RegistrationState
+	state         string
 }
 
 func registrationSnapshot(
@@ -58,7 +72,7 @@ func registrationSnapshot(
 		result[transactionIDString] = registrationRow{
 			transactionID: transactionID,
 			userID:        userID,
-			state:         app.RegistrationState(state),
+			state:         state,
 		}
 	}
 
@@ -100,12 +114,13 @@ func freshRegistrationUser() testUser {
 
 func TestAuthHTTPRegistrationIdentityPrepareFailure(t *testing.T) {
 	_, db := newXARegistrationParticipant(t)
+	journal := registrationDB(t)
 
 	faults := testEnv.remotes.registrationFaults
 	t.Cleanup(faults.reset)
 
 	user := freshRegistrationUser()
-	before := registrationSnapshot(t, db)
+	before := registrationSnapshot(t, journal)
 
 	faults.failNextPrepare()
 
@@ -118,11 +133,11 @@ func TestAuthHTTPRegistrationIdentityPrepareFailure(t *testing.T) {
 
 	require.Equal(t, http.StatusInternalServerError, response.statusCode)
 
-	tx := newRegistrationSince(t, db, before)
-	require.Equal(t, app.RegistrationAborted, tx.state)
+	tx := newRegistrationSince(t, journal, before)
+	require.Equal(t, registrationAborted, tx.state)
 
 	require.Zero(t, countCredentials(
-		t, t.Context(), db, tx.userID,
+		t.Context(), t, db, tx.userID,
 	))
 
 	_, err := testEnv.remotes.identity.FindUserByLogin(
@@ -136,11 +151,12 @@ func TestAuthHTTPRegistrationIdentityPrepareFailure(t *testing.T) {
 
 func TestAuthHTTPRegistrationAuthPrepareFailure(t *testing.T) {
 	_, db := newXARegistrationParticipant(t)
+	journal := registrationDB(t)
 
 	user := freshRegistrationUser()
 	originalID := registerUser(t, user)
 
-	before := registrationSnapshot(t, db)
+	before := registrationSnapshot(t, journal)
 
 	faults := testEnv.remotes.registrationFaults
 	prepareCallsBefore := faults.prepareCount()
@@ -157,11 +173,11 @@ func TestAuthHTTPRegistrationAuthPrepareFailure(t *testing.T) {
 
 	require.Equal(t, http.StatusConflict, response.statusCode)
 
-	tx := newRegistrationSince(t, db, before)
-	require.Equal(t, app.RegistrationAborted, tx.state)
+	tx := newRegistrationSince(t, journal, before)
+	require.Equal(t, registrationAborted, tx.state)
 
 	require.Zero(t, countCredentials(
-		t, t.Context(), db, tx.userID,
+		t.Context(), t, db, tx.userID,
 	))
 
 	require.Equal(
@@ -183,20 +199,21 @@ func TestAuthHTTPRegistrationAuthPrepareFailure(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, 1, countCredentials(
-		t, t.Context(), db, originalUUID,
+		t.Context(), t, db, originalUUID,
 	))
 }
 
 func TestAuthHTTPRegistrationRecoveryAfterCommitFailure(t *testing.T) {
 	_, db := newXARegistrationParticipant(t)
+	journal := registrationDB(t)
 
 	faults := testEnv.remotes.registrationFaults
 	t.Cleanup(faults.reset)
 
 	user := freshRegistrationUser()
-	before := registrationSnapshot(t, db)
+	before := registrationSnapshot(t, journal)
 
-	faults.failNextCommit()
+	faults.failCommitsUntilReset()
 
 	response := authRequest(
 		t,
@@ -211,16 +228,27 @@ func TestAuthHTTPRegistrationRecoveryAfterCommitFailure(t *testing.T) {
 		response.statusCode,
 	)
 
-	tx := newRegistrationSince(t, db, before)
+	tx := newRegistrationSince(t, journal, before)
 
-	require.NotEqual(t, app.RegistrationAborted, tx.state)
+	require.Equal(t, "COMMIT_DECIDED", tx.state)
 
-	ctx := t.Context()
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+
+	// The durable decision belongs to Registration; losing the entire process
+	// must not change COMMIT into ABORT or require the original HTTP request.
+	require.NoError(t, testcontainers.TerminateContainer(testEnv.registrationContainer))
+	faults.reset()
+	replacement, err := testEnv.startRegistration(ctx)
+	require.NoError(t, err)
+	testEnv.registrationContainer = replacement
+	testEnv.registrationAddress, err = containerAddress(ctx, replacement, "8082/tcp")
+	require.NoError(t, err)
 
 	require.Eventually(t, func() bool {
 		var state string
 
-		err := db.QueryRowContext(
+		err := journal.QueryRowContext(
 			ctx,
 			`SELECT state
 			 FROM registration_transactions
@@ -229,11 +257,11 @@ func TestAuthHTTPRegistrationRecoveryAfterCommitFailure(t *testing.T) {
 		).Scan(&state)
 
 		return err == nil &&
-			state == string(app.RegistrationCommitted)
+			state == registrationCommitted
 	}, 45*time.Second, 250*time.Millisecond)
 
 	require.Equal(t, 1, countCredentials(
-		t, ctx, db, tx.userID,
+		ctx, t, db, tx.userID,
 	))
 
 	identityResponse, err := testEnv.remotes.identity.FindUserByLogin(

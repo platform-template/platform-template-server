@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,17 +23,23 @@ import (
 	"auth/internal/auth/config"
 )
 
-const moduleID = "auth"
+const (
+	moduleID           = "auth"
+	registrationModule = "registration"
+)
 
 var testEnv *environment
 
 type environment struct {
-	conf      config.Env
-	connector mysql.Connector
-	network   *testcontainers.DockerNetwork
-	logs      logBuffer
-	remotes   *remoteServices
-	closers   []func() error
+	conf                  config.Env
+	connector             mysql.Connector
+	registrationAddress   string
+	registrationDSN       string
+	registrationContainer testcontainers.Container
+	network               *testcontainers.DockerNetwork
+	logs                  logBuffer
+	remotes               *remoteServices
+	closers               []func() error
 }
 
 func TestMain(m *testing.M) {
@@ -92,6 +99,10 @@ func (e *environment) prepare(ctx context.Context) error {
 		return err
 	}
 
+	if err := provisionRegistration(ctx, mysqlContainer); err != nil {
+		return err
+	}
+
 	dsn, err := mysqlContainer.ConnectionString(ctx, "parseTime=true")
 	if err != nil {
 		return err
@@ -110,7 +121,6 @@ func (e *environment) prepare(ctx context.Context) error {
 		return err
 	}
 	e.closers = append(e.closers, e.remotes.Close)
-	e.conf.Identity.Address = e.remotes.identityAddress
 	e.conf.Session.Address = e.remotes.sessionAddress
 
 	err = e.startBroker(ctx)
@@ -136,6 +146,20 @@ func (e *environment) prepare(ctx context.Context) error {
 		return err
 	}
 	e.conf.GRPC.Address, err = containerAddress(ctx, service, "8081/tcp")
+	if err != nil {
+		return err
+	}
+	registrationDB := *databaseConfig
+	registrationDB.DBName = registrationModule
+	registrationDB.User = registrationModule
+	registrationDB.Passwd = registrationModule
+	e.registrationDSN = registrationDB.FormatDSN()
+	registrationService, err := e.startRegistration(ctx)
+	if err != nil {
+		return err
+	}
+	e.registrationContainer = registrationService
+	e.registrationAddress, err = containerAddress(ctx, registrationService, "8082/tcp")
 	return err
 }
 
@@ -188,10 +212,11 @@ func (e *environment) startBroker(ctx context.Context) error {
 func (e *environment) startApplication(ctx context.Context, command string) (testcontainers.Container, error) {
 	prefix := strings.ToUpper(moduleID) + "_"
 	return e.startContainer(ctx, testcontainers.ContainerRequest{
-		Image:        "distributed-programming-auth:integration",
-		Cmd:          []string{command},
-		ExposedPorts: []string{"8081/tcp", "8082/tcp"},
-		Networks:     []string{e.network.Name},
+		Image:          "distributed-programming-auth:integration",
+		Cmd:            []string{command},
+		ExposedPorts:   []string{"8081/tcp", "8082/tcp"},
+		Networks:       []string{e.network.Name},
+		NetworkAliases: map[string][]string{e.network.Name: {"auth-service"}},
 		HostAccessPorts: []int{
 			e.remotes.identityPort,
 			e.remotes.sessionPort,
@@ -205,11 +230,57 @@ func (e *environment) startApplication(ctx context.Context, command string) (tes
 			prefix + "AMQP_QUEUE":            e.conf.AMQP.Queue,
 			prefix + "HTTP_ADDRESS":          ":8082",
 			prefix + "GRPC_ADDRESS":          ":8081",
-			prefix + "IDENTITY_ADDRESS":      e.conf.Identity.Address,
 			prefix + "SESSION_ADDRESS":       e.conf.Session.Address,
 			prefix + "APP_GRACE_TIMEOUT":     e.conf.App.GraceTimeout.String(),
 			prefix + "RELAY_INTERVAL":        e.conf.Relay.Interval.String(),
 			prefix + "RELAY_PUBLISH_TIMEOUT": e.conf.Relay.PublishTimeout.String(),
+		},
+		LogConsumerCfg: &testcontainers.LogConsumerConfig{
+			Consumers: []testcontainers.LogConsumer{&e.logs},
+		},
+		WaitingFor: wait.ForHTTP("/healthz").WithPort("8082/tcp").WithStatusCodeMatcher(func(status int) bool {
+			return status == http.StatusNoContent
+		}).WithStartupTimeout(time.Minute),
+	})
+}
+
+func provisionRegistration(ctx context.Context, container testcontainers.Container) error {
+	for _, name := range []string{"init.sql", "cutover.sql"} {
+		script, err := os.ReadFile("../../../registration/docker/mysql/" + name)
+		if err != nil {
+			return err
+		}
+		if err := container.CopyToContainer(ctx, script, "/tmp/registration-setup.sql", 0o600); err != nil {
+			return err
+		}
+		code, output, err := container.Exec(ctx, []string{
+			"sh", "-c", "MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" mysql -uroot < /tmp/registration-setup.sql",
+		})
+		if err != nil {
+			return err
+		}
+		if code != 0 {
+			body, readErr := io.ReadAll(output)
+			if readErr != nil {
+				return readErr
+			}
+			return fmt.Errorf("registration setup %s: %s", name, body)
+		}
+	}
+	return nil
+}
+
+func (e *environment) startRegistration(ctx context.Context) (testcontainers.Container, error) {
+	return e.startContainer(ctx, testcontainers.ContainerRequest{
+		Image:           "distributed-programming-registration:integration",
+		ExposedPorts:    []string{"8082/tcp"},
+		Networks:        []string{e.network.Name},
+		HostAccessPorts: []int{e.remotes.identityPort},
+		Env: map[string]string{
+			"REGISTRATION_MYSQL_ADDRESS":     "mysql:3306",
+			"REGISTRATION_AUTH_ADDRESS":      "auth-service:8081",
+			"REGISTRATION_IDENTITY_ADDRESS":  e.remotes.identityAddress,
+			"REGISTRATION_APP_GRACE_TIMEOUT": "2s",
 		},
 		LogConsumerCfg: &testcontainers.LogConsumerConfig{
 			Consumers: []testcontainers.LogConsumer{&e.logs},

@@ -5,16 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
 
 	"auth/internal/auth/app"
 	"auth/internal/auth/config"
-	"auth/internal/auth/infra/mysql/registrationjournal"
 	"auth/internal/auth/infra/password"
-	"auth/internal/auth/infra/recovery"
 	"auth/internal/auth/infra/registration"
 )
 
@@ -51,21 +48,11 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return err
 	}
 
-	identityClient, sessionClient, closeClients, err := newGRPCClients(conf)
+	sessionClient, closeClient, err := newSessionClient(conf)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		err = errors.Join(err, closeClients())
-	}()
-
-	registrationIdentity, ok := identityClient.(app.RegistrationIdentityClient)
-	if !ok {
-		return fmt.Errorf(
-			"identity client %T does not support registration XA",
-			identityClient,
-		)
-	}
+	defer func() { err = errors.Join(err, closeClient()) }()
 
 	xaResource, xaDB, err := openXAResource(ctx, conf)
 	if err != nil {
@@ -75,39 +62,15 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		err = errors.Join(err, xaDB.Close())
 	}()
 
-	journal := registrationjournal.NewRegistrationJournal(xaDB)
-	leases := registrationjournal.NewLeaseStore(xaDB)
-
-	authParticipant := registration.NewRegistrationParticipant(
+	authParticipant := registration.NewParticipant(
 		xaResource,
 		password.NewArgon2Hasher(),
 	)
 
-	registrationCoordinator := app.NewRegistrationCoordinator(
-		journal,
-		leases,
-		authParticipant,
-		registrationIdentity,
-	)
-
-	recoveryWorker, err := recovery.NewWorker(
-		registrationCoordinator,
-		logger,
-		recovery.Config{
-			Interval:       10 * time.Second,
-			AttemptTimeout: 2 * time.Minute,
-		},
-	)
-	if err != nil {
-		return fmt.Errorf("create recovery worker: %w", err)
-	}
-
 	svc := app.NewService(
 		db.unit,
 		password.NewArgon2Hasher(),
-		identityClient,
 		sessionClient,
-		registrationCoordinator,
 	)
 
 	httpServer, err := newHTTPServer(logger, conf, svc)
@@ -129,9 +92,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	})
 	errGroup.Go(func() error {
 		return runRelay(egCtx, logger, relay, conf.Relay)
-	})
-	errGroup.Go(func() error {
-		return recoveryWorker.Run(egCtx)
 	})
 	return errGroup.Wait()
 }

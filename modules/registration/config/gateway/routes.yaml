@@ -1,0 +1,10 @@
+kind: gateway/service/v1
+name: registration
+weight: 100
+routes:
+  - pattern: '^/api/v1/auth/register$'
+    allowedMethods: [POST]
+    target: registration-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: request-id

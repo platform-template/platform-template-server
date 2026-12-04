@@ -18,7 +18,7 @@ import (
 
 func newXARegistrationParticipant(
 	t *testing.T,
-) (*registration.RegistrationParticipant, *sql.DB) {
+) (*registration.Participant, *sql.DB) {
 	t.Helper()
 
 	conf := testEnv.conf.MySQL
@@ -43,15 +43,15 @@ func newXARegistrationParticipant(
 	resource, err := xa.NewMySQL(db)
 	require.NoError(t, err)
 
-	return registration.NewRegistrationParticipant(
+	return registration.NewParticipant(
 		resource,
 		password.NewArgon2Hasher(),
 	), db
 }
 
 func countCredentials(
-	t *testing.T,
 	ctx context.Context,
+	t *testing.T,
 	db *sql.DB,
 	userID uuid.UUID,
 ) int {
@@ -70,7 +70,7 @@ func countCredentials(
 	return count
 }
 
-func assertNoPreparedBranch(t *testing.T, ctx context.Context, xid xa.XID) {
+func assertNoPreparedBranch(ctx context.Context, t *testing.T, xid xa.XID) {
 	t.Helper()
 	conf := testEnv.conf.MySQL
 	dsn := mysqldriver.NewConfig()
@@ -112,14 +112,14 @@ func TestXARegistration(t *testing.T) {
 
 		xid := xa.XID{
 			TransactionID: transactionID,
-			Branch:        "auth",
+			Branch:        moduleID,
 		}
 
 		committed, err := resource.Committed(ctx, xid)
 		require.NoError(t, err)
 		require.False(t, committed)
 
-		require.Zero(t, countCredentials(t, ctx, db, userID))
+		require.Zero(t, countCredentials(ctx, t, db, userID))
 
 		err = participant.Commit(ctx, transactionID)
 		require.NoError(t, err)
@@ -127,14 +127,14 @@ func TestXARegistration(t *testing.T) {
 		committed, err = resource.Committed(ctx, xid)
 		require.NoError(t, err)
 		require.True(t, committed)
-		assertNoPreparedBranch(t, ctx, xid)
+		assertNoPreparedBranch(ctx, t, xid)
 
-		require.Equal(t, 1, countCredentials(t, ctx, db, userID))
+		require.Equal(t, 1, countCredentials(ctx, t, db, userID))
 
 		err = participant.Commit(ctx, transactionID)
 		require.NoError(t, err)
 
-		require.Equal(t, 1, countCredentials(t, ctx, db, userID))
+		require.Equal(t, 1, countCredentials(ctx, t, db, userID))
 	})
 
 	t.Run("prepare and rollback", func(t *testing.T) {
@@ -153,13 +153,13 @@ func TestXARegistration(t *testing.T) {
 		)
 		require.NoError(t, err)
 
-		require.Zero(t, countCredentials(t, ctx, db, userID))
+		require.Zero(t, countCredentials(ctx, t, db, userID))
 
 		err = participant.Rollback(ctx, transactionID)
 		require.NoError(t, err)
-		assertNoPreparedBranch(t, ctx, xa.XID{TransactionID: transactionID, Branch: "auth"})
+		assertNoPreparedBranch(ctx, t, xa.XID{TransactionID: transactionID, Branch: moduleID})
 
-		require.Zero(t, countCredentials(t, ctx, db, userID))
+		require.Zero(t, countCredentials(ctx, t, db, userID))
 	})
 
 	t.Run("invalid user ID", func(t *testing.T) {
@@ -200,7 +200,7 @@ func TestXARollbackBeforePrepare(t *testing.T) {
 	)
 	require.ErrorIs(t, err, xa.ErrBranchAborted)
 
-	require.Zero(t, countCredentials(t, ctx, db, userID))
+	require.Zero(t, countCredentials(ctx, t, db, userID))
 }
 
 func TestXARollbackAfterCommit(t *testing.T) {
@@ -223,7 +223,7 @@ func TestXARollbackAfterCommit(t *testing.T) {
 	err := participant.Rollback(ctx, transactionID)
 	require.ErrorIs(t, err, xa.ErrBranchCommitted)
 
-	require.Equal(t, 1, countCredentials(t, ctx, db, userID))
+	require.Equal(t, 1, countCredentials(ctx, t, db, userID))
 }
 
 func TestXARollbackWaitsForPrepare(t *testing.T) {
@@ -237,7 +237,7 @@ func TestXARollbackWaitsForPrepare(t *testing.T) {
 
 	xid := xa.XID{
 		TransactionID: uuid.New(),
-		Branch:        "auth",
+		Branch:        moduleID,
 	}
 
 	preparing := make(chan struct{})

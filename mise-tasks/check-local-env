@@ -8,9 +8,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 
-collect = runpy.run_path(str(Path(__file__).with_name("local-env")))["collect_gateway_config"]
+local_env = runpy.run_path(str(Path(__file__).with_name("local-env")))
+collect = local_env["collect_gateway_config"]
+cutover = local_env["cutover_registration_journal"]
 CHECK_COMPOSE = "--compose" in sys.argv
 if CHECK_COMPOSE:
     sys.argv.remove("--compose")
@@ -60,6 +63,34 @@ class GatewayConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(SystemExit, "Missing gateway configuration"):
                 collect(Path(temporary), [])
+
+
+class RegistrationCutoverTests(unittest.TestCase):
+    def test_first_cutover_stops_coordinators_before_moving_journal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            script = root / "modules/registration/docker/mysql/cutover.sql"
+            script.parent.mkdir(parents=True)
+            script.write_text("move journal")
+            compose = Mock()
+            with patch("subprocess.check_output", return_value="0\n"):
+                cutover(root, ["docker", "compose"], {}, compose)
+            self.assertEqual(compose.call_args_list[0].args,
+                             ("stop", "gateway", "auth-service", "registration-service"))
+            self.assertEqual(compose.call_args_list[1].kwargs["input"], "move journal")
+
+    def test_completed_cutover_checks_legacy_journal_without_stopping_services(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            script = root / "modules/registration/docker/mysql/cutover.sql"
+            script.parent.mkdir(parents=True)
+            script.write_text("verify journal")
+            compose = Mock()
+            with patch("subprocess.check_output", side_effect=["1\n", "1\n"]):
+                cutover(root, ["docker", "compose"], {}, compose)
+            compose.assert_called_once()
+            self.assertEqual(compose.call_args.kwargs["input"], "verify journal")
+
 
 
 @unittest.skipUnless(CHECK_COMPOSE, "pass --compose to check effective Compose configurations")

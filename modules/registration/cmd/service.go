@@ -53,6 +53,15 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return fmt.Errorf("ping registration journal: %w", err)
 	}
 
+	var cutoverComplete bool
+	err = db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM journal_cutover WHERE id = 1)").Scan(&cutoverComplete)
+	if err != nil {
+		return fmt.Errorf("registration journal cutover must be completed before startup: %w", err)
+	}
+	if !cutoverComplete {
+		return errors.New("registration journal cutover is not complete")
+	}
+
 	auth, err := runtimegrpc.NewClient(conf.Auth.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return fmt.Errorf("connect Auth: %w", err)

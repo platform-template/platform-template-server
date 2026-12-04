@@ -99,6 +99,27 @@ def main():
         run_action(args, root, modules, env, command)
 
 
+def cutover_registration_journal(root, command, env, compose):
+    script = root / "modules/registration/docker/mysql/cutover.sql"
+    if not script.exists():
+        return
+    mysql = ["exec", "-T", "mysql", "sh", "-c",
+             'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root --batch --skip-column-names']
+
+    def query(sql):
+        return subprocess.check_output(command + mysql, cwd=root, env=env,
+                                       input=sql, text=True).strip()
+
+    has_marker = query("SELECT COUNT(*) FROM information_schema.tables "
+                       "WHERE table_schema='registration' AND table_name='journal_cutover';")
+    complete = has_marker == "1" and query(
+        "SELECT COUNT(*) FROM registration.journal_cutover WHERE id=1;") == "1"
+    if not complete:
+        # Never allow old and new coordinators to make decisions concurrently.
+        compose("stop", "gateway", "auth-service", "registration-service")
+    compose(*mysql, input=script.read_text(), text=True)
+
+
 def run_action(args, root, modules, env, command):
     def compose(*arguments, **kwargs):
         subprocess.run(command + list(arguments), cwd=root, env=env, check=True, **kwargs)
@@ -128,6 +149,7 @@ def run_action(args, root, modules, env, command):
             if init_sql.exists():
                 compose("exec", "-T", "mysql", "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --user=root', input=init_sql.read_text(), text=True)
         if not args.infra_only:
+            cutover_registration_journal(root, command, env, compose)
             compose("up", "-d", "--build", "--wait")
             print(f"gateway: HTTP={env.get('LOCAL_GATEWAY_PORT', '80')}, health={env.get('LOCAL_GATEWAY_HEALTH_PORT', '15000')}")
             if args.debug_ports:

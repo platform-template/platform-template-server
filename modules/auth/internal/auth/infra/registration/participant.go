@@ -13,26 +13,26 @@ import (
 	"auth/internal/auth/infra/mysql/repository"
 )
 
-var _ app.RegistrationAuthParticipant = (*RegistrationParticipant)(nil)
+var _ app.RegistrationAuthParticipant = (*Participant)(nil)
 
 const registrationBranch = "auth"
 
-type RegistrationParticipant struct {
+type Participant struct {
 	resource xa.Resource
 	hasher   domain.PasswordHasher
 }
 
-func NewRegistrationParticipant(
+func NewParticipant(
 	resource xa.Resource,
 	hasher domain.PasswordHasher,
-) *RegistrationParticipant {
-	return &RegistrationParticipant{
+) *Participant {
+	return &Participant{
 		resource: resource,
 		hasher:   hasher,
 	}
 }
 
-func (p *RegistrationParticipant) Prepare(
+func (p *Participant) Prepare(
 	ctx context.Context,
 	transactionID uuid.UUID,
 	userID uuid.UUID,
@@ -67,7 +67,7 @@ func (p *RegistrationParticipant) Prepare(
 	return nil
 }
 
-func (p *RegistrationParticipant) Commit(
+func (p *Participant) Commit(
 	ctx context.Context,
 	transactionID uuid.UUID,
 ) error {
@@ -83,7 +83,7 @@ func (p *RegistrationParticipant) Commit(
 	return nil
 }
 
-func (p *RegistrationParticipant) Rollback(
+func (p *Participant) Rollback(
 	ctx context.Context,
 	transactionID uuid.UUID,
 ) error {
