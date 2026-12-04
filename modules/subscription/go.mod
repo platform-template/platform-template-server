@@ -5,12 +5,12 @@ go 1.27.1
 require (
 	audit v0.0.0
 	authz v0.0.0
-	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.5
+	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.6
 	github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.6
-	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/uow v0.0.5
+	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/uow v0.0.6
 	github.com/distributed-programming-2026/lib v0.0.0
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-chi/chi/v5 v5.3.2
@@ -25,7 +25,6 @@ require (
 	go.temporal.io/sdk v1.37.0
 	golang.org/x/sync v0.22.0
 	google.golang.org/grpc v1.84.0
-	google.golang.org/protobuf v1.36.12
 	notifications v0.0.0
 )
 
@@ -42,7 +41,7 @@ require (
 	github.com/containerd/log v0.1.0 // indirect
 	github.com/containerd/platforms v0.2.1 // indirect
 	github.com/cpuguy83/dockercfg v0.3.2 // indirect
-	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.5 // indirect
+	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.6 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/go-connections v0.7.0 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
@@ -99,6 +98,7 @@ require (
 	golang.org/x/time v0.11.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260706201446-f0a921348800 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260706201446-f0a921348800 // indirect
+	google.golang.org/protobuf v1.36.12 // indirect
 )
 
 replace github.com/distributed-programming-2026/lib => ../../lib
@@ -108,3 +108,5 @@ replace authz => ../authz
 replace audit => ../audit
 
 replace notifications => ../notifications
+
+replace session => ../session
