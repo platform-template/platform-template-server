@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"encoding/json"
