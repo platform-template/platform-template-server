@@ -3,10 +3,10 @@ module github.com/distributed-programming-2026/lib
 go 1.27.1
 
 require (
-	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.5
+	github.com/distributed-programming-2026/go-sdk/pkg/amqp v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/event v0.0.6
 	github.com/distributed-programming-2026/go-sdk/pkg/integrationtests v0.0.6
-	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.5
+	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.6
 	github.com/go-chi/chi/v5 v5.3.2
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/google/uuid v1.6.0
@@ -28,7 +28,7 @@ require (
 	github.com/containerd/log v0.1.0 // indirect
 	github.com/containerd/platforms v0.2.1 // indirect
 	github.com/cpuguy83/dockercfg v0.3.2 // indirect
-	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.5 // indirect
+	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.6 // indirect
 	github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.6 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/go-connections v0.7.0 // indirect
