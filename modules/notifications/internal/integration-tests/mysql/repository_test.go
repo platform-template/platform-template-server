@@ -1,4 +1,4 @@
-package integration_tests
+package mysql_tests
 
 import (
 	"context"
@@ -95,9 +95,27 @@ func makeNotification(t *testing.T, user uuid.UUID, created time.Time, key *stri
 	return n
 }
 
-func TestRepository(t *testing.T) {
-	ctx := t.Context()
-	repo := repository.New(ctx, client)
+func TestRepositoryLookupIsScopedToUser(t *testing.T) {
+	repo := repository.New(t.Context(), client)
+	user, other := uuid.New(), uuid.New()
+	n := makeNotification(t, user, time.Now().UTC().Truncate(time.Microsecond), nil)
+	require.NoError(t, repo.Create(n))
+
+	found, err := repo.GetByID(user, n.Data().ID)
+	require.NoError(t, err)
+	require.Equal(t, n.Data(), found.Data())
+	for _, lookup := range []struct {
+		user uuid.UUID
+		id   uuid.UUID
+	}{{other, n.Data().ID}, {user, uuid.New()}} {
+		found, err := repo.GetByID(lookup.user, lookup.id)
+		require.NoError(t, err)
+		require.Nil(t, found)
+	}
+}
+
+func TestRepositoryOrderingAndPagination(t *testing.T) {
+	repo := repository.New(t.Context(), client)
 	user, other := uuid.New(), uuid.New()
 	created := time.Now().UTC().Truncate(time.Microsecond)
 	first := makeNotification(t, user, created, nil)
@@ -105,21 +123,8 @@ func TestRepository(t *testing.T) {
 	third := makeNotification(t, user, created.Add(time.Second), nil)
 	foreign := makeNotification(t, other, created, nil)
 	for _, n := range []*domain.Notification{first, second, third, foreign} {
-		err := repo.Create(n)
-		require.NoError(t, err)
+		require.NoError(t, repo.Create(n))
 	}
-
-	found, err := repo.GetByID(user, first.Data().ID)
-	require.NoError(t, err)
-	require.Equal(t, first.Data(), found.Data())
-
-	found, err = repo.GetByID(other, first.Data().ID)
-	require.NoError(t, err)
-	require.Nil(t, found)
-
-	found, err = repo.GetByID(user, uuid.New())
-	require.NoError(t, err)
-	require.Nil(t, found)
 
 	all, err := repo.ListByUser(user, domain.ListOptions{Limit: 10})
 	require.NoError(t, err)
@@ -129,39 +134,56 @@ func TestRepository(t *testing.T) {
 
 	page, err := repo.ListByUser(user, domain.ListOptions{Limit: 1, Offset: 1})
 	require.NoError(t, err)
+	require.Len(t, page, 1)
 	require.Equal(t, all[1].Data().ID, page[0].Data().ID)
+}
 
+func TestRepositoryReadIsScopedAndIdempotent(t *testing.T) {
+	repo := repository.New(t.Context(), client)
+	user, other := uuid.New(), uuid.New()
+	created := time.Now().UTC().Truncate(time.Microsecond)
+	first := makeNotification(t, user, created, nil)
+	require.NoError(t, repo.Create(first))
+	require.ErrorIs(t, repo.MarkAsRead(other, first.Data().ID, created), domain.ErrNotFound)
+	require.ErrorIs(t, repo.MarkAsRead(user, first.Data().ID, created.Add(-time.Second)), domain.ErrInvalidReadAt)
+
+	read := created.Add(time.Minute)
+	require.NoError(t, repo.MarkAsRead(user, first.Data().ID, read))
+	require.NoError(t, repo.MarkAsRead(user, first.Data().ID, read.Add(time.Hour)))
+
+	found, err := repo.GetByID(user, first.Data().ID)
+	require.NoError(t, err)
+	require.NotNil(t, found.Data().ReadAt)
+	require.Equal(t, read, *found.Data().ReadAt)
+}
+
+func TestRepositoryUnreadCountAndFilter(t *testing.T) {
+	repo := repository.New(t.Context(), client)
+	user := uuid.New()
+	created := time.Now().UTC().Truncate(time.Microsecond)
+	first := makeNotification(t, user, created, nil)
+	require.NoError(t, repo.Create(first))
+	for range 2 {
+		require.NoError(t, repo.Create(makeNotification(t, user, created, nil)))
+	}
 	count, err := repo.CountUnread(user)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, count)
 
-	err = repo.MarkAsRead(other, first.Data().ID, created)
-	require.ErrorIs(t, err, domain.ErrNotFound)
-
-	err = repo.MarkAsRead(user, first.Data().ID, created.Add(-time.Second))
-	require.ErrorIs(t, err, domain.ErrInvalidReadAt)
-
-	read := created.Add(time.Minute)
-	err = repo.MarkAsRead(user, first.Data().ID, read)
-	require.NoError(t, err)
-
-	err = repo.MarkAsRead(user, first.Data().ID, read.Add(time.Hour))
-	require.NoError(t, err)
-
-	found, err = repo.GetByID(user, first.Data().ID)
-	require.NoError(t, err)
-	require.Equal(t, read, *found.Data().ReadAt)
+	require.NoError(t, repo.MarkAsRead(user, first.Data().ID, created.Add(time.Minute)))
 
 	unread, err := repo.ListByUser(user, domain.ListOptions{Limit: 10, UnreadOnly: true})
 	require.NoError(t, err)
 	require.Len(t, unread, 2)
-
+	for _, n := range unread {
+		require.NotEqual(t, first.Data().ID, n.Data().ID)
+	}
 	count, err = repo.CountUnread(user)
 	require.NoError(t, err)
 	require.EqualValues(t, 2, count)
 }
 
-func TestIdempotencyAndConcurrentRead(t *testing.T) {
+func TestIdempotencyKeyScopes(t *testing.T) {
 	ctx := t.Context()
 	repo := repository.New(ctx, client)
 	user := uuid.New()
@@ -185,6 +207,11 @@ func TestIdempotencyAndConcurrentRead(t *testing.T) {
 		err = repo.Create(notification)
 		require.NoError(t, err)
 	}
+}
+
+func TestConcurrentCreateIsUnique(t *testing.T) {
+	user := uuid.New()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 
 	concurrentKey := "concurrent"
 	const workers = 8
@@ -211,6 +238,16 @@ func TestIdempotencyAndConcurrentRead(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrDuplicate)
 	}
 	require.Equal(t, 1, successes)
+}
+
+func TestConcurrentReadKeepsFirstTimestamp(t *testing.T) {
+	repo := repository.New(t.Context(), client)
+	user := uuid.New()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	first := makeNotification(t, user, now, nil)
+	require.NoError(t, repo.Create(first))
+	const workers = 8
+	var group sync.WaitGroup
 
 	reads := make(chan error, workers)
 	for i := range workers {
