@@ -60,3 +60,25 @@ run = "go test -v -count=1 ./internal/integration-tests"
 
 [tasks.lint]
 run = "golangci-lint run"
+
+[tasks.bootstrap-superuser]
+description = "Assign the initial Superuser role in the running local environment"
+usage = 'flag "--user-id <user_id>" required=#true help="UUID of the registered user"'
+run = '''
+#!/usr/bin/env sh
+set -eu
+
+project=${LOCAL_ENV_PROJECT:-distributed-programming-local}
+container=$(docker ps -q \
+    --filter "label=com.docker.compose.project=$project" \
+    --filter "label=com.docker.compose.service=authz-service")
+if [ -z "$container" ]; then
+    echo "Authz is not running in Compose project $project. Start the local environment first." >&2
+    exit 1
+fi
+if [ "$(printf '%s\n' "$container" | wc -l)" -ne 1 ]; then
+    echo "Expected exactly one running Authz container in Compose project $project." >&2
+    exit 1
+fi
+exec docker exec "$container" /authz bootstrap-superuser --user-id "$usage_user_id"
+'''
