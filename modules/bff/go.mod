@@ -5,8 +5,8 @@ go 1.27.1
 require (
 	authz v0.0.0
 	github.com/distributed-programming-2026/go-sdk/pkg/logging v0.0.6
-	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.5
-	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.5
+	github.com/distributed-programming-2026/go-sdk/pkg/migrator v0.0.6
+	github.com/distributed-programming-2026/go-sdk/pkg/mysql v0.0.6
 	github.com/distributed-programming-2026/lib v0.0.0
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-chi/chi/v5 v5.3.2
@@ -21,7 +21,7 @@ require (
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
-	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.5 // indirect
+	github.com/distributed-programming-2026/go-sdk/internal/sharedpool v0.0.6 // indirect
 	github.com/go-openapi/jsonpointer v0.22.5 // indirect
 	github.com/go-openapi/swag/jsonname v0.25.5 // indirect
 	github.com/go-sql-driver/mysql v1.10.1 // indirect
