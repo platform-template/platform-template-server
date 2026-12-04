@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -16,18 +16,11 @@ import (
 	mealplannerevents "mealplanner/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testMealInbox(
-	t *testing.T,
-	service *app.Service,
-	unit uow.UnitOfWorkWithRepositoryProvider[*inventorymysql.RepositoryProvider],
-	client mysql.TransactionalClient,
-) {
-	t.Helper()
+func TestMealInbox(t *testing.T) {
+	service, unit := newOutboxService(t)
 	ctx := t.Context()
 	owner := uuid.New()
 	inventory, err := service.CreateOwnedInventory(ctx, owner, "Meal inventory")

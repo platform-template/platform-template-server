@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -7,20 +7,14 @@ import (
 	"testing"
 	"uuid"
 
-	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
 	inventorymysql "inventory/internal/inventory/infra/mysql"
 
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testPartialAllocation(
-	t *testing.T,
-	service *app.Service,
-	unit uow.UnitOfWorkWithRepositoryProvider[*inventorymysql.RepositoryProvider],
-) {
-	t.Helper()
+func TestPartialAllocationAndRollback(t *testing.T) {
+	service, unit := newOutboxService(t)
 	ctx := t.Context()
 	first, err := service.CreateInventory(ctx, "First allocation inventory")
 	require.NoError(t, err)
@@ -82,7 +76,13 @@ func testPartialAllocation(
 	require.True(t, created)
 	require.Empty(t, result.Lines)
 	require.Equal(t, required, result.Shortages)
+}
 
+func TestConcurrentAllocationDoesNotOverreserve(t *testing.T) {
+	service, unit := newOutboxService(t)
+	ctx := t.Context()
+	first, err := service.CreateInventory(ctx, "Allocation fixture")
+	require.NoError(t, err)
 	concurrentProduct, err := service.CreateProduct(ctx, "Concurrent allocation product", domain.Unit("g"))
 	require.NoError(t, err)
 	require.NoError(t, service.AddStock(ctx, first.ID(), concurrentProduct.ID(), 5))
@@ -129,7 +129,37 @@ func testPartialAllocation(
 	}
 	require.EqualValues(t, 5, totalReserved)
 	require.EqualValues(t, 3, totalShortage)
+}
 
+func TestAllocationCancellationAndRollback(t *testing.T) {
+	service, unit := newOutboxService(t)
+	ctx := t.Context()
+	first, err := service.CreateInventory(ctx, "First allocation inventory")
+	require.NoError(t, err)
+	second, err := service.CreateInventory(ctx, "Second allocation inventory")
+	require.NoError(t, err)
+	product, err := service.CreateProduct(ctx, "Allocation test product", domain.Unit("g"))
+	require.NoError(t, err)
+	require.NoError(t, service.AddStock(ctx, first.ID(), product.ID(), 3))
+	require.NoError(t, service.AddStock(ctx, second.ID(), product.ID(), 2))
+	operation := uuid.New()
+	inventories := []uuid.UUID{first.ID(), second.ID()}
+	required := []domain.ReservationItem{{ProductID: product.ID(), Quantity: 8}}
+	var result domain.AllocationResult
+	var created bool
+	execute := func(id uuid.UUID, items []domain.ReservationItem) error {
+		callCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		return unit.ExecuteWithRepositoryProvider(callCtx, func(p *inventorymysql.RepositoryProvider) error {
+			var err error
+			result, created, err = p.Allocation(callCtx).Allocate(id, inventories, items)
+			return err
+		})
+	}
+	require.NoError(t, execute(operation, required))
+	require.True(t, created)
+	require.Len(t, result.Lines, 2)
+	failure := errors.New("rollback")
 	cancel := func(id uuid.UUID) (bool, error) {
 		operationCtx, done := context.WithCancel(ctx)
 		defer done()
@@ -151,7 +181,7 @@ func testPartialAllocation(
 	})
 	stopCancel()
 	require.ErrorIs(t, err, failure)
-	stockA, err = service.GetStock(ctx, first.ID(), product.ID())
+	stockA, err := service.GetStock(ctx, first.ID(), product.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stockA.ReservedQuantity)
 	changed, err := cancel(operation)
@@ -163,7 +193,7 @@ func testPartialAllocation(
 	stockA, err = service.GetStock(ctx, first.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, stockA.ReservedQuantity)
-	stockB, err = service.GetStock(ctx, second.ID(), product.ID())
+	stockB, err := service.GetStock(ctx, second.ID(), product.ID())
 	require.NoError(t, err)
 	require.Zero(t, stockB.ReservedQuantity)
 	require.ErrorIs(t, execute(operation, required), domain.ErrAllocationCancelled)
@@ -175,7 +205,13 @@ func testPartialAllocation(
 	changed, err = cancel(early)
 	require.NoError(t, err)
 	require.False(t, changed)
+}
 
+func TestConcurrentCancellationAndAllocation(t *testing.T) {
+	service, unit := newOutboxService(t)
+	ctx := t.Context()
+	first, err := service.CreateInventory(ctx, "Allocation fixture")
+	require.NoError(t, err)
 	raceProduct, err := service.CreateProduct(ctx, "Cancellation race product", domain.Unit("g"))
 	require.NoError(t, err)
 	require.NoError(t, service.AddStock(ctx, first.ID(), raceProduct.ID(), 5))
@@ -214,7 +250,38 @@ func testPartialAllocation(
 	raceStock, err := service.GetStock(ctx, first.ID(), raceProduct.ID())
 	require.NoError(t, err)
 	require.Zero(t, raceStock.ReservedQuantity)
+}
 
+func TestCancellationCannotReleasePartlyConsumedAllocation(t *testing.T) {
+	service, unit := newOutboxService(t)
+	ctx := t.Context()
+	first, err := service.CreateInventory(ctx, "First allocation inventory")
+	require.NoError(t, err)
+	second, err := service.CreateInventory(ctx, "Second allocation inventory")
+	require.NoError(t, err)
+	inventories := []uuid.UUID{first.ID(), second.ID()}
+	var result domain.AllocationResult
+
+	execute := func(id uuid.UUID, items []domain.ReservationItem) error {
+		callCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		return unit.ExecuteWithRepositoryProvider(callCtx, func(p *inventorymysql.RepositoryProvider) error {
+			var err error
+			result, _, err = p.Allocation(callCtx).Allocate(id, inventories, items)
+			return err
+		})
+	}
+	cancel := func(id uuid.UUID) (bool, error) {
+		operationCtx, done := context.WithCancel(ctx)
+		defer done()
+		var changed bool
+		err := unit.ExecuteWithRepositoryProvider(operationCtx, func(p *inventorymysql.RepositoryProvider) error {
+			var err error
+			changed, err = p.Allocation(operationCtx).Cancel(id)
+			return err
+		})
+		return changed, err
+	}
 	consumedProduct, err := service.CreateProduct(ctx, "Partly consumed allocation", domain.Unit("g"))
 	require.NoError(t, err)
 	require.NoError(t, service.AddStock(ctx, first.ID(), consumedProduct.ID(), 2))
@@ -230,13 +297,45 @@ func testPartialAllocation(
 	stillReserved, err := service.GetStock(ctx, otherLine.InventoryID, consumedProduct.ID())
 	require.NoError(t, err)
 	require.EqualValues(t, 2, stillReserved.ReservedQuantity)
+}
 
+func TestAllocationCompletionIsIdempotent(t *testing.T) {
+	service, unit := newOutboxService(t)
+	ctx := t.Context()
+	first, err := service.CreateInventory(ctx, "First allocation inventory")
+	require.NoError(t, err)
+	second, err := service.CreateInventory(ctx, "Second allocation inventory")
+	require.NoError(t, err)
+	inventories := []uuid.UUID{first.ID(), second.ID()}
+	var result domain.AllocationResult
+
+	execute := func(id uuid.UUID, items []domain.ReservationItem) error {
+		callCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		return unit.ExecuteWithRepositoryProvider(callCtx, func(p *inventorymysql.RepositoryProvider) error {
+			var err error
+			result, _, err = p.Allocation(callCtx).Allocate(id, inventories, items)
+			return err
+		})
+	}
+	cancel := func(id uuid.UUID) (bool, error) {
+		operationCtx, done := context.WithCancel(ctx)
+		defer done()
+		var changed bool
+		err := unit.ExecuteWithRepositoryProvider(operationCtx, func(p *inventorymysql.RepositoryProvider) error {
+			var err error
+			changed, err = p.Allocation(operationCtx).Cancel(id)
+			return err
+		})
+		return changed, err
+	}
 	completedProduct, err := service.CreateProduct(ctx, "Completed meal allocation", domain.Unit("g"))
 	require.NoError(t, err)
 	require.NoError(t, service.AddStock(ctx, first.ID(), completedProduct.ID(), 2))
 	require.NoError(t, service.AddStock(ctx, second.ID(), completedProduct.ID(), 2))
 	completedID := uuid.New()
 	require.NoError(t, execute(completedID, []domain.ReservationItem{{ProductID: completedProduct.ID(), Quantity: 4}}))
+	require.Len(t, result.Lines, 2)
 	consume := func(id uuid.UUID) (bool, error) {
 		operationCtx, done := context.WithCancel(ctx)
 		defer done()
@@ -248,7 +347,7 @@ func testPartialAllocation(
 		})
 		return changed, err
 	}
-	changed, err = consume(completedID)
+	changed, err := consume(completedID)
 	require.NoError(t, err)
 	require.True(t, changed)
 	changed, err = consume(completedID)

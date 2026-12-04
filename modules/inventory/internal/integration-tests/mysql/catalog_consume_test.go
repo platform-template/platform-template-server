@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"errors"
@@ -13,7 +13,14 @@ import (
 
 func TestProductSearch(t *testing.T) {
 	svc := newService()
-	for _, name := range []string{"Молоко", "Молоко кокосовое", "Соль 100%", "Соль _морская", "Соль !острая"} {
+	prefix := uuid.New().String() + " "
+	for _, name := range []string{
+		prefix + "Молоко",
+		prefix + "Молоко кокосовое",
+		"Соль " + prefix + "100%",
+		"Соль " + prefix + "_морская",
+		"Соль " + prefix + "!острая",
+	} {
 		_, err := svc.CreateProduct(t.Context(), name, domain.UnitGrams)
 		require.NoError(t, err)
 	}
@@ -42,18 +49,18 @@ func TestProductSearch(t *testing.T) {
 			count:  0,
 		},
 	} {
-		products, err := svc.ListProducts(t.Context(), domain.ProductFilter{Search: test.search})
+		products, err := svc.ListProducts(t.Context(), domain.ProductFilter{Search: prefix + test.search})
 		require.NoError(t, err)
 		require.NotNil(t, products)
 		require.Len(t, products, test.count)
 	}
 	first, err := svc.ListProducts(t.Context(), domain.ProductFilter{
-		Search: "мол",
+		Search: prefix + "мол",
 		Limit:  1,
 	})
 	require.NoError(t, err)
 	second, err := svc.ListProducts(t.Context(), domain.ProductFilter{
-		Search: "мол",
+		Search: prefix + "мол",
 		Limit:  1,
 		Offset: 1,
 	})
@@ -61,8 +68,8 @@ func TestProductSearch(t *testing.T) {
 	require.Len(t, first, 1)
 	require.Len(t, second, 1)
 	require.NotEqual(t, first[0].ID(), second[0].ID())
-	require.Equal(t, "Молоко", first[0].Name())
-	require.Equal(t, "Молоко кокосовое", second[0].Name())
+	require.Equal(t, prefix+"Молоко", first[0].Name())
+	require.Equal(t, prefix+"Молоко кокосовое", second[0].Name())
 }
 
 func TestConsumeLifecycle(t *testing.T) {

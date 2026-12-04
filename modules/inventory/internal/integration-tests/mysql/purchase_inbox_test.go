@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -8,25 +8,16 @@ import (
 	"uuid"
 
 	inventoryevents "inventory/api/events"
-	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
 	handler "inventory/internal/inventory/infra/handlers/events"
-	inventorymysql "inventory/internal/inventory/infra/mysql"
 	shoppingevents "shopping/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testPurchaseInbox(
-	t *testing.T,
-	service *app.Service,
-	unit uow.UnitOfWorkWithRepositoryProvider[*inventorymysql.RepositoryProvider],
-	client mysql.TransactionalClient,
-) {
-	t.Helper()
+func TestPurchaseInbox(t *testing.T) {
+	service, unit := newOutboxService(t)
 
 	ctx := t.Context()
 

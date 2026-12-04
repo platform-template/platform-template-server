@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -6,20 +6,14 @@ import (
 	"testing"
 	"uuid"
 
-	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
 	inventorymysql "inventory/internal/inventory/infra/mysql"
 
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testAdditionalAllocation(
-	t *testing.T,
-	service *app.Service,
-	unit uow.UnitOfWorkWithRepositoryProvider[*inventorymysql.RepositoryProvider],
-) {
-	t.Helper()
+func TestAdditionalAllocation(t *testing.T) {
+	service, unit := newOutboxService(t)
 
 	tests := []struct {
 		name    string

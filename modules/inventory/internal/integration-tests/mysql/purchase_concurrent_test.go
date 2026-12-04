@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -9,16 +9,11 @@ import (
 	"inventory/internal/inventory/domain"
 	inventorymysql "inventory/internal/inventory/infra/mysql"
 
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testConcurrentPurchaseAttribution(
-	t *testing.T,
-	service *app.Service,
-	unit uow.UnitOfWorkWithRepositoryProvider[*inventorymysql.RepositoryProvider],
-) {
-	t.Helper()
+func TestConcurrentPurchaseAttribution(t *testing.T) {
+	service, unit := newOutboxService(t)
 	ctx := t.Context()
 	inventory, err := service.CreateInventory(ctx, "Холодос для рейда")
 	require.NoError(t, err)

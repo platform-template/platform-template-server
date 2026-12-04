@@ -89,3 +89,8 @@ mise run //modules/inventory:integration-tests
 ```
 
 Первые две команды выполняют локальные тесты и статический анализ. Интеграционные проверки требуют Docker и проверяют бизнес-инварианты, сохранение данных и обработку событий.
+
+Unit-тесты не запускают контейнеры; задача `integration-tests` рекурсивно запускает все пакеты `internal/integration-tests/...`.
+- `internal/integration-tests` — сервисный контейнер, RabbitMQ, доставка событий и топология.
+- `internal/integration-tests/mysql` — операции с MySQL, транзакции, HTTP/gRPC, inbox/outbox и резервирование.
+- `internal/integration-tests/mysql/migrations` — чистая схема и обновление исторических данных.

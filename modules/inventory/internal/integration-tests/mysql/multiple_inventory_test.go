@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
@@ -36,45 +35,59 @@ import (
 	"inventory/internal/inventory/infra/mysql/repository"
 )
 
-func TestMultipleInventoryAndReservations(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
-	defer cancel()
-
-	legacyID := testInventoryID
-	productID, reservationID := uuid.New(), uuid.New()
-	otherID := uuid.New()
+func newOutboxService(
+	t *testing.T,
+) (*app.Service, uow.UnitOfWorkWithRepositoryProvider[*inventorymysql.RepositoryProvider]) {
+	t.Helper()
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), inventorymysql.NewRepositoryProvider)
 	transport := event.DispatcherFunc(func(context.Context, event.Envelope) error { return nil })
 	dispatcher, _, err := outbox.Decorate(transport, uow.NewLockableUnitOfWork(unit), outbox.Config{Transport: "test"})
 	require.NoError(t, err)
-	service := app.NewService(unit, eventfactory.NewDispatcherFactory("inventory", dispatcher))
-	product, err := domain.NewProduct(productID, "греча "+productID.String(), domain.UnitGrams)
+	return app.NewService(unit, eventfactory.NewDispatcherFactory("inventory", dispatcher)), unit
+}
+
+func createTestInventory(t *testing.T, service *app.Service, name string) uuid.UUID {
+	t.Helper()
+	inventory, err := service.CreateInventory(t.Context(), name)
 	require.NoError(t, err)
-	require.NoError(t, unit.ExecuteWithRepositoryProvider(ctx, func(p *inventorymysql.RepositoryProvider) error {
-		return p.Product(ctx).Create(&product)
-	}))
-	require.NoError(t, service.AddStock(ctx, legacyID, productID, 10))
-	require.NoError(t, service.Reserve(ctx, legacyID, reservationID, []domain.ReservationItem{
-		{ProductID: productID, Quantity: 4},
-	}))
+	return inventory.ID()
+}
+
+func createTestProduct(t *testing.T, service *app.Service) uuid.UUID {
+	t.Helper()
+	product, err := service.CreateProduct(t.Context(), "inventory fixture "+uuid.New().String(), domain.UnitGrams)
+	require.NoError(t, err)
+	return product.ID()
+}
+
+func executeTestTransaction(
+	ctx context.Context,
+	unit uow.UnitOfWorkWithRepositoryProvider[*inventorymysql.RepositoryProvider],
+	fn func(*inventorymysql.RepositoryProvider, context.Context) error,
+) error {
+	opCtx, done := context.WithCancel(ctx)
+	defer done()
+	return unit.ExecuteWithRepositoryProvider(
+		opCtx,
+		func(p *inventorymysql.RepositoryProvider) error { return fn(p, opCtx) },
+	)
+}
+
+func TestReservationCannotConsumeFromAnotherInventory(t *testing.T) {
+	ctx := t.Context()
+	service, unit := newOutboxService(t)
 	execute := func(fn func(*inventorymysql.RepositoryProvider, context.Context) error) error {
-		opCtx, done := context.WithCancel(ctx)
-		defer done()
-		return unit.ExecuteWithRepositoryProvider(
-			opCtx,
-			func(p *inventorymysql.RepositoryProvider) error { return fn(p, opCtx) },
-		)
+		return executeTestTransaction(ctx, unit, fn)
 	}
-	require.NoError(t, execute(func(p *inventorymysql.RepositoryProvider, c context.Context) error {
-		inventory, err := domain.NewInventory(otherID, "Морозилка")
-		if err != nil {
-			return err
-		}
-		if err = p.Inventory(c).Create(inventory); err != nil {
-			return err
-		}
-		return p.Stock(c).Add(otherID, productID, 20)
-	}))
+	otherID := createTestInventory(t, service, "Морозилка")
+	productID := createTestProduct(t, service)
+	require.NoError(t, service.AddStock(ctx, otherID, productID, 20))
+	legacyID, reservationID := testInventoryID, uuid.New()
+	require.NoError(t, service.AddStock(ctx, legacyID, productID, 10))
+	require.NoError(
+		t,
+		service.Reserve(ctx, legacyID, reservationID, []domain.ReservationItem{{ProductID: productID, Quantity: 4}}),
+	)
 	require.NoError(t, execute(func(p *inventorymysql.RepositoryProvider, c context.Context) error {
 		legacy, err := p.Stock(c).GetByProductID(legacyID, productID)
 		require.NoError(t, err)
@@ -100,8 +113,17 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 		require.EqualValues(t, 20, other.Quantity)
 		return ignoreTransition(p.Reservation(c).Consume(legacyID, reservationID))
 	}))
+}
+
+func TestReservationRepositoryRejectsConflictsAndLateDelivery(t *testing.T) {
+	ctx := t.Context()
+	service, unit := newOutboxService(t)
+	execute := func(fn func(*inventorymysql.RepositoryProvider, context.Context) error) error {
+		return executeTestTransaction(ctx, unit, fn)
+	}
+	otherID := createTestInventory(t, service, "Reservation lifecycle")
 	require.NoError(t, execute(func(p *inventorymysql.RepositoryProvider, c context.Context) error {
-		product, err := domain.NewProduct(uuid.New(), "молоко", domain.UnitMillilitres)
+		product, err := domain.NewProduct(uuid.New(), "молоко fixture "+uuid.New().String(), domain.UnitMillilitres)
 		if err != nil {
 			return err
 		}
@@ -153,6 +175,17 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 		require.ErrorIs(t, ignoreTransition(p.Reservation(c).Reserve(marker)), domain.ErrReservationCancelled)
 		return nil
 	}))
+}
+
+func TestMissingStockRollsBackPartialReservation(t *testing.T) {
+	ctx := t.Context()
+	service, unit := newOutboxService(t)
+	execute := func(fn func(*inventorymysql.RepositoryProvider, context.Context) error) error {
+		return executeTestTransaction(ctx, unit, fn)
+	}
+	otherID := createTestInventory(t, service, "Морозилка")
+	productID := createTestProduct(t, service)
+	require.NoError(t, service.AddStock(ctx, otherID, productID, 20))
 	missingID, failedReservationID := productID, uuid.New()
 	for i := len(missingID) - 1; i >= 0; i-- {
 		missingID[i]++
@@ -161,7 +194,7 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 		}
 	}
 	require.NoError(t, execute(func(p *inventorymysql.RepositoryProvider, c context.Context) error {
-		product, err := domain.NewProduct(missingID, "кефир", domain.UnitMillilitres)
+		product, err := domain.NewProduct(missingID, "кефир fixture "+uuid.New().String(), domain.UnitMillilitres)
 		if err != nil {
 			return err
 		}
@@ -186,9 +219,20 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 		require.Nil(t, reservation)
 		return nil
 	}))
+}
+
+func TestNestedStockTransactionRollsBack(t *testing.T) {
+	ctx := t.Context()
+	service, unit := newOutboxService(t)
+	execute := func(fn func(*inventorymysql.RepositoryProvider, context.Context) error) error {
+		return executeTestTransaction(ctx, unit, fn)
+	}
+	otherID := createTestInventory(t, service, "Морозилка")
+	productID := createTestProduct(t, service)
+	require.NoError(t, service.AddStock(ctx, otherID, productID, 20))
 	rollback := errors.New("roll back outer transaction")
 	opCtx, done := context.WithCancel(ctx)
-	err = unit.ExecuteWithRepositoryProvider(opCtx, func(_ *inventorymysql.RepositoryProvider) error {
+	err := unit.ExecuteWithRepositoryProvider(opCtx, func(_ *inventorymysql.RepositoryProvider) error {
 		if err := service.AddStock(opCtx, otherID, productID, 7); err != nil {
 			return err
 		}
@@ -202,6 +246,12 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 		require.EqualValues(t, 20, stock.Quantity)
 		return nil
 	}))
+}
+
+func TestInventoryAndStockLifecycle(t *testing.T) {
+	ctx := t.Context()
+	service, _ := newOutboxService(t)
+	productID := createTestProduct(t, service)
 	newInventory, err := service.CreateInventory(ctx, "Шкаф")
 	require.NoError(t, err)
 	require.NoError(t, service.RenameInventory(ctx, newInventory.ID(), "Буфет"))
@@ -222,6 +272,15 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 	stock, err = service.GetStock(ctx, newInventory.ID(), productID)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, stock.Quantity)
+}
+
+func TestInventoryGRPCReservationLifecycle(t *testing.T) {
+	ctx := t.Context()
+	service, _ := newOutboxService(t)
+	productID := createTestProduct(t, service)
+	newInventory, err := service.CreateInventory(ctx, "GRPC inventory")
+	require.NoError(t, err)
+	require.NoError(t, service.AddStock(ctx, newInventory.ID(), productID, 3))
 	grpcHandler := internalhandler.NewHandler(service, slog.Default())
 	response, err := grpcHandler.GetStock(ctx, &internalapi.GetStockRequest{
 		InventoryId: newInventory.ID().String(), ProductId: productID.String(),
@@ -252,6 +311,13 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 		InventoryId: uuid.New().String(), ReservationId: uuid.New().String(),
 	})
 	require.Equal(t, codes.NotFound, status.Code(err))
+}
+
+func TestOwnedInventoryRegistrationAndGRPC(t *testing.T) {
+	ctx := t.Context()
+	service, _ := newOutboxService(t)
+	legacyID := testInventoryID
+	grpcHandler := internalhandler.NewHandler(service, slog.Default())
 	ownerID, strangerID := uuid.New(), uuid.New()
 	owned, err := service.CreateOwnedInventory(ctx, ownerID, "Холодильник")
 	require.NoError(t, err)
@@ -297,22 +363,6 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 		&internalapi.IsInventoryOwnerRequest{UserId: "invalid", InventoryId: owned.ID().String()},
 	)
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
-	var inventoryCountBefore, inventoryCountAfter int
-	require.NoError(
-		t,
-		client.QueryRowContext(ctx, "test.inventory.count", `SELECT COUNT(*) FROM inventories`).
-			Scan(&inventoryCountBefore),
-	)
-	dispatchFailure := errors.New("outbox failure")
-	failingService := app.NewService(unit, failingDispatcherFactory{err: dispatchFailure})
-	_, err = failingService.CreateOwnedInventory(ctx, ownerID, "Без события")
-	require.ErrorIs(t, err, dispatchFailure)
-	require.NoError(
-		t,
-		client.QueryRowContext(ctx, "test.inventory.count", `SELECT COUNT(*) FROM inventories`).
-			Scan(&inventoryCountAfter),
-	)
-	require.Equal(t, inventoryCountBefore, inventoryCountAfter)
 	isOwner, err = service.IsInventoryOwner(ctx, ownerID, legacyID)
 	require.NoError(t, err)
 	require.False(t, isOwner)
@@ -323,13 +373,36 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 	inventories, err = service.ListOwnedInventories(ctx, strangerID)
 	require.NoError(t, err)
 	require.Empty(t, inventories)
+}
+
+func TestOwnedInventoryAndOutboxRollback(t *testing.T) {
+	ctx := t.Context()
+	service, unit := newOutboxService(t)
+	ownerID := uuid.New()
+	rollback := errors.New("roll back outer transaction")
+	var inventoryCountBefore, inventoryCountAfter int
+	require.NoError(
+		t,
+		client.QueryRowContext(ctx, "test.inventory.count", `SELECT COUNT(*) FROM inventories`).
+			Scan(&inventoryCountBefore),
+	)
+	dispatchFailure := errors.New("outbox failure")
+	failingService := app.NewService(unit, failingDispatcherFactory{err: dispatchFailure})
+	_, err := failingService.CreateOwnedInventory(ctx, ownerID, "Без события")
+	require.ErrorIs(t, err, dispatchFailure)
+	require.NoError(
+		t,
+		client.QueryRowContext(ctx, "test.inventory.count", `SELECT COUNT(*) FROM inventories`).
+			Scan(&inventoryCountAfter),
+	)
+	require.Equal(t, inventoryCountBefore, inventoryCountAfter)
 	var rolledBackID uuid.UUID
 	var eventsBefore, eventsAfter int
 	require.NoError(
 		t,
 		client.QueryRowContext(ctx, "test.count_outbox", `SELECT COUNT(*) FROM event_outbox`).Scan(&eventsBefore),
 	)
-	opCtx, done = context.WithCancel(ctx)
+	opCtx, done := context.WithCancel(ctx)
 	err = unit.ExecuteWithRepositoryProvider(opCtx, func(_ *inventorymysql.RepositoryProvider) error {
 		inventory, err := service.CreateOwnedInventory(opCtx, ownerID, "Не создан")
 		if err != nil {
@@ -347,26 +420,28 @@ func TestMultipleInventoryAndReservations(t *testing.T) {
 	require.Equal(t, eventsBefore, eventsAfter)
 	_, err = service.GetInventory(ctx, rolledBackID)
 	require.ErrorIs(t, err, domain.ErrInventoryNotFound)
-	isOwner, err = service.IsInventoryOwner(ctx, ownerID, rolledBackID)
+	isOwner, err := service.IsInventoryOwner(ctx, ownerID, rolledBackID)
 	require.NoError(t, err)
 	require.False(t, isOwner)
+}
 
-	testPublicHTTP(t, service, client, ownerID, strangerID, legacyID, owned.ID(), productID)
-	testReservationEvents(t, service, client, otherID, productID)
-	testPartialAllocation(t, service, unit)
-	t.Run("additional allocation", func(t *testing.T) {
-		testAdditionalAllocation(t, service, unit)
-	})
-	t.Run("purchase attribution", func(t *testing.T) {
-		testPurchaseAttribution(t, service, unit)
-	})
-	t.Run("concurrent purchase attribution", func(t *testing.T) {
-		testConcurrentPurchaseAttribution(t, service, unit)
-	})
-	testMealInbox(t, service, unit, client)
-	t.Run("purchase inbox rollback and retry", func(t *testing.T) {
-		testPurchaseInbox(t, service, unit, client)
-	})
+func TestOwnedInventoryHTTP(t *testing.T) {
+	ctx := t.Context()
+	service, _ := newOutboxService(t)
+	ownerID, strangerID := uuid.New(), uuid.New()
+	productID := createTestProduct(t, service)
+	owned, err := service.CreateOwnedInventory(ctx, ownerID, "HTTP inventory")
+	require.NoError(t, err)
+	testPublicHTTP(t, service, client, ownerID, strangerID, testInventoryID, owned.ID(), productID)
+}
+
+func TestReservationOutboxIdempotencyAndRollback(t *testing.T) {
+	ctx := t.Context()
+	service, _ := newOutboxService(t)
+	inventoryID := createTestInventory(t, service, "Outbox inventory")
+	productID := createTestProduct(t, service)
+	require.NoError(t, service.AddStock(ctx, inventoryID, productID, 20))
+	testReservationEvents(t, service, client, inventoryID, productID)
 }
 
 func testReservationEvents(
