@@ -22,3 +22,8 @@ Old Echo API, events and demo interceptor behavior have been removed.
 Validation: `mise run test` (unit), `mise run integration-tests` (real infrastructure),
 `mise run lint` and `mise run build`. Cross-module authorization is covered by
 HTTP E2E through Gateway.
+
+Unit tests run without infrastructure. Integration suites live in
+`internal/integration-tests` (service transport and broker) and
+`internal/integration-tests/mysql` (repository, transactional and application
+checks using real MySQL). The integration task runs both suites recursively.

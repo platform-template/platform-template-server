@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -87,18 +87,23 @@ func TestAccessRegistrationAndSharing(t *testing.T) {
 		require.True(t, allowed)
 		require.ErrorIs(t, service.RegisterOwner(ctx, legacy, silver), domain.ErrInvalidGrant)
 	})
-	t.Run("registration rollback, replay and shared access", func(t *testing.T) {
-		testRegistrationLifecycle(ctx, t, client, unit, service, papich, silver, viewer)
+	t.Run("inbox rollback and replay", func(t *testing.T) {
+		testRegistrationInbox(ctx, t, unit, service, papich)
+	})
+	t.Run("sharing authorization and original owner replay", func(t *testing.T) {
+		testSharing(ctx, t, service, papich, silver, viewer)
+	})
+	t.Run("outbox has unique keys for independent grant operations", func(t *testing.T) {
+		testGrantNotifications(ctx, t, client, service, papich, silver)
 	})
 }
 
-func testRegistrationLifecycle(
+func testRegistrationInbox(
 	ctx context.Context,
 	t *testing.T,
-	client mysql.TransactionalClient,
 	unit uow.UnitOfWorkWithRepositoryProvider[*accessdb.RepositoryProvider],
 	service *app.Service,
-	owner, editor, viewer uuid.UUID,
+	owner uuid.UUID,
 ) {
 	t.Helper()
 	resource, err := domain.NewResource(domain.InventoryResource, uuid.New())
@@ -133,6 +138,18 @@ func testRegistrationLifecycle(
 	allowed, err = service.Check(ctx, owner, resource, domain.Owner)
 	require.NoError(t, err)
 	require.True(t, allowed)
+}
+
+func testSharing(
+	ctx context.Context,
+	t *testing.T,
+	service *app.Service,
+	owner, editor, viewer uuid.UUID,
+) {
+	t.Helper()
+	resource, err := domain.NewResource(domain.InventoryResource, uuid.New())
+	require.NoError(t, err)
+	require.NoError(t, service.RegisterOwner(ctx, resource, owner))
 
 	grant := app.ResourceAccess{Resource: resource, UserID: editor, Role: domain.Editor}
 	require.NoError(t, service.Grant(ctx, owner, grant))
@@ -145,7 +162,7 @@ func testRegistrationLifecycle(
 	require.NoError(t, service.Grant(ctx, owner, app.ResourceAccess{
 		Resource: resource, UserID: viewer, Role: domain.Viewer,
 	}))
-	allowed, err = service.Check(ctx, viewer, resource, domain.Editor)
+	allowed, err := service.Check(ctx, viewer, resource, domain.Editor)
 	require.NoError(t, err)
 	require.False(t, allowed)
 	require.ErrorIs(t, service.Revoke(ctx, viewer, resource, editor), domain.ErrAccessDenied)
@@ -159,6 +176,24 @@ func testRegistrationLifecycle(
 	allowed, err = service.Check(ctx, owner, resource, domain.Viewer)
 	require.NoError(t, err)
 	require.False(t, allowed)
+}
+
+func testGrantNotifications(
+	ctx context.Context,
+	t *testing.T,
+	client mysql.TransactionalClient,
+	service *app.Service,
+	owner, editor uuid.UUID,
+) {
+	t.Helper()
+	resource, err := domain.NewResource(domain.InventoryResource, uuid.New())
+	require.NoError(t, err)
+	require.NoError(t, service.RegisterOwner(ctx, resource, owner))
+	grant := app.ResourceAccess{Resource: resource, UserID: editor, Role: domain.Editor}
+	require.NoError(t, service.Grant(ctx, owner, grant))
+	require.NoError(t, service.Grant(ctx, owner, grant))
+	require.NoError(t, service.Revoke(ctx, owner, resource, editor))
+	require.NoError(t, service.Grant(ctx, owner, grant))
 
 	rows, err := client.QueryContext(ctx, "test.notifications", "SELECT payload FROM event_outbox ORDER BY id")
 	require.NoError(t, err)
@@ -175,6 +210,9 @@ func testRegistrationLifecycle(
 		}
 		var notice notificationsevents.NotificationRequested
 		require.NoError(t, message.UnmarshalPayload(&notice))
+		if notice.GetBody() != "Resource: "+resource.ID.String() {
+			continue
+		}
 		require.NotEmpty(t, notice.GetIdempotencyKey())
 		require.False(t, keys[notice.GetIdempotencyKey()])
 		keys[notice.GetIdempotencyKey()] = true
