@@ -31,8 +31,9 @@ type homeView struct {
 		ID   string
 		Path string
 	}
-	Resources   []homeResourceView
-	UnreadCount int64
+	Resources           []homeResourceView
+	UnreadCount         int64
+	UnavailableSections []string
 }
 
 func TestHomeResourceAccess(t *testing.T) {
@@ -124,12 +125,23 @@ func TestHomeResourceAccess(t *testing.T) {
 	require.Empty(t, getHome(member).Navigation)
 
 	// An authorized module being unavailable must not produce a false empty preview.
-	c.grantModules(ctx, t, admin, member, "inventory")
+	c.grantModules(ctx, t, admin, member, "inventory", "shopping")
+	list := c.createResource(ctx, t, member, shoppingListsPath, map[string]string{"name": "Доступный список"})
+	available := []homeResourceView{
+		{Module: "shopping", ID: list, Name: "Доступный список", Role: "owner"},
+	}
+	c.waitJSON(ctx, t, member, homePath, func(collected *assert.CollectT, data []byte) {
+		require.Equal(collected, available, decodeJSON[homeView](collected, data).Resources)
+	})
 	require.NoError(t, env.StopService(ctx, "inventory-service"))
 	t.Cleanup(func() { _ = env.StartService(context.Background(), "inventory-service") })
-	c.expect(ctx, t, member, http.MethodGet, homePath, nil, 503)
+	partial := getHome(member)
+	require.Contains(t, partial.UnavailableSections, "inventory")
+	require.Equal(t, available, partial.Resources)
 	require.NoError(t, env.StartService(ctx, "inventory-service"))
 	c.waitJSON(ctx, t, member, homePath, func(collected *assert.CollectT, data []byte) {
-		require.Empty(collected, decodeJSON[homeView](collected, data).Resources)
+		actual := decodeJSON[homeView](collected, data)
+		require.Equal(collected, available, actual.Resources)
+		require.Empty(collected, actual.UnavailableSections)
 	})
 }

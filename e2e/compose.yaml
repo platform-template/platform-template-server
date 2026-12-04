@@ -76,7 +76,6 @@ services:
       - ../modules/access/docker/mysql/init.sql:/docker-entrypoint-initdb.d/08-access.sql:ro
       - ../modules/audit/docker/mysql/init.sql:/docker-entrypoint-initdb.d/09-audit.sql:ro
       - ../modules/notifications/docker/mysql/init.sql:/docker-entrypoint-initdb.d/10-notifications.sql:ro
-      - ../modules/bff/docker/mysql/init.sql:/docker-entrypoint-initdb.d/11-bff.sql:ro
       - ../modules/subscription/docker/mysql/init.sql:/docker-entrypoint-initdb.d/12-subscription.sql:ro
       - ../modules/registration/docker/mysql/init.sql:/docker-entrypoint-initdb.d/13-registration.sql:ro
       - ../modules/registration/docker/mysql/cutover.sql:/docker-entrypoint-initdb.d/99-registration-cutover.sql:ro
@@ -415,33 +414,13 @@ services:
     image: distributed-programming-bff:e2e
     command: [service]
     environment:
-      BFF_MYSQL_ADDRESS: mysql:3306
       BFF_APP_GRACE_TIMEOUT: 2s
-      BFF_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
     depends_on:
-      mysql:
+      session-service:
         condition: service_healthy
-      rabbitmq:
+      authz-service:
         condition: service_healthy
-
-  bff-message-handler:
-    <<: *service
-    image: distributed-programming-bff:e2e
-    command: [message-handler]
-    environment:
-      BFF_MYSQL_ADDRESS: mysql:3306
-      BFF_APP_GRACE_TIMEOUT: 2s
-      BFF_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-    depends_on:
-      bff-service:
-        condition: service_healthy
-      subscription-service:
-        condition: service_healthy
-      subscription-worker:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
-      rabbitmq:
+      identity-service:
         condition: service_healthy
 
   subscription-service:
@@ -515,7 +494,6 @@ services:
       - ../modules/audit/config/gateway/routes.yaml:/config/audit-routes.yaml:ro
       - ../modules/notifications/config/gateway/interceptor.yaml:/config/notifications-interceptor.yaml:ro
       - ../modules/notifications/config/gateway/routes.yaml:/config/notifications-routes.yaml:ro
-      - ../modules/bff/config/gateway/interceptor.yaml:/config/bff-interceptor.yaml:ro
       - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
       - ../modules/subscription/config/gateway/routes.yaml:/config/subscription-routes.yaml:ro
       - ../modules/subscription/config/gateway/interceptor.yaml:/config/subscription-interceptor.yaml:ro

@@ -56,29 +56,13 @@ paths:
                   items: {type: array, items: {$ref: "#/components/schemas/navigationItem"}}
         "401": {description: Authentication required}
         "503": {description: Authentication dependencies unavailable}
-  /api/public/v1/echo:
-    post:
-      operationId: echo
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/echoRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/echoResponseData"
 components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
   schemas:
     home:
       type: object
-      required: [bootstrap, profile, navigation, resources, unreadCount]
+      required: [bootstrap, profile, navigation, resources, unreadCount, unavailableSections]
       properties:
         bootstrap: {$ref: "#/components/schemas/bootstrap"}
         profile: {$ref: "#/components/schemas/profile"}
@@ -87,7 +71,15 @@ components:
           description: Preview of up to 20 accessible resources per permitted module
           type: array
           items: {$ref: "#/components/schemas/homeResource"}
-        unreadCount: {type: integer, format: int64, minimum: 0}
+        unreadCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Ignore when notifications is listed in unavailableSections
+        unavailableSections:
+          description: Sections that could not be loaded; an empty preview is not authoritative for these sections
+          type: array
+          items: {type: string, enum: [inventory, recipes, shopping, mealplanner, notifications]}
     homeResource:
       type: object
       required: [module, id, name, role]
@@ -121,17 +113,3 @@ components:
         id: {type: string}
         label: {type: string}
         path: {type: string}
-    echoRequest:
-      type: object
-      properties:
-        body:
-          type: string
-      required:
-        - body
-    echoResponseData:
-      type: object
-      properties:
-        operationID:
-          type: string
-      required:
-        - operationID

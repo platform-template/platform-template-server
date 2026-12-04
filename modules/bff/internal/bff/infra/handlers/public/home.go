@@ -34,6 +34,10 @@ func (h handler) GetHome(
 			Role:   publicapi.HomeResourceRole(item.Role),
 		})
 	}
+	unavailable := make([]publicapi.HomeUnavailableSections, 0, len(home.UnavailableSections))
+	for _, section := range home.UnavailableSections {
+		unavailable = append(unavailable, publicapi.HomeUnavailableSections(section))
+	}
 	return publicapi.GetHome200JSONResponse{
 		Bootstrap: publicapi.Bootstrap{
 			UserId:        home.Bootstrap.UserID.String(),
@@ -49,8 +53,9 @@ func (h handler) GetHome(
 			Login:      home.Profile.Login,
 			Email:      home.Profile.Email,
 		},
-		Navigation:  navigation,
-		Resources:   resources,
-		UnreadCount: home.UnreadCount,
+		Navigation:          navigation,
+		Resources:           resources,
+		UnreadCount:         home.UnreadCount,
+		UnavailableSections: unavailable,
 	}, nil
 }

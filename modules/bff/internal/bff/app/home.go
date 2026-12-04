@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"golang.org/x/sync/errgroup"
 )
@@ -20,11 +20,12 @@ type HomeReader interface {
 }
 
 type Home struct {
-	Bootstrap   Bootstrap
-	Profile     Profile
-	Navigation  []NavigationItem
-	Resources   []HomeResource
-	UnreadCount int64
+	Bootstrap           Bootstrap
+	Profile             Profile
+	Navigation          []NavigationItem
+	Resources           []HomeResource
+	UnreadCount         int64
+	UnavailableSections []string
 }
 
 func (s *BootstrapService) SetHomeReader(reader HomeReader) {
@@ -39,10 +40,16 @@ func (s *BootstrapService) GetHome(ctx context.Context, token string) (Home, err
 	if s.homeReader == nil || s.profiles == nil {
 		return Home{}, ErrUnavailable
 	}
-	home := Home{Bootstrap: bootstrap, Navigation: navigation(bootstrap), Resources: []HomeResource{}}
-	group, ctx := errgroup.WithContext(ctx)
+	home := Home{
+		Bootstrap:           bootstrap,
+		Navigation:          navigation(bootstrap),
+		Resources:           []HomeResource{},
+		UnavailableSections: []string{},
+	}
+	var notificationsUnavailable bool
+	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error {
-		profile, err := s.profiles.Get(ctx, bootstrap.UserID)
+		profile, err := s.profiles.Get(groupCtx, bootstrap.UserID)
 		if err != nil {
 			return err
 		}
@@ -53,14 +60,19 @@ func (s *BootstrapService) GetHome(ctx context.Context, token string) (Home, err
 		return nil
 	})
 	group.Go(func() error {
-		count, err := s.homeReader.UnreadCount(ctx, token)
+		count, err := s.homeReader.UnreadCount(groupCtx, token)
 		if err != nil {
-			return err
+			if errors.Is(err, ErrUnauthenticated) {
+				return err
+			}
+			notificationsUnavailable = true
+			return nil
 		}
 		home.UnreadCount = count
 		return nil
 	})
 	resources := make([][]HomeResource, len(home.Navigation))
+	unavailable := make([]bool, len(home.Navigation))
 	seen := make(map[string]bool)
 	for index, item := range home.Navigation {
 		if _, ok := moduleNavigation[item.ID]; !ok || seen[item.ID] {
@@ -68,9 +80,13 @@ func (s *BootstrapService) GetHome(ctx context.Context, token string) (Home, err
 		}
 		seen[item.ID] = true
 		group.Go(func() error {
-			items, err := s.homeReader.Resources(ctx, token, item.ID)
+			items, err := s.homeReader.Resources(groupCtx, token, item.ID)
 			if err != nil {
-				return fmt.Errorf("read %s resources: %w", item.ID, err)
+				if errors.Is(err, ErrUnauthenticated) {
+					return err
+				}
+				unavailable[index] = true
+				return nil
 			}
 			resources[index] = items
 			return nil
@@ -79,8 +95,18 @@ func (s *BootstrapService) GetHome(ctx context.Context, token string) (Home, err
 	if err := group.Wait(); err != nil {
 		return Home{}, err
 	}
-	for _, items := range resources {
+	if err := ctx.Err(); err != nil {
+		return Home{}, err
+	}
+	for index, items := range resources {
+		if unavailable[index] {
+			home.UnavailableSections = append(home.UnavailableSections, home.Navigation[index].ID)
+			continue
+		}
 		home.Resources = append(home.Resources, items...)
+	}
+	if notificationsUnavailable {
+		home.UnavailableSections = append(home.UnavailableSections, "notifications")
 	}
 	return home, nil
 }

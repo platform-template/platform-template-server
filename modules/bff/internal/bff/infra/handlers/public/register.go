@@ -20,7 +20,6 @@ import (
 type sessionTokenKey struct{}
 
 func Register(
-	svc *app.Service,
 	bootstrap *app.BootstrapService,
 	logger *slog.Logger,
 ) (runtimehttp.RegisterFunc, error) {
@@ -56,11 +55,11 @@ func Register(
 				})
 			})
 			strict := publicapi.NewStrictHandlerWithOptions(
-				NewHandler(svc, bootstrap),
+				NewHandler(bootstrap),
 				nil,
 				publicapi.StrictHTTPServerOptions{
 					ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-						logger.ErrorContext(r.Context(), "echo failed", logging.Error(err))
+						logger.ErrorContext(r.Context(), "BFF request failed", logging.Error(err))
 						http.Error(w, "internal server error", http.StatusInternalServerError)
 					},
 				},
@@ -73,10 +72,6 @@ func Register(
 
 func bootstrapAuthentication(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/public/v1/echo" {
-			next.ServeHTTP(w, r)
-			return
-		}
 		cookie, err := r.Cookie("session")
 		if err != nil || cookie.Value == "" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)

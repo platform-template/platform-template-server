@@ -15,11 +15,9 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/urfave/cli/v3"
-	"golang.org/x/sync/errgroup"
 
 	"bff/internal/bff/app"
 	"bff/internal/bff/config"
-	eventinfra "bff/internal/bff/infra/event"
 	authzclient "bff/internal/bff/infra/grpc/authz"
 	identityclient "bff/internal/bff/infra/grpc/identity"
 	sessionclient "bff/internal/bff/infra/grpc/session"
@@ -36,31 +34,6 @@ func (a *application) serviceCmd() *cli.Command {
 }
 
 func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err error) {
-	db, err := openDatabase(ctx, logger, conf)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		err = errors.Join(err, db.connector.Close())
-	}()
-
-	connection := newConnection(logger, conf)
-	defer func() {
-		err = errors.Join(err, connection.Stop())
-	}()
-
-	dispatcher, relay, err := newDispatcher(logger, conf, db, connection)
-	if err != nil {
-		return err
-	}
-
-	err = connection.Start()
-	if err != nil {
-		return err
-	}
-
-	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
-	svc := app.NewService(db.unit, dispatcherFactory)
 	sessionConn, err := runtimegrpc.NewClient(
 		conf.Session.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
@@ -95,25 +68,10 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		return err
 	}
 	bootstrap.SetHomeReader(gateway)
-	httpServer, err := newHTTPServer(logger, conf, svc, bootstrap)
+	httpServer, err := newHTTPServer(logger, conf, bootstrap)
 	if err != nil {
 		return err
 	}
 
-	grpcServer, err := newGRPCServer(logger, conf, svc)
-	if err != nil {
-		return err
-	}
-
-	errGroup, egCtx := errgroup.WithContext(ctx)
-	errGroup.Go(func() error {
-		return httpServer.Serve(egCtx)
-	})
-	errGroup.Go(func() error {
-		return grpcServer.Serve(egCtx)
-	})
-	errGroup.Go(func() error {
-		return runRelay(egCtx, logger, relay, conf.Relay)
-	})
-	return errGroup.Wait()
+	return httpServer.Serve(ctx)
 }
