@@ -506,3 +506,7 @@ services:
         condition: service_healthy
       bff-service:
         condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+      subscription-worker:
+        condition: service_healthy
