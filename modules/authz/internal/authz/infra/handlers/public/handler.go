@@ -15,6 +15,15 @@ type sessionResolver interface {
 	Resolve(context.Context, string) (uuid.UUID, error)
 }
 type service interface {
+	ListOwnPermissions(
+		context.Context,
+		uuid.UUID,
+	) (domain.Permissions, error)
+	ListUserPermissions(
+		context.Context,
+		uuid.UUID,
+		uuid.UUID,
+	) (domain.Permissions, error)
 	GrantAccess(context.Context, uuid.UUID, uuid.UUID, string) error
 	RevokeAccess(context.Context, uuid.UUID, uuid.UUID, string) error
 }

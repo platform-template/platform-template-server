@@ -14,6 +14,7 @@ type ModuleGrantRepository interface {
 		ModuleKey,
 	) (*ModuleGrant, error)
 	FindAllEffectiveByUserID(uuid.UUID) ([]*ModuleGrant, error)
+	FindEffectiveSources(uuid.UUID) ([]EffectiveGrant, error)
 	Delete(uuid.UUID, ModuleKey) error
 }
 

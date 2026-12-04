@@ -21,6 +21,41 @@ paths:
         "401": { description: Authentication required }
         "403": { description: Permission denied }
         "500": { description: Internal server error }
+  /api/v1/authz/grants/me:
+    get:
+      operationId: listOwnPermissions
+      security:
+        - sessionAuth: []
+      responses:
+        "200":
+          description: Effective global permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/permissions"
+        "401": { description: Authentication required }
+        "500": { description: Internal server error }
+  /api/v1/authz/grants/{user_id}:
+    get:
+      operationId: listUserPermissions
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Effective global permissions of the target user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/permissions"
+        "400": { description: Invalid request }
+        "401": { description: Authentication required }
+        "403": { description: Permission denied }
+        "500": { description: Internal server error }
   /api/v1/authz/grants/{user_id}/{module_key}:
     delete:
       operationId: revokeAccess
@@ -57,3 +92,33 @@ components:
           format: uuid
         module_key:
           type: string
+    permissions:
+      type: object
+      required: [superuser, grants]
+      properties:
+        superuser: { type: boolean }
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/effectiveGrant"
+    effectiveGrant:
+      type: object
+      required: [module_key, sources]
+      properties:
+        module_key: { type: string }
+        sources:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/grantSource"
+    grantSource:
+      type: object
+      required: [kind, granted_at]
+      properties:
+        kind:
+          type: string
+          enum: [manual, subscription]
+        granted_at: { type: string, format: date-time }
+        granted_by: { type: string, format: uuid }
+        source_id: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
