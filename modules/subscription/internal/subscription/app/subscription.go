@@ -25,9 +25,15 @@ type PaymentDecision struct {
 	RequestID string
 }
 
+type Cancellation struct {
+	ActorID   uuid.UUID
+	RequestID string
+}
+
 type WorkflowEngine interface {
 	Start(context.Context, WorkflowInput) error
 	Decide(context.Context, domain.Key, PaymentDecision) error
+	Cancel(context.Context, domain.Key, Cancellation) error
 }
 
 type SubscriptionService struct {
@@ -92,4 +98,42 @@ func (s *Service) FindSubscription(ctx context.Context, key domain.Key) (*domain
 		return err
 	})
 	return result, err
+}
+
+type History struct {
+	Subscriptions         []domain.Subscription
+	TermSeconds           int64
+	PaymentTimeoutSeconds int64
+}
+
+func (s *SubscriptionService) List(ctx context.Context, userID uuid.UUID, limit, offset int) (History, error) {
+	if userID == uuid.Nil() || limit < 1 || limit > 100 || offset < 0 || offset > 2147483647 {
+		return History{}, domain.ErrInvalidSubscription
+	}
+	var records []domain.Subscription
+	err := s.store.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		var err error
+		records, err = p.Subscription(ctx).List(userID, limit, offset)
+		return err
+	})
+	return History{
+		Subscriptions:         records,
+		TermSeconds:           int64((s.term-1)/time.Second) + 1,
+		PaymentTimeoutSeconds: int64((s.paymentTimeout-1)/time.Second) + 1,
+	}, err
+}
+
+func (s *SubscriptionService) Cancel(ctx context.Context, key domain.Key) error {
+	record, err := s.Get(ctx, key)
+	if err != nil {
+		return err
+	}
+	switch record.Status {
+	case domain.Cancelling, domain.Cancelled:
+		return nil
+	case domain.PendingPayment, domain.Activating, domain.Active:
+		return s.engine.Cancel(ctx, key, Cancellation{ActorID: key.UserID, RequestID: requestid.ID(ctx)})
+	default:
+		return domain.ErrInvalidTransition
+	}
 }

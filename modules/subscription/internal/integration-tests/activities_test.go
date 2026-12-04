@@ -85,3 +85,38 @@ func TestSubscriptionActivitiesCommitAndReplay(t *testing.T) {
 	// Create, Activating, Active and a single notification.
 	require.Len(t, rows, 4)
 }
+
+func TestSubscriptionHistoryIsScopedToOwner(t *testing.T) {
+	ctx := t.Context()
+	client := testEnv.connector.TransactionalClient()
+	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), subscriptiondb.NewRepositoryProvider)
+	store := app.NewService(unit, nil)
+	owner := uuid.New()
+	first := domain.Key{UserID: owner, ID: uuid.New()}
+	second := domain.Key{UserID: owner, ID: uuid.New()}
+	other := domain.Key{UserID: uuid.New(), ID: uuid.New()}
+	for _, key := range []domain.Key{first, second, other} {
+		record, err := domain.NewSubscription(key, "run", domain.PlanModules())
+		require.NoError(t, err)
+		require.NoError(t, unit.ExecuteWithRepositoryProvider(ctx, func(p *subscriptiondb.RepositoryProvider) error {
+			_, err := p.Subscription(ctx).Create(record)
+			return err
+		}))
+	}
+	svc := app.NewSubscriptionService(store, nil, time.Minute, time.Hour)
+	history, err := svc.List(ctx, owner, 100, 0)
+	require.NoError(t, err)
+	require.Len(t, history.Subscriptions, 2)
+	require.EqualValues(t, 3600, history.TermSeconds)
+	ids := make([]uuid.UUID, 0, 2)
+	for _, item := range history.Subscriptions {
+		require.Equal(t, owner, item.Key.UserID)
+		require.False(t, item.CreatedAt.IsZero())
+		ids = append(ids, item.Key.ID)
+	}
+	require.ElementsMatch(t, []uuid.UUID{first.ID, second.ID}, ids)
+	page, err := svc.List(ctx, owner, 1, 1)
+	require.NoError(t, err)
+	require.Len(t, page.Subscriptions, 1)
+	require.Equal(t, history.Subscriptions[1].Key, page.Subscriptions[0].Key)
+}

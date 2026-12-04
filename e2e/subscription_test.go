@@ -145,3 +145,38 @@ func TestSubscriptionTemporalCompensation(t *testing.T) {
 	})
 	c.expect(ctx, t, admin, http.MethodPost, paymentPath(user, id), map[string]bool{"approved": true}, 409)
 }
+
+func TestSubscriptionCancellationPreservesOtherSources(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	c := newSystemHTTP(ctx, t)
+	admin := adminUser(ctx, t)
+	user := createSystemUser(ctx, t, "Subscription cancellation customer")
+	other := createSystemUser(ctx, t, "Subscription cancellation stranger")
+	c.grantModules(ctx, t, admin, user, "inventory")
+	pending := startSubscription(ctx, t, c, user)
+	c.expect(ctx, t, other, http.MethodPost, subscriptionPath+"/"+pending+"/cancel", nil, 404)
+	c.expect(ctx, t, user, http.MethodPost, subscriptionPath+"/"+pending+"/cancel", nil, 202)
+	waitSubscription(ctx, t, c, user, pending, "cancelled")
+	c.expect(ctx, t, admin, http.MethodPost, paymentPath(user, pending), map[string]bool{"approved": true}, 409)
+	active := startSubscription(ctx, t, c, user)
+	c.expect(ctx, t, admin, http.MethodPost, paymentPath(user, active), map[string]bool{"approved": true}, 202)
+	waitSubscription(ctx, t, c, user, active, "active")
+	c.expect(ctx, t, user, http.MethodGet, shoppingListsPath, nil, 200)
+	c.expect(ctx, t, user, http.MethodPost, subscriptionPath+"/"+active+"/cancel", nil, 202)
+	waitSubscription(ctx, t, c, user, active, "cancelled")
+	c.expect(ctx, t, user, http.MethodPost, subscriptionPath+"/"+active+"/cancel", nil, 202)
+	c.expect(ctx, t, user, http.MethodGet, shoppingListsPath, nil, 403)
+	c.expect(ctx, t, user, http.MethodGet, productPath, nil, 200)
+	type historyView struct{ Subscriptions []subscriptionView }
+	history := decodeJSON[historyView](t, c.expect(ctx, t, user, http.MethodGet, subscriptionPath, nil, 200))
+	require.Len(t, history.Subscriptions, 2)
+	for _, record := range history.Subscriptions {
+		require.Equal(t, "cancelled", record.Status)
+	}
+	otherHistory := decodeJSON[historyView](t, c.expect(ctx, t, other, http.MethodGet, subscriptionPath, nil, 200))
+	require.Empty(t, otherHistory.Subscriptions)
+	adminPath := "/subscription/api/public/v1/users/" + user.id + "/subscriptions"
+	c.expect(ctx, t, other, http.MethodGet, adminPath, nil, 403)
+	require.Len(t, decodeJSON[historyView](t, c.expect(ctx, t, admin, http.MethodGet, adminPath, nil, 200)).Subscriptions, 2)
+}

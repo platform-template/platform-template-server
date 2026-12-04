@@ -22,6 +22,8 @@ const (
 	Compensating   Status = "compensating"
 	Refunded       Status = "refunded"
 	Expired        Status = "expired"
+	Cancelling     Status = "cancelling"
+	Cancelled      Status = "cancelled"
 )
 
 type Key struct {
@@ -38,6 +40,7 @@ type Subscription struct {
 	WorkflowRunID      string
 	Status             Status
 	ExpiresAt          time.Time
+	CreatedAt          time.Time
 	NotificationQueued bool
 	Modules            []string
 }
@@ -65,7 +68,7 @@ func (s *Subscription) Transition(next Status, expiration time.Time) (bool, erro
 	}
 	switch s.Status {
 	case PendingPayment:
-		if next != Activating && next != Declined && next != Expired {
+		if next != Activating && next != Declined && next != Expired && next != Cancelled {
 			return false, ErrInvalidTransition
 		}
 	case Activating:
@@ -77,7 +80,11 @@ func (s *Subscription) Transition(next Status, expiration time.Time) (bool, erro
 			return false, ErrInvalidTransition
 		}
 	case Active:
-		if next != Expired {
+		if next != Expired && next != Cancelling {
+			return false, ErrInvalidTransition
+		}
+	case Cancelling:
+		if next != Cancelled {
 			return false, ErrInvalidTransition
 		}
 	default:
@@ -101,6 +108,7 @@ func PlanModules() []string {
 type Repository interface {
 	Create(Subscription) (bool, error)
 	Find(Key) (*Subscription, error)
+	List(uuid.UUID, int, int) ([]Subscription, error)
 	Lock(Key) (*Subscription, error)
 	Update(Subscription) error
 }

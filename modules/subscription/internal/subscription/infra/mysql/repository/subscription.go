@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"uuid"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
 
@@ -29,8 +30,8 @@ func (r *subscriptionRepository) Create(s domain.Subscription) (bool, error) {
 		return false, err
 	}
 	_, err = r.client.ExecContext(r.ctx, "subscription.create", `
-INSERT INTO subscriptions (user_id, id, workflow_run_id, status, modules)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO subscriptions (user_id, id, workflow_run_id, status, modules, created_at)
+VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 `, s.Key.UserID.String(), s.Key.ID.String(), s.WorkflowRunID, s.Status, string(modules))
 	var mysqlErr *mysqldriver.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
@@ -48,15 +49,15 @@ func (r *subscriptionRepository) Lock(key domain.Key) (*domain.Subscription, err
 }
 
 func (r *subscriptionRepository) find(key domain.Key, lock bool) (*domain.Subscription, error) {
-	query := `SELECT workflow_run_id, status, expires_at, notification_queued, modules FROM subscriptions WHERE user_id = ? AND id = ?`
+	query := `SELECT workflow_run_id, status, expires_at, notification_queued, modules, created_at FROM subscriptions WHERE user_id = ? AND id = ?`
 	if lock {
 		query += " FOR UPDATE"
 	}
 	s := domain.Subscription{Key: key}
-	var expiresAt sql.NullTime
+	var expiresAt, createdAt sql.NullTime
 	var modules []byte
 	err := r.client.QueryRowContext(r.ctx, "subscription.find", query, key.UserID.String(), key.ID.String()).
-		Scan(&s.WorkflowRunID, &s.Status, &expiresAt, &s.NotificationQueued, &modules)
+		Scan(&s.WorkflowRunID, &s.Status, &expiresAt, &s.NotificationQueued, &modules, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -68,6 +69,9 @@ func (r *subscriptionRepository) find(key domain.Key, lock bool) (*domain.Subscr
 	}
 	if expiresAt.Valid {
 		s.ExpiresAt = expiresAt.Time.UTC()
+	}
+	if createdAt.Valid {
+		s.CreatedAt = createdAt.Time.UTC()
 	}
 	return &s, nil
 }
@@ -82,4 +86,45 @@ UPDATE subscriptions SET status = ?, expires_at = ?, notification_queued = ?
 WHERE user_id = ? AND id = ?
 `, s.Status, expiration, s.NotificationQueued, s.Key.UserID.String(), s.Key.ID.String())
 	return err
+}
+
+func (r *subscriptionRepository) List(userID uuid.UUID, limit, offset int) ([]domain.Subscription, error) {
+	var rows []struct {
+		ID                 string        `db:"id"`
+		Status             domain.Status `db:"status"`
+		ExpiresAt          sql.NullTime  `db:"expires_at"`
+		CreatedAt          sql.NullTime  `db:"created_at"`
+		NotificationQueued bool          `db:"notification_queued"`
+		Modules            []byte        `db:"modules"`
+	}
+	err := r.client.SelectContext(r.ctx, "subscription.list", &rows, `
+SELECT id, status, expires_at, created_at, notification_queued, modules
+FROM subscriptions WHERE user_id = ?
+ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, userID.String(), limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]domain.Subscription, 0, len(rows))
+	for _, row := range rows {
+		id, err := uuid.Parse(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		record := domain.Subscription{
+			Key:                domain.Key{UserID: userID, ID: id},
+			Status:             row.Status,
+			NotificationQueued: row.NotificationQueued,
+		}
+		if row.ExpiresAt.Valid {
+			record.ExpiresAt = row.ExpiresAt.Time.UTC()
+		}
+		if row.CreatedAt.Valid {
+			record.CreatedAt = row.CreatedAt.Time.UTC()
+		}
+		if err := json.Unmarshal(row.Modules, &record.Modules); err != nil {
+			return nil, err
+		}
+		result = append(result, record)
+	}
+	return result, nil
 }

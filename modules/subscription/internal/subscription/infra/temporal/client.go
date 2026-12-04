@@ -50,3 +50,14 @@ func (e *Engine) Decide(ctx context.Context, key domain.Key, decision app.Paymen
 	}
 	return err
 }
+
+func (e *Engine) Cancel(ctx context.Context, key domain.Key, cancellation app.Cancellation) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	err := e.client.SignalWorkflow(ctx, workflowID(key), "", CancelSignal, cancellation)
+	var notFound *serviceerror.NotFound
+	if errors.As(err, &notFound) {
+		return domain.ErrInvalidTransition
+	}
+	return err
+}

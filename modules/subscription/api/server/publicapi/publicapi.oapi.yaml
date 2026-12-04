@@ -5,6 +5,21 @@ info:
   x-api-identifier: subscriptionpublicapi
 paths:
   /api/public/v1/subscriptions:
+    get:
+      operationId: listSubscriptions
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}}
+      responses:
+        '200':
+          description: Own subscription history
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/subscriptionList'}
+        '400': {description: Invalid pagination}
+        '401': {description: Authentication required}
+        '503': {description: Subscription unavailable}
     post:
       operationId: startSubscription
       security: [{sessionCookie: []}]
@@ -37,6 +52,37 @@ paths:
         '400': {description: Invalid subscription ID}
         '401': {description: Authentication required}
         '404': {description: Subscription not found}
+        '503': {description: Subscription unavailable}
+  /api/public/v1/subscriptions/{id}/cancel:
+    post:
+      operationId: cancelSubscription
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '202': {description: Cancellation accepted}
+        '400': {description: Invalid subscription ID}
+        '401': {description: Authentication required}
+        '404': {description: Subscription not found}
+        '409': {description: Subscription already closed}
+        '503': {description: Workflow unavailable}
+  /api/public/v1/users/{userId}/subscriptions:
+    get:
+      operationId: listUserSubscriptions
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}}
+      responses:
+        '200':
+          description: Subscription history for a user (Superuser only)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/subscriptionList'}
+        '400': {description: Invalid request}
+        '401': {description: Authentication required}
+        '403': {description: Superuser required}
         '503': {description: Subscription unavailable}
   /api/public/v1/users/{userId}/subscriptions/{id}/payment:
     parameters:
@@ -77,9 +123,19 @@ components:
         id: {type: string}
         status:
           type: string
-          enum: [pending_payment, declined, activating, active, compensating, refunded, expired]
+          enum: [pending_payment, declined, activating, active, compensating, refunded, expired, cancelling, cancelled]
         expiresAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
         modules:
           type: array
           items: {type: string}
         notificationQueued: {type: boolean}
+    subscriptionList:
+      type: object
+      required: [subscriptions, termSeconds, paymentTimeoutSeconds]
+      properties:
+        subscriptions:
+          type: array
+          items: {$ref: '#/components/schemas/subscription'}
+        termSeconds: {type: integer, format: int64, minimum: 1}
+        paymentTimeoutSeconds: {type: integer, format: int64, minimum: 1}

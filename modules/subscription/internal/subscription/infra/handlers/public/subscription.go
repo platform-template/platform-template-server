@@ -58,14 +58,7 @@ func (h handler) GetSubscription(
 	if err != nil {
 		return api.GetSubscription503Response{}, nil
 	}
-	response := api.GetSubscription200JSONResponse{
-		Id: record.Key.ID.String(), Status: api.SubscriptionStatus(record.Status),
-		Modules: record.Modules, NotificationQueued: record.NotificationQueued,
-	}
-	if !record.ExpiresAt.IsZero() {
-		response.ExpiresAt = &record.ExpiresAt
-	}
-	return response, nil
+	return api.GetSubscription200JSONResponse(subscriptionView(*record)), nil
 }
 
 func (h handler) DecidePayment(
@@ -96,5 +89,112 @@ func (h handler) DecidePayment(
 		return api.DecidePayment503Response{}, nil
 	default:
 		return api.DecidePayment202Response{}, nil
+	}
+}
+
+func subscriptionView(record domain.Subscription) api.Subscription {
+	response := api.Subscription{
+		Id:                 record.Key.ID.String(),
+		Status:             api.SubscriptionStatus(record.Status),
+		Modules:            record.Modules,
+		NotificationQueued: record.NotificationQueued,
+	}
+	if !record.ExpiresAt.IsZero() {
+		response.ExpiresAt = &record.ExpiresAt
+	}
+	if !record.CreatedAt.IsZero() {
+		response.CreatedAt = &record.CreatedAt
+	}
+	return response
+}
+
+func (h handler) list(ctx context.Context, user uuid.UUID, limit, offset *int) (api.SubscriptionList, error) {
+	pageSize, pageOffset := 50, 0
+	if limit != nil {
+		pageSize = *limit
+	}
+	if offset != nil {
+		pageOffset = *offset
+	}
+	history, err := h.subscriptions.List(ctx, user, pageSize, pageOffset)
+	if err != nil {
+		return api.SubscriptionList{}, err
+	}
+	records := make([]api.Subscription, 0, len(history.Subscriptions))
+	for _, record := range history.Subscriptions {
+		records = append(records, subscriptionView(record))
+	}
+	return api.SubscriptionList{
+		Subscriptions:         records,
+		TermSeconds:           history.TermSeconds,
+		PaymentTimeoutSeconds: history.PaymentTimeoutSeconds,
+	}, nil
+}
+
+func (h handler) ListSubscriptions(
+	ctx context.Context,
+	req api.ListSubscriptionsRequestObject,
+) (api.ListSubscriptionsResponseObject, error) {
+	actor, ok := ctx.Value(actorKey{}).(uuid.UUID)
+	if !ok || actor == uuid.Nil() {
+		return api.ListSubscriptions401Response{}, nil
+	}
+	result, err := h.list(ctx, actor, req.Params.Limit, req.Params.Offset)
+	switch {
+	case errors.Is(err, domain.ErrInvalidSubscription):
+		return api.ListSubscriptions400Response{}, nil
+	case err != nil:
+		return api.ListSubscriptions503Response{}, nil
+	default:
+		return api.ListSubscriptions200JSONResponse(result), nil
+	}
+}
+
+// The admin route is guarded by Session + Superuser at Gateway, as DecidePayment.
+func (h handler) ListUserSubscriptions(
+	ctx context.Context,
+	req api.ListUserSubscriptionsRequestObject,
+) (api.ListUserSubscriptionsResponseObject, error) {
+	actor, ok := ctx.Value(actorKey{}).(uuid.UUID)
+	if !ok || actor == uuid.Nil() {
+		return api.ListUserSubscriptions401Response{}, nil
+	}
+	user, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return api.ListUserSubscriptions400Response{}, nil
+	}
+	result, err := h.list(ctx, user, req.Params.Limit, req.Params.Offset)
+	switch {
+	case errors.Is(err, domain.ErrInvalidSubscription):
+		return api.ListUserSubscriptions400Response{}, nil
+	case err != nil:
+		return api.ListUserSubscriptions503Response{}, nil
+	default:
+		return api.ListUserSubscriptions200JSONResponse(result), nil
+	}
+}
+
+func (h handler) CancelSubscription(
+	ctx context.Context,
+	req api.CancelSubscriptionRequestObject,
+) (api.CancelSubscriptionResponseObject, error) {
+	actor, ok := ctx.Value(actorKey{}).(uuid.UUID)
+	if !ok || actor == uuid.Nil() {
+		return api.CancelSubscription401Response{}, nil
+	}
+	key, err := keyFromID(actor, req.Id)
+	if err != nil {
+		return api.CancelSubscription400Response{}, nil
+	}
+	err = h.subscriptions.Cancel(ctx, key)
+	switch {
+	case errors.Is(err, domain.ErrSubscriptionNotFound):
+		return api.CancelSubscription404Response{}, nil
+	case errors.Is(err, domain.ErrInvalidTransition):
+		return api.CancelSubscription409Response{}, nil
+	case err != nil:
+		return api.CancelSubscription503Response{}, nil
+	default:
+		return api.CancelSubscription202Response{}, nil
 	}
 }

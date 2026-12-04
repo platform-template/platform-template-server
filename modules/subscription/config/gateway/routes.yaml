@@ -2,7 +2,7 @@ kind: gateway/service/v1
 name: subscription
 weight: 100
 routes:
-  - pattern: '^/subscription/api/public/v1/subscriptions(?:/[^/]+)?$'
+  - pattern: '^/subscription/api/public/v1/subscriptions(?:/[^/]+(?:/cancel)?)?$'
     rewrite:
       old: '^/subscription/(.*)$'
       new: '/$1'
@@ -11,8 +11,8 @@ routes:
     interceptors:
       - id: request-id
       - id: session
-  - pattern: '^/subscription/api/public/v1/users/[^/]+/subscriptions/[^/]+/payment$'
-    allowedMethods: [POST]
+  - pattern: '^/subscription/api/public/v1/users/[^/]+/subscriptions(?:/[^/]+/payment)?$'
+    allowedMethods: [GET, POST]
     rewrite:
       old: '^/subscription/(.*)$'
       new: '/$1'

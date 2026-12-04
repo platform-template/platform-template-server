@@ -20,6 +20,7 @@ func TestSubscriptionWorkflow(t *testing.T) {
 	for _, tc := range []struct {
 		name                           string
 		decision                       *bool
+		cancelAfter                    time.Duration
 		grantFailures                  int
 		notifyFailure                  bool
 		existing                       bool
@@ -32,6 +33,9 @@ func TestSubscriptionWorkflow(t *testing.T) {
 			states: []domain.Status{domain.Activating, domain.Active, domain.Expired}, grants: 1, revokes: 1, notifications: 4},
 		{name: "failed grant compensates", decision: approved(true), grantFailures: 4,
 			states: []domain.Status{domain.Activating, domain.Compensating, domain.Refunded}, grants: 4, revokes: 1},
+		{name: "cancel pending", cancelAfter: time.Second, states: []domain.Status{domain.Cancelled}},
+		{name: "cancel active", decision: approved(true), cancelAfter: time.Minute,
+			states: []domain.Status{domain.Activating, domain.Active, domain.Cancelling, domain.Cancelled}, grants: 1, revokes: 1, notifications: 1},
 		{name: "declined", decision: approved(false), states: []domain.Status{domain.Declined}},
 		{name: "payment timer", states: []domain.Status{domain.Expired}},
 		{name: "historical operation cannot restart", existing: true},
@@ -46,7 +50,8 @@ func TestSubscriptionWorkflow(t *testing.T) {
 			payment := app.PaymentDecision{ActorID: uuid.New(), RequestID: uuid.New().String()}
 			var states []domain.Status
 			var grantCalls, revokeCalls, notifyCalls int
-			var grantInput app.EntitlementInput
+			var grantInput, revokeInput app.EntitlementInput
+			cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: uuid.New().String()}
 			env.RegisterActivityWithOptions(func(_ context.Context, _ app.CreateInput) (bool, error) {
 				return !tc.existing, nil
 			}, activity.RegisterOptions{Name: createActivity})
@@ -62,7 +67,8 @@ func TestSubscriptionWorkflow(t *testing.T) {
 				}
 				return nil
 			}, activity.RegisterOptions{Name: grantActivity})
-			env.RegisterActivityWithOptions(func(_ context.Context, _ app.EntitlementInput) error {
+			env.RegisterActivityWithOptions(func(_ context.Context, revoke app.EntitlementInput) error {
+				revokeInput = revoke
 				revokeCalls++
 				return nil
 			}, activity.RegisterOptions{Name: revokeActivity})
@@ -84,6 +90,9 @@ func TestSubscriptionWorkflow(t *testing.T) {
 					)
 				}, time.Second)
 			}
+			if tc.cancelAfter > 0 {
+				env.RegisterDelayedCallback(func() { env.SignalWorkflow(CancelSignal, cancellation) }, tc.cancelAfter)
+			}
 			env.ExecuteWorkflow(SubscriptionWorkflow, input)
 
 			require.True(t, env.IsWorkflowCompleted())
@@ -92,6 +101,10 @@ func TestSubscriptionWorkflow(t *testing.T) {
 			require.Equal(t, tc.grants, grantCalls)
 			require.Equal(t, tc.revokes, revokeCalls)
 			require.Equal(t, tc.notifications, notifyCalls)
+			if tc.cancelAfter > 0 && tc.revokes > 0 {
+				require.Equal(t, input.Key, revokeInput.Key)
+				require.Equal(t, cancellation.RequestID, revokeInput.RequestID)
+			}
 			if grantCalls != 0 {
 				require.Equal(t, input.Key, grantInput.Key)
 				require.Equal(t, input.Modules, grantInput.Modules)
