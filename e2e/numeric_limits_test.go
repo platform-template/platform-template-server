@@ -44,7 +44,8 @@ func newNumericFixture(t *testing.T, modules ...string) numericFixture {
 
 func invalidNumericValues(max int64) []json.Number {
 	return []json.Number{
-		"0", "-1", "1.5", json.Number(strconv.FormatInt(max+1, 10)),
+		"0", "-1", "1.5", json.Number(strconv.FormatInt(max, 10) + ".0000000000000001"),
+		json.Number(strconv.FormatInt(max+1, 10)),
 		"9007199254740993", "9223372036854775808",
 	}
 }
@@ -260,6 +261,8 @@ func TestShoppingPublicNumericLimits(t *testing.T) {
 	input["quantity"] = numericMaxQuantity
 	c.expect(ctx, t, owner, http.MethodPost, purchasePath, input, http.StatusAccepted)
 	c.expect(ctx, t, owner, http.MethodPost, purchasePath, input, http.StatusAccepted)
+	input["quantity"] = numericMaxQuantity - 1
+	c.expect(ctx, t, owner, http.MethodPost, purchasePath, input, http.StatusBadRequest)
 	c.waitJSON(ctx, t, owner, purchasePath, func(a *assert.CollectT, data []byte) {
 		actual := decodeJSON[purchaseHistoryView](a, data)
 		require.Len(a, actual.Purchases, 1)

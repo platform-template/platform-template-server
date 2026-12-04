@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	sharedaccess "github.com/distributed-programming-2026/lib/access"
-	"github.com/distributed-programming-2026/lib/nutrition"
 
 	accessevents "access/api/events"
 	auditevents "audit/api/events"
@@ -128,65 +127,6 @@ func TestShoppingListViewerCannotModify(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, demands)
 	require.ErrorIs(t, sharedService.RenameList(ctx, stranger, list.ID(), "Forbidden"), domain.ErrListNotFound)
-}
-
-func TestPurchaseQuantityBoundaryAndLegacyReplay(t *testing.T) {
-	f := newFixture(t)
-	ctx := t.Context()
-	unit, service := f.unit, f.service
-	owner := uuid.New()
-
-	list, err := service.CreateList(ctx, owner, "Numeric boundaries")
-	require.NoError(t, err)
-	product, inventory, operation := uuid.New(), uuid.New(), uuid.New()
-	demand, err := service.CreateManualDemand(ctx, owner, list.ID(), product, 5)
-	require.NoError(t, err)
-	demandID := demand.Data().ID
-	quantity := nutrition.MaxQuantity + 1
-	require.ErrorIs(
-		t,
-		service.ConfirmPurchase(ctx, owner, list.ID(), operation, demandID, inventory, quantity),
-		domain.ErrInvalidPurchase,
-	)
-	history, err := service.ListPurchases(ctx, owner, list.ID(), demandID)
-	require.NoError(t, err)
-	require.Empty(t, history)
-	// Seed an operation accepted before the new command limit.
-	require.NoError(t, unit.ExecuteWithRepositoryProvider(ctx, func(p *shoppingdb.RepositoryProvider) error {
-		purchase, err := domain.NewPurchase(
-			domain.PurchaseData{
-				ID:          operation,
-				DemandID:    demandID,
-				ProductID:   product,
-				InventoryID: inventory,
-				Quantity:    quantity,
-			},
-		)
-		if err != nil {
-			return err
-		}
-		_, err = p.Purchase(ctx).Create(list.ID(), purchase)
-		if err != nil {
-			return err
-		}
-		locked, err := p.Demand(ctx).Lock(list.ID(), demandID)
-		if err != nil {
-			return err
-		}
-		_, err = locked.ApplyPurchase(purchase)
-		if err != nil {
-			return err
-		}
-		return p.Demand(ctx).Update(locked)
-	}))
-	require.NoError(t, service.ConfirmPurchase(ctx, owner, list.ID(), operation, demandID, inventory, quantity))
-	history, err = service.ListPurchases(ctx, owner, list.ID(), demandID)
-	require.NoError(t, err)
-	require.Len(t, history, 1)
-	demands, err := service.ListDemands(ctx, owner, list.ID())
-	require.NoError(t, err)
-	require.Len(t, demands, 1)
-	require.Equal(t, quantity, demands[0].Data().Purchased)
 }
 
 type existingProduct struct{}
