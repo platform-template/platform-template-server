@@ -3,12 +3,6 @@ package auditEvents;
 
 option go_package = "/.;auditevents";
 
-message Echo {
-  string ID = 1;
-  string Body = 2;
-  string request_id = 100;
-}
-
 // A producer requests an immutable audit record. Identity, time and correlation
 // are carried by the event envelope; metadata must be valid JSON.
 message AuditRecordRequested {

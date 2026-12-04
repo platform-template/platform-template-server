@@ -16,7 +16,7 @@ import (
 
 func TestAuditApplication(t *testing.T) {
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(testClient), auditmysql.NewRepositoryProvider)
-	svc := app.NewService(unit, nil)
+	svc := app.NewService(unit)
 	actor := uuid.New()
 	metadata := []byte(`{"source":"test"}`)
 	input := app.RecordAuditEntryInput{

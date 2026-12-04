@@ -28,5 +28,5 @@ func TestAuditSecurityScheme(t *testing.T) {
 		require.Len(t, *operation.Security, 1)
 		require.Contains(t, (*operation.Security)[0], "sessionCookie")
 	}
-	require.Nil(t, spec.Paths.Value("/api/public/v1/echo").Post.Security)
+	require.Nil(t, spec.Paths.Value("/api/public/v1/echo"))
 }

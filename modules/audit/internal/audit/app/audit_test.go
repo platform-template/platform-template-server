@@ -25,7 +25,7 @@ func (u failingUnit) ExecuteWithRepositoryProvider(_ context.Context, _ func(*my
 
 func TestAuditValidationAndUnitErrors(t *testing.T) {
 	expected := errors.New("unit failed")
-	svc := NewService(failingUnit{err: expected}, nil)
+	svc := NewService(failingUnit{err: expected})
 	input := RecordAuditEntryInput{
 		EventID:    "event",
 		ModuleKey:  "auth",
@@ -57,7 +57,7 @@ func TestAuditValidationAndUnitErrors(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrInvalidAuditFilter)
 	}
 
-	duplicate := NewService(failingUnit{err: domain.ErrAuditEntryDuplicate}, nil)
+	duplicate := NewService(failingUnit{err: domain.ErrAuditEntryDuplicate})
 	input.EventID = "event"
 	_, err = duplicate.RecordAuditEntry(t.Context(), input)
 	require.ErrorIs(t, err, domain.ErrAuditEntryDuplicate)

@@ -11,12 +11,12 @@ import (
 	mysqldriver "github.com/go-sql-driver/mysql"
 
 	"audit/internal/audit/config"
-	echomysql "audit/internal/audit/infra/mysql"
+	auditmysql "audit/internal/audit/infra/mysql"
 )
 
 type database struct {
 	connector mysql.Connector
-	unit      uow.UnitOfWorkWithRepositoryProvider[*echomysql.RepositoryProvider]
+	unit      uow.UnitOfWorkWithRepositoryProvider[*auditmysql.RepositoryProvider]
 }
 
 func openDatabase(ctx context.Context, logger *slog.Logger, conf config.Env) (_ *database, err error) {
@@ -56,7 +56,7 @@ func openDatabase(ctx context.Context, logger *slog.Logger, conf config.Env) (_ 
 		return nil, err
 	}
 
-	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), echomysql.NewRepositoryProvider)
+	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), auditmysql.NewRepositoryProvider)
 	return &database{
 		connector: connector,
 		unit:      unit,

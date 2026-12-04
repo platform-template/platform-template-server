@@ -127,8 +127,6 @@ func (e *environment) prepare(ctx context.Context) error {
 	e.closers = append(e.closers, e.connector.Close)
 
 	e.conf.App.GraceTimeout = time.Second
-	e.conf.Relay.Interval = 50 * time.Millisecond
-	e.conf.Relay.PublishTimeout = time.Second
 
 	_, err = e.startApplication(ctx, "message-handler")
 	if err != nil {
@@ -142,7 +140,6 @@ func (e *environment) prepare(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	e.conf.GRPC.Address, err = containerAddress(ctx, service, "8081/tcp")
 	return err
 }
 
@@ -182,23 +179,20 @@ func (e *environment) startApplication(ctx context.Context, command string) (tes
 	return e.startContainer(ctx, testcontainers.ContainerRequest{
 		Image:        "distributed-programming-audit:integration",
 		Cmd:          []string{command},
-		ExposedPorts: []string{"8081/tcp", "8082/tcp"},
+		ExposedPorts: []string{"8082/tcp"},
 		NetworkAliases: map[string][]string{
 			e.network.Name: {moduleID + "-" + command},
 		},
 		Networks: []string{e.network.Name},
 		Env: map[string]string{
-			prefix + "MYSQL_ADDRESS":         "mysql:3306",
-			prefix + "MYSQL_DATABASE":        e.conf.MySQL.Database,
-			prefix + "MYSQL_USER":            e.conf.MySQL.User,
-			prefix + "MYSQL_PASSWORD":        e.conf.MySQL.Password,
-			prefix + "AMQP_URL":              "amqp://integration:integration-password@rabbitmq:5672/",
-			prefix + "AMQP_QUEUE":            e.conf.AMQP.Queue,
-			prefix + "HTTP_ADDRESS":          ":8082",
-			prefix + "GRPC_ADDRESS":          ":8081",
-			prefix + "APP_GRACE_TIMEOUT":     e.conf.App.GraceTimeout.String(),
-			prefix + "RELAY_INTERVAL":        e.conf.Relay.Interval.String(),
-			prefix + "RELAY_PUBLISH_TIMEOUT": e.conf.Relay.PublishTimeout.String(),
+			prefix + "MYSQL_ADDRESS":     "mysql:3306",
+			prefix + "MYSQL_DATABASE":    e.conf.MySQL.Database,
+			prefix + "MYSQL_USER":        e.conf.MySQL.User,
+			prefix + "MYSQL_PASSWORD":    e.conf.MySQL.Password,
+			prefix + "AMQP_URL":          "amqp://integration:integration-password@rabbitmq:5672/",
+			prefix + "AMQP_QUEUE":        e.conf.AMQP.Queue,
+			prefix + "HTTP_ADDRESS":      ":8082",
+			prefix + "APP_GRACE_TIMEOUT": e.conf.App.GraceTimeout.String(),
 		},
 		LogConsumerCfg: &testcontainers.LogConsumerConfig{
 			Consumers: []testcontainers.LogConsumer{&e.logs},

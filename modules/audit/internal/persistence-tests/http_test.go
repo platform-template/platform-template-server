@@ -23,7 +23,7 @@ import (
 
 func TestAuditHTTP(t *testing.T) {
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(testClient), auditmysql.NewRepositoryProvider)
-	svc := app.NewService(unit, nil)
+	svc := app.NewService(unit)
 	actor := uuid.New()
 	input := app.RecordAuditEntryInput{
 		EventID:       "http/" + uuid.New().String(),

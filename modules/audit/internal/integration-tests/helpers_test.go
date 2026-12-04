@@ -7,13 +7,10 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
-
-	auditevents "audit/api/events"
 )
 
 type logBuffer struct {
@@ -47,44 +44,6 @@ func (b *logBuffer) count(message, key, value string) int {
 		}
 	}
 	return count
-}
-
-func checkEcho(t *testing.T, id, body string) event.Envelope {
-	t.Helper()
-	client := testEnv.connector.TransactionalClient()
-	parsedID, err := uuid.Parse(id)
-	require.NoError(t, err)
-	var stored struct {
-		ID   []byte `db:"id"`
-		Body string `db:"body"`
-	}
-	err = client.GetContext(t.Context(), "test.echo", &stored, "SELECT id, body FROM echo WHERE id = ?", parsedID)
-	require.NoError(t, err)
-	require.Equal(t, parsedID[:], stored.ID)
-	require.Equal(t, body, stored.Body)
-
-	var rows []struct {
-		Payload []byte `db:"payload"`
-	}
-	err = client.SelectContext(t.Context(), "test.outbox", &rows, "SELECT payload FROM event_outbox")
-	require.NoError(t, err)
-	for _, row := range rows {
-		envelope, err := event.Unmarshal(row.Payload)
-		require.NoError(t, err)
-		var echo auditevents.Echo
-		err = envelope.UnmarshalPayload(&echo)
-		require.NoError(t, err)
-		if echo.ID == id {
-			require.Equal(t, body, echo.Body)
-			require.Equal(t, moduleID, envelope.Producer())
-			require.Equal(t, "Echo", envelope.Type())
-			require.NotEmpty(t, envelope.ID())
-			require.NotEmpty(t, envelope.CorrelationID())
-			return envelope
-		}
-	}
-	t.Fatal("echo was committed without an outbox event")
-	return event.Envelope{}
 }
 
 func waitHandled(t *testing.T, envelope event.Envelope, count int) {

@@ -470,7 +470,6 @@ services:
       - ../modules/shopping/config/gateway/routes.yaml:/config/shopping-routes.yaml:ro
       - ../modules/access/config/gateway/interceptor.yaml:/config/access-interceptor.yaml:ro
       - ../modules/access/config/gateway/routes.yaml:/config/access-routes.yaml:ro
-      - ../modules/audit/config/gateway/interceptor.yaml:/config/audit-interceptor.yaml:ro
       - ../modules/audit/config/gateway/routes.yaml:/config/audit-routes.yaml:ro
       - ../modules/notifications/config/gateway/interceptor.yaml:/config/notifications-interceptor.yaml:ro
       - ../modules/notifications/config/gateway/routes.yaml:/config/notifications-routes.yaml:ro

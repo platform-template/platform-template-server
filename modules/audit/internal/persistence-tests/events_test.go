@@ -3,7 +3,6 @@ package persistence_tests
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"uuid"
 
@@ -21,8 +20,8 @@ import (
 
 func TestAuditEventInboxAtomicity(t *testing.T) {
 	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(testClient), auditmysql.NewRepositoryProvider)
-	service := app.NewService(unit, nil)
-	business := auditevents.NewHandler(slog.Default(), service)
+	service := app.NewService(unit)
+	business := auditevents.NewHandler(service)
 	actor, inventoryID := uuid.New(), uuid.New()
 	id := requestid.New()
 	envelope, err := event.New(t.Context(), "example", "AuditRecordRequested", &auditcontract.AuditRecordRequested{

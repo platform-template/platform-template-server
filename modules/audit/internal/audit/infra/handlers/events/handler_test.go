@@ -5,7 +5,6 @@ import (
 	"audit/internal/audit/app"
 	"audit/internal/audit/domain"
 	"context"
-	"log/slog"
 	"testing"
 	"uuid"
 
@@ -35,7 +34,7 @@ func TestGenericAuditEvent(t *testing.T) {
 		envelope, err := event.New(t.Context(), producer, "AuditRecordRequested", payload)
 		require.NoError(t, err)
 		recorder := &captureRecorder{}
-		require.NoError(t, NewHandler(slog.Default(), recorder).Handle(t.Context(), envelope))
+		require.NoError(t, NewHandler(recorder).Handle(t.Context(), envelope))
 		require.Equal(t, producer, recorder.input.ModuleKey)
 		require.Equal(t, payload.Action, recorder.input.Action)
 		require.Equal(t, payload.TargetId, recorder.input.TargetID)

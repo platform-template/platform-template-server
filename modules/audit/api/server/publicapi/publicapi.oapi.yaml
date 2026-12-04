@@ -103,22 +103,6 @@ paths:
         "404": { description: Entry not found }
         "500": { description: Internal error }
         "503": { description: Authorization unavailable }
-  /api/public/v1/echo:
-    post:
-      operationId: echo
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/echoRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/echoResponseData"
 components:
   securitySchemes:
     sessionCookie:
@@ -154,17 +138,3 @@ components:
         recordedAt:
           type: string
           format: date-time
-    echoRequest:
-      type: object
-      properties:
-        body:
-          type: string
-      required:
-        - body
-    echoResponseData:
-      type: object
-      properties:
-        operationID:
-          type: string
-      required:
-        - operationID

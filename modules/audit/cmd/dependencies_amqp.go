@@ -34,6 +34,6 @@ func eventBinding(conf config.Env) *amqp.BindConfig {
 	return &amqp.BindConfig{
 		QueueName:    conf.AMQP.Queue,
 		ExchangeName: event.DomainExchange().Name,
-		RoutingKeys:  []string{appID + ".Echo", "*.AuditRecordRequested"},
+		RoutingKeys:  []string{"*.AuditRecordRequested"},
 	}
 }
