@@ -10,12 +10,12 @@ import (
 	mysqldriver "github.com/go-sql-driver/mysql"
 
 	"inventory/internal/inventory/config"
-	echomysql "inventory/internal/inventory/infra/mysql"
+	repositorymysql "inventory/internal/inventory/infra/mysql"
 )
 
 type database struct {
 	connector mysql.Connector
-	unit      uow.UnitOfWorkWithRepositoryProvider[*echomysql.RepositoryProvider]
+	unit      uow.UnitOfWorkWithRepositoryProvider[*repositorymysql.RepositoryProvider]
 }
 
 func openDatabase(ctx context.Context, logger *slog.Logger, conf config.Env) (_ *database, err error) {
@@ -54,7 +54,7 @@ func openDatabase(ctx context.Context, logger *slog.Logger, conf config.Env) (_ 
 		return nil, err
 	}
 
-	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), echomysql.NewRepositoryProvider)
+	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), repositorymysql.NewRepositoryProvider)
 	return &database{
 		connector: connector,
 		unit:      unit,

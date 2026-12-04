@@ -4,7 +4,6 @@ package inventoryInternalAPI;
 option go_package = "/.;inventoryinternalapi";
 
 service InventoryService {
-  rpc Echo(EchoRequest) returns (EchoResponse);
   rpc GetProduct(GetProductRequest) returns (Product);
   rpc IsInventoryOwner(IsInventoryOwnerRequest) returns (IsInventoryOwnerResponse);
   rpc GetStock(GetStockRequest) returns (Stock);
@@ -38,11 +37,3 @@ message ReserveRequest {
 message ReservationRequest { string inventory_id = 1; string reservation_id = 2; }
 message ReplenishRequest { string operation_id = 1; string inventory_id = 2; string product_id = 3; int64 quantity = 4; }
 message OperationResponse {}
-
-message EchoRequest {
-  string Body = 1;
-}
-
-message EchoResponse {
-  string OperationID = 1;
-}

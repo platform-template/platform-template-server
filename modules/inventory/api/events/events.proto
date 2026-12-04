@@ -3,12 +3,6 @@ package inventoryEvents;
 
 option go_package = "/.;inventoryevents";
 
-message Echo {
-  string ID = 1;
-  string Body = 2;
-  string request_id = 100;
-}
-
 message InventoryCreated {
   string inventory_id = 1;
   string name = 2;

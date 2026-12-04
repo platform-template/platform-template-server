@@ -480,7 +480,6 @@ services:
       - ../modules/session/config/gateway/interceptor.yaml:/config/session-interceptor.yaml:ro
       - ../modules/authz/config/gateway/interceptor.yaml:/config/authz-interceptor.yaml:ro
       - ../modules/authz/config/gateway/routes.yaml:/config/authz-routes.yaml:ro
-      - ../modules/inventory/config/gateway/interceptor.yaml:/config/inventory-interceptor.yaml:ro
       - ../modules/inventory/config/gateway/routes.yaml:/config/inventory-routes.yaml:ro
       - ../modules/recipes/config/gateway/interceptor.yaml:/config/recipes-interceptor.yaml:ro
       - ../modules/recipes/config/gateway/routes.yaml:/config/recipes-routes.yaml:ro

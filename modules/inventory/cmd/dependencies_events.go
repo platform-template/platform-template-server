@@ -1,7 +1,6 @@
 package main
 
 import (
-	inventoryevents "inventory/api/events"
 	"log/slog"
 	mealplannerevents "mealplanner/api/events"
 	shoppingevents "shopping/api/events"
@@ -74,7 +73,6 @@ func newMessageHandler(
 
 	handler = domainevent.WithRequestID(
 		handler,
-		&inventoryevents.Echo{},
 		&mealplannerevents.MealPlanningRequested{},
 		&mealplannerevents.MealCancellationRequested{},
 		&mealplannerevents.MealCompletionRequested{},

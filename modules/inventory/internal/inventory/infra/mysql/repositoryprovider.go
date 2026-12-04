@@ -21,10 +21,6 @@ type RepositoryProvider struct {
 	client mysql.ClientContext
 }
 
-func (p *RepositoryProvider) Echo(ctx context.Context) domain.EchoRepository {
-	return repository.NewEchoRepository(ctx, p.client)
-}
-
 func (p *RepositoryProvider) Product(ctx context.Context) domain.ProductRepository {
 	return repository.NewProductRepository(ctx, p.client)
 }

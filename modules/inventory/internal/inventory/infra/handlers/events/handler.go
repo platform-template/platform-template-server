@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"uuid"
 
-	inventoryevents "inventory/api/events"
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
 	mealplannerevents "mealplanner/api/events"
@@ -32,12 +31,11 @@ type allocator interface {
 	) error
 }
 type handler struct {
-	logger    *slog.Logger
 	allocator allocator
 }
 
-func NewHandler(logger *slog.Logger, allocator allocator) event.Handler {
-	return &handler{logger: logger, allocator: allocator}
+func NewHandler(_ *slog.Logger, allocator allocator) event.Handler {
+	return &handler{allocator: allocator}
 }
 func eventID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
@@ -47,14 +45,6 @@ func eventID(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
-	if envelope.Producer() == "inventory" && envelope.Type() == "Echo" {
-		var echo inventoryevents.Echo
-		if err := envelope.UnmarshalPayload(&echo); err != nil {
-			return err
-		}
-		h.logger.InfoContext(ctx, "echo received", slog.String("echo_id", echo.ID), slog.String("body", echo.Body))
-		return nil
-	}
 	if envelope.Producer() == mealPlannerProducer && envelope.Type() == "MealCancellationRequested" {
 		return h.cancel(ctx, envelope)
 	}

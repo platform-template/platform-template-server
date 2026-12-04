@@ -1,92 +1,32 @@
-# Inventory service
+# Inventory — каталог продуктов, инвентари и остатки
 
-## Остатки и резервирование
+## Бизнес-логика
 
-Inventory хранит общий список продуктов и один остаток на каждый продукт. Количества целочисленные, единицы измерения — `g`, `ml` и `pcs`; доступный остаток равен разнице между общим и зарезервированным количеством.
+- Глобальный каталог продуктов: поиск, создание и переименование; изменение доступно Superuser.
+- Остатки принадлежат инвентарю. Количества целочисленные, единицы — `g`, `ml`, `pcs`; доступное количество равно общему за вычетом зарезервированного.
+- Резервирование, освобождение и списание выполняются в транзакции; остатки блокируются в устойчивом порядке, повтор операции с тем же идентификатором идемпотентен. Отменённая операция сохраняется, чтобы не возродить резерв при запоздалой доставке.
+- Обработка событий MealPlanner и Shopping: начальное распределение, расширение резерва после пополнения, отмена, списание и физическое пополнение запасов.
 
-Операции создания продукта, пополнения, резервирования и освобождения выполняются через application-сервис и SDK UnitOfWork. `Product.Create`, `Reservation.Reserve` и `Reservation.Release` должны вызываться внутри транзакции UnitOfWork: это необходимо для атомарности связанных SQL-операций. Application создаёт отдельный контекст транзакции для каждого вызова, поскольку SDK переиспользует транзакцию для одинакового контекста.
+## Контракты
 
-При резервировании сначала фиксируется уникальный идентификатор операции, затем остатки блокируются в порядке UUID. Повтор с теми же позициями не меняет остатки; другой набор вызывает конфликт. Освобождение сохраняет состояние `cancelled`, включая случай, когда резерв ещё не был создан. После отмены запоздавшее резервирование с тем же идентификатором отклоняется. Позиции отменённого резерва сохраняются для истории.
+- HTTP: `/api/public/v1/products`, `/api/public/v1/inventories` и вложенные `stocks`.
+- Внутренний gRPC: каталог, остатки, проверка владельца, резервирование, освобождение, списание, пополнение.
+- Входящие события: `mealplanner.MealPlanningRequested`, `MealCancellationRequested`, `MealCompletionRequested` и `shopping.PurchaseConfirmed`.
+- Исходящие события: изменения запасов и каталога, результаты распределения, отмены, списания и пополнения, результаты привязки покупок к резервам, запросы аудита и регистрации владельца.
 
-`GET /api/public/v1/products` поддерживает поиск по подстроке `search` и пагинацию `limit`/`offset`. Каталог продуктов изменяет только Superuser. Остатки принадлежат конкретному инвентарю и доступны по `/api/public/v1/inventories/{inventoryId}/stocks`. Gateway проверяет cookie `session` и глобальные полномочия; Inventory принимает установленный Gateway `X-Auth-User`, проверяет Origin и сохраняет прикладные проверки Access. Внутренние HTTP и gRPC должны оставаться в доверенной сети; прямые debug-порты предназначены только для привилегированной отладки.
+Контракты HTTP и событий описаны в `api/`. Публичные маршруты проходят через Gateway; внутренние вызовы выполняются в доверенной сети.
 
-Внутренняя операция Consume атомарно уменьшает общий и зарезервированный остаток и переводит резерв в `consumed`. Повторное списание не меняет остатки. Публичного API резервирования и обработки бизнес-событий пока нет. Демонстрационный Echo и инфраструктура шаблона сохранены.
+## Структура и гарантии
 
-Рабочий пример использования go-sdk и исходник для генератора новых модулей.
+- `cmd` — запуск сервиса и сборка зависимостей.
+- `internal/inventory/domain` — модели, бизнес-правила и интерфейсы репозиториев.
+- `internal/inventory/app` — прикладные сценарии и транзакции SDK UnitOfWork.
+- `internal/inventory/infra` — MySQL, обработчики контрактов и клиенты других сервисов.
+- `config/gateway/routes.yaml` — маршрутизация HTTP через общий Gateway.
 
-## Сценарий
+Изменения данных и соответствующие события outbox записываются в одной транзакции. Relay публикует события в RabbitMQ с повтором при ошибке публикации.
 
-```text
-HTTP / gRPC → app → unit of work → echo + outbox (одна MySQL-транзакция)
-                                             ↓
-                                      relay → RabbitMQ
-                                             ↓
-                              message-handler → inbox → лог
-```
-
-HTTP: `POST /api/public/v1/echo` с JSON `{"body":"hello"}`. Ответ:
-`{"operationID":"<uuid>"}`. Пустая строка допустима; поле `body` обязательно.
-
-gRPC: `inventoryInternalAPI.InventoryService/Echo`, запрос `{"Body":"hello"}`,
-ответ с `OperationID`. Сервер поддерживает reflection:
-
-```sh
-grpcurl -plaintext -d '{"Body":"hello"}' localhost:8081 \
-  inventoryInternalAPI.InventoryService/Echo
-```
-
-Событие `inventoryEvents.Echo` содержит ID echo и исходную строку. SDK добавляет
-envelope с event ID, producer, type, временем и correlation ID. Общий exchange
-`domain-event` находится в `lib/event`; routing key модуля — `inventory.Echo`.
-
-## Структура
-
-- `cmd`: конфигурация, команды запуска и файлы сборки зависимостей по подсистемам: MySQL, миграции, AMQP, события и серверы.
-- `internal/inventory/app`: транзакционная граница через SDK `UnitOfWorkWithRepositoryProvider`.
-- `internal/inventory/domain`: echo-модель, бизнес-операция, интерфейс репозитория и payload события; используется нативный пакет `uuid` Go 1.27.
-- `internal/inventory/infra/mysql`: repository provider; `repository` содержит реализацию echo-репозитория, `migrations` — миграции модуля.
-- `internal/inventory/infra/handlers`: HTTP, gRPC и события.
-- `internal/integration-tests`: инфраструктура, контейнеры и интеграционные проверки.
-- `api`: protobuf/OpenAPI-контракты; generated Go-код исключён из Git.
-- `config/gateway`: маршруты и объявления интерцепторов модуля для общего gateway.
-
-Repository provider хранит транзакционный клиент и выдаёт репозиторий с контекстом
-операции. `app` использует `ExecuteWithRepositoryProvider`; SQL-клиент в него не
-передаётся. Outbox и репозиторий используют один context и один экземпляр UOW.
-
-UUID в таблице `echo` хранится как `BINARY(16)`. В SQL-параметры передаётся
-`uuid.UUID`: MySQL-клиент SDK преобразует его в 16 байт. В HTTP, gRPC и событиях
-ID остаётся строкой.
-
-## Пример интерцептора gateway
-
-`internal/inventory/infra/handlers/gateway` реализует gRPC API интерцептора через
-`lib/gateway/interceptor` и регистрируется на сервере
-модуля (`8081`) вместе с internal API. `config/gateway/interceptor.yaml` объявляет
-интерцептор, а `routes.yaml` подключает его к маршруту `/inventory/api/...`.
-`local-up` автоматически собирает оба файла в конфигурацию gateway.
-
-Пример показывает три решения:
-
-- `requestHeaders`: устанавливает `X-Demo-Request-ID` из `context.requestId`, заменяя значение клиента.
-- `responseHeaders`: добавляет `X-Demo-Interceptor: inventory` в ответ backend.
-- `requestHeaders` с `X-Demo-Deny: true`: возвращает JSON с HTTP `403` через `immediateResponse`; backend и response-фаза не вызываются.
-
-Это демонстрация API. Проверку заголовка `X-Demo-Deny` следует заменить политикой
-приложения, если нужна авторизация или другая бизнес-проверка.
-
-После `mise run local-up`:
-
-```sh
-curl -i -X POST localhost/inventory/api/public/v1/echo \
-  -H 'Content-Type: application/json' -d '{"body":"through gateway"}'
-curl -i -X POST localhost/inventory/api/public/v1/echo \
-  -H 'Content-Type: application/json' -H 'X-Demo-Deny: true' -d '{"body":"denied"}'
-```
-
-Первый ответ содержит `X-Demo-Interceptor: inventory`, второй — `403`.
-Для отключения примера удалите `interceptors` у маршрута. При обращении к HTTP
-порту модуля напрямую интерцептор не вызывается.
+Доставка событий осуществляется как минимум один раз. Inbox подавляет повторную обработку уже зафиксированных идентификаторов событий. Ошибки обработки попадают в dead-letter queue; автоматический retry consumer не включён. Имена действующих durable-очередей сохранены для совместимости с развёрнутыми окружениями.
 
 ## Запуск
 
@@ -96,24 +36,7 @@ curl -i -X POST localhost/inventory/api/public/v1/echo \
 mise run local-up
 ```
 
-Корневой mise автоматически подключает модульный `compose.yaml`, собирает бинарник
-и поднимает сервис и consumer в контейнерах.
-
-Конфиги из `config/gateway/` автоматически собираются вместе с конфигами
-остальных модулей при `local-up`. Общие настройки gateway находятся в корневом
-`config/gateway/`. Маршрут `/inventory/api/...` проксируется на
-`inventory-service:8082`, удаляя префикс `/inventory`:
-
-```sh
-curl -X POST localhost/inventory/api/public/v1/echo \
-  -H 'Content-Type: application/json' -d '{"body":"hello"}'
-```
-
-После изменения конфигов повторите `mise run local-up` для перезапуска gateway.
-
-Бинарник поддерживает `service` (по умолчанию) и `message-handler`.
-`service` запускает HTTP, gRPC и relay. `message-handler` запускает consumer
-и HTTP `/healthz`. Health endpoint отвечает 204 и проверяет liveness.
+Gateway проксирует запросы с префиксом `/inventory` на HTTP-порт сервиса `8082`. Бинарник запускает HTTP и внутренний gRPC, а также relay. Команда `message-handler` запускает consumer с отдельным HTTP endpoint `/healthz`.
 
 ## Конфигурация
 
@@ -146,49 +69,23 @@ DSN формируется рядом с connector через `mysqldriver.Confi
 `parseTime` и `utf8mb4` включаются там же. `--debug` также включает подробные логи.
 Новые модули используют свой env-префикс.
 
+Дополнительные настройки подключения к другим сервисам и имена очередей указаны в `internal/inventory/config/config.go`.
+
 ## Миграции и сборка
 
 ```sh
-mise run //modules/inventory:generate-migration "Create a new table"
+mise run //modules/inventory:generate-migration "Описание"
 mise run //modules/inventory:build
 ```
 
-Генератор создаёт и регистрирует новую миграцию. Реализуйте `Up`: начальная
-заглушка возвращает ошибку. Обе команды сервиса применяют все таргеты миграций:
-модуль, outbox и inbox.
-
-`build` генерирует контракты и локально собирает Linux-бинарник `dist/inventory`.
-Dockerfile только копирует его в образ. Для нативного запуска используйте задачу
-`run`, для выбора архитектуры Linux-сборки — `GOARCH`.
-
-## Гарантии
-
-Успех API означает commit echo и outbox. Ошибка внутри транзакции откатывает обе
-записи. Повторный API-запрос создаёт новый echo.
-
-Оба процесса объявляют durable-очередь. Relay использует publisher confirms и
-повторяет неудавшиеся публикации. API сохраняет операции при потере RabbitMQ
-после запуска; backlog отправляется после восстановления соединения. Ошибка
-подключения при первоначальном запуске останавливает процесс.
-
-Доставка at-least-once. Inbox подавляет повторную обработку зафиксированных
-`(consumer, event_id)`. Логирование не атомарно с commit inbox: при сбое возможен
-повторный лог. Ошибки consumer и невалидные события попадают в `<queue>.dead`
-через общий exchange `domain-event.dead`. Автоматический retry consumer не включён.
-
-HTTP и gRPC принудительно закрываются после grace timeout и возвращают ошибку,
-для которой `errors.Is(err, context.DeadlineExceeded)` истинно.
-Очистка outbox/inbox через SDK `Cleanup` в пример не входит.
+Сборка генерирует контракты и создаёт Linux-бинарник в `dist/inventory`. Исторические миграции не переписываются; новые изменения схемы оформляются отдельными миграциями.
 
 ## Проверки
 
 ```sh
-mise run //modules/inventory:all
+mise run //modules/inventory:test
+mise run //modules/inventory:lint
 mise run //modules/inventory:integration-tests
 ```
 
-Интеграционные тесты проверяют HTTP и gRPC API, запись события в outbox,
-обработку через inbox, повторную доставку и некорректные HTTP-запросы.
-Задача mise собирает Linux-бинарник и Docker-образ. Testcontainers запускает
-сервис и consumer из этого образа вместе с MySQL и RabbitMQ в отдельной сети.
-Тестовый MySQL-пароль содержит специальные символы для проверки DSN.
+Первые две команды выполняют локальные тесты и статический анализ. Интеграционные проверки требуют Docker и проверяют бизнес-инварианты, сохранение данных и обработку событий.

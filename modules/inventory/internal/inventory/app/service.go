@@ -11,7 +11,6 @@ import (
 	sharedaccess "github.com/distributed-programming-2026/lib/access"
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
-	"inventory/internal/inventory/domain"
 	"inventory/internal/inventory/infra/mysql"
 )
 
@@ -73,22 +72,4 @@ func NewService(
 		unit:              unit,
 		dispatcherFactory: dispatcherFactory,
 	}
-}
-
-func (s *Service) Echo(ctx context.Context, body string) (uuid.UUID, error) {
-	var id uuid.UUID
-	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		svc := domain.NewEchoService(
-			provider.Echo(ctx),
-			s.dispatcherFactory.NewDispatcher(ctx),
-		)
-
-		var err error
-		id, err = svc.Echo(body)
-		return err
-	})
-	if err != nil {
-		return uuid.Nil(), err
-	}
-	return id, nil
 }

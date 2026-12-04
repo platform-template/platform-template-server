@@ -127,11 +127,17 @@ func (s *Service) allocate(
 
 func (s *Service) dispatchPurchaseAllocation(ctx context.Context, purchase *domain.PurchaseAllocation) error {
 	payload := &inventoryevents.PurchaseAllocationResolved{
-		OperationId: purchase.OperationID.String(), DemandId: purchase.Source.DemandID.String(),
-		MealPlanId: purchase.Source.PlanID.String(), MealItemId: purchase.Source.ItemID.String(),
-		ShoppingListId: purchase.Source.ShoppingListID.String(), Revision: purchase.Source.Revision.String(),
-		InventoryId: purchase.InventoryID.String(), ProductId: purchase.ProductID.String(),
-		Quantity: purchase.Quantity, ReservedQuantity: purchase.ReservedQuantity, ResultVersion: purchase.ResultVersion,
+		OperationId:      purchase.OperationID.String(),
+		DemandId:         purchase.Source.DemandID.String(),
+		MealPlanId:       purchase.Source.PlanID.String(),
+		MealItemId:       purchase.Source.ItemID.String(),
+		ShoppingListId:   purchase.Source.ShoppingListID.String(),
+		Revision:         purchase.Source.Revision.String(),
+		InventoryId:      purchase.InventoryID.String(),
+		ProductId:        purchase.ProductID.String(),
+		Quantity:         purchase.Quantity,
+		ReservedQuantity: purchase.ReservedQuantity,
+		ResultVersion:    purchase.ResultVersion,
 	}
 	if purchase.ReservationID != uuid.Nil() {
 		payload.ReservationId = purchase.ReservationID.String()
