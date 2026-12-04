@@ -69,7 +69,7 @@ func Register(
 
 func authorizeAccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if (r.Method == http.MethodGet || r.Method == http.MethodHead || r.URL.Path == "/api/public/v1/echo") &&
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 			!runtimehttp.ValidOrigin(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return

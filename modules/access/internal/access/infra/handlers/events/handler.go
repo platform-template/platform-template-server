@@ -3,7 +3,6 @@ package events
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"uuid"
 
 	"access/internal/access/domain"
@@ -18,13 +17,11 @@ type ownerRegistrar interface {
 }
 
 type handler struct {
-	logger    *slog.Logger
 	registrar ownerRegistrar
 }
 
-func NewHandler(logger *slog.Logger, registrar ownerRegistrar) event.Handler {
+func NewHandler(registrar ownerRegistrar) event.Handler {
 	return &handler{
-		logger:    logger,
 		registrar: registrar,
 	}
 }
@@ -33,16 +30,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	if envelope.Type() == "ResourceOwnerRegistrationRequested" {
 		return h.registerOwner(ctx, envelope)
 	}
-	if envelope.Producer() != "access" || envelope.Type() != "Echo" {
-		return fmt.Errorf("unsupported event type %q", envelope.Type())
-	}
-	var echo accessevents.Echo
-	err := envelope.UnmarshalPayload(&echo)
-	if err != nil {
-		return err
-	}
-	h.logger.InfoContext(ctx, "echo received", slog.String("echo_id", echo.ID), slog.String("body", echo.Body))
-	return nil
+	return fmt.Errorf("unsupported event type %q", envelope.Type())
 }
 
 func (h *handler) registerOwner(ctx context.Context, envelope event.Envelope) error {

@@ -4,7 +4,6 @@ package accessInternalAPI;
 option go_package = "/.;accessinternalapi";
 
 service AccessService {
-  rpc Echo(EchoRequest) returns (EchoResponse);
   rpc Check(CheckRequest) returns (CheckResponse);
   rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
 }
@@ -21,11 +20,3 @@ message ResourceGrant {
   string granted_at = 6;
 }
 message ListResourcesResponse { repeated ResourceGrant grants = 1; }
-
-message EchoRequest {
-  string Body = 1;
-}
-
-message EchoResponse {
-  string OperationID = 1;
-}

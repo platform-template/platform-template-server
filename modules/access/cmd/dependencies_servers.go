@@ -34,12 +34,12 @@ func newHTTPServer(
 	}, register)
 }
 
-func newGRPCServer(logger *slog.Logger, conf config.Env, svc *app.Service) (*grpc.Server, error) {
+func newGRPCServer(conf config.Env, svc *app.Service) (*grpc.Server, error) {
 	return grpc.NewServer(grpc.Config{
 		Address:      conf.GRPC.Address,
 		GraceTimeout: conf.App.GraceTimeout,
 	}, func(server *grpcserver.Server) error {
-		internalapi.RegisterAccessServiceServer(server, internalhandler.NewHandler(svc, logger))
+		internalapi.RegisterAccessServiceServer(server, internalhandler.NewHandler(svc))
 		gatewayapi.RegisterInterceptorServer(server, gatewayhandler.NewHandler(svc))
 		reflection.Register(server)
 		return nil

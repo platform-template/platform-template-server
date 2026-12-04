@@ -45,6 +45,7 @@ func TestOwnerRegistrationDeliveredThroughRabbitMQ(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, dispatcher.Dispatch(ctx, envelope))
 	require.NoError(t, dispatcher.Dispatch(ctx, envelope))
+	waitHandled(t, envelope, 2)
 
 	connection, err := grpc.NewClient(
 		testEnv.conf.GRPC.Address,

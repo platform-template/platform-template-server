@@ -12,7 +12,6 @@ import (
 )
 
 type service interface {
-	Echo(context.Context, string) (uuid.UUID, error)
 	Grant(context.Context, uuid.UUID, app.ResourceAccess) error
 	Revoke(context.Context, uuid.UUID, domain.Resource, uuid.UUID) error
 	ListResources(context.Context, uuid.UUID, domain.ResourceType) ([]*domain.Grant, error)
@@ -235,15 +234,4 @@ func resourceResponse(grant *domain.Grant) publicapi.Resource {
 		GrantedBy:  publicapi.UserId(grant.GrantedBy()),
 		GrantedAt:  grant.GrantedAt(),
 	}
-}
-
-func (h handler) Echo(ctx context.Context, req publicapi.EchoRequestObject) (publicapi.EchoResponseObject, error) {
-	id, err := h.svc.Echo(ctx, req.Body.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	return publicapi.Echo200JSONResponse{
-		OperationID: id.String(),
-	}, nil
 }

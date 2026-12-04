@@ -110,7 +110,7 @@ func testRegistrationLifecycle(
 	}
 	envelope, err := event.New(ctx, "inventory", "ResourceOwnerRegistrationRequested", request)
 	require.NoError(t, err)
-	base := handler.NewHandler(slog.Default(), service)
+	base := handler.NewHandler(service)
 	consumer := "access-registration"
 	failure := errors.New("fail after registration")
 	failing, err := handler.WithInbox(event.HandlerFunc(func(ctx context.Context, e event.Envelope) error {

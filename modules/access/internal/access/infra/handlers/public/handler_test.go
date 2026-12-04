@@ -22,8 +22,6 @@ type stubService struct {
 	grants  []*domain.Grant
 }
 
-func (s *stubService) Echo(context.Context, string) (uuid.UUID, error) { return uuid.New(), nil }
-
 func (s *stubService) Grant(_ context.Context, actorID uuid.UUID, access app.ResourceAccess) error {
 	s.actorID = actorID
 	s.access = access

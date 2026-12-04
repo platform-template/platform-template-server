@@ -2,11 +2,9 @@ package internalapi
 
 import (
 	"context"
-	"log/slog"
 	"time"
 	"uuid"
 
-	"github.com/distributed-programming-2026/go-sdk/pkg/logging"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -16,15 +14,13 @@ import (
 )
 
 type handler struct {
-	svc    *app.Service
-	logger *slog.Logger
+	svc *app.Service
 	accessinternalapi.UnimplementedAccessServiceServer
 }
 
-func NewHandler(svc *app.Service, logger *slog.Logger) accessinternalapi.AccessServiceServer {
+func NewHandler(svc *app.Service) accessinternalapi.AccessServiceServer {
 	return &handler{
-		svc:    svc,
-		logger: logger,
+		svc: svc,
 	}
 }
 
@@ -119,19 +115,4 @@ func applicationError(err error) error {
 		return status.Error(codes.InvalidArgument, "invalid access operation")
 	}
 	return status.Error(codes.Internal, "access operation failed")
-}
-
-func (h handler) Echo(
-	ctx context.Context,
-	req *accessinternalapi.EchoRequest,
-) (*accessinternalapi.EchoResponse, error) {
-	id, err := h.svc.Echo(ctx, req.Body)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "echo failed", logging.Error(err))
-		return nil, status.Error(codes.Internal, "echo failed")
-	}
-
-	return &accessinternalapi.EchoResponse{
-		OperationID: id.String(),
-	}, nil
 }

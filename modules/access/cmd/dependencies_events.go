@@ -51,14 +51,13 @@ func newMessageHandler(
 	dispatcher event.Dispatcher,
 ) (amqp.Handler, error) {
 	svc := app.NewService(db.unit, eventinfra.NewDispatcherFactory(appID, dispatcher))
-	handler, err := eventhandler.WithInbox(eventhandler.NewHandler(logger, svc), db.unit, conf.AMQP.Queue)
+	handler, err := eventhandler.WithInbox(eventhandler.NewHandler(svc), db.unit, conf.AMQP.Queue)
 	if err != nil {
 		return nil, err
 	}
 
 	handler = domainevent.WithRequestID(
 		handler,
-		&accessevents.Echo{},
 		&accessevents.ResourceOwnerRegistrationRequested{},
 	)
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))

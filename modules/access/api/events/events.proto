@@ -3,12 +3,6 @@ package accessEvents;
 
 option go_package = "/.;accessevents";
 
-message Echo {
-  string ID = 1;
-  string Body = 2;
-  string request_id = 100;
-}
-
 // Published by a resource-owning module in the same transaction as creation.
 message ResourceOwnerRegistrationRequested {
   string resource_type = 1;

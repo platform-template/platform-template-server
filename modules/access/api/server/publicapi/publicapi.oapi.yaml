@@ -4,22 +4,6 @@ info:
   title: Access service public API
   x-api-identifier: accesspublicapi
 paths:
-  /api/public/v1/echo:
-    post:
-      operationId: echo
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/echoRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/echoResponseData"
   /api/public/v1/resources/{resourceType}/{resourceId}/members:
     get:
       operationId: listMembers
@@ -145,20 +129,6 @@ components:
         type: string
         format: uuid
   schemas:
-    echoRequest:
-      type: object
-      properties:
-        body:
-          type: string
-      required:
-        - body
-    echoResponseData:
-      type: object
-      properties:
-        operationID:
-          type: string
-      required:
-        - operationID
     memberRoleRequest:
       type: object
       required:
