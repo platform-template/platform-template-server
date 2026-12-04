@@ -10,7 +10,7 @@ import (
 
 	"inventory/internal/inventory/infra/mysql"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 )
 
 // The same context must be used by nested units of work so Inbox, business data
@@ -240,7 +240,7 @@ func (s *Service) ListStocks(ctx context.Context, inventoryID uuid.UUID) ([]doma
 }
 
 func (s *Service) AddStock(ctx context.Context, inventoryID, productID uuid.UUID, quantity int64) error {
-	if !nutrition.ValidQuantity(quantity) {
+	if !domain.ValidQuantity(quantity) {
 		return domain.ErrInvalidStock
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
@@ -257,7 +257,7 @@ func (s *Service) AddStock(ctx context.Context, inventoryID, productID uuid.UUID
 		if err != nil {
 			return err
 		}
-		if stock == nil || !nutrition.SafeQuantities(stock.Quantity) {
+		if stock == nil || !jsonnumber.SafeNonnegative(stock.Quantity) {
 			return domain.ErrInvalidStock
 		}
 		return s.dispatch(ctx, &inventoryevents.StockAdjusted{
@@ -296,7 +296,7 @@ func (s *Service) CreateStock(ctx context.Context, inventoryID, productID uuid.U
 }
 
 func (s *Service) RemoveStock(ctx context.Context, inventoryID, productID uuid.UUID, quantity int64) error {
-	if !nutrition.ValidQuantity(quantity) {
+	if !domain.ValidQuantity(quantity) {
 		return domain.ErrInvalidQuantityToRemove
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {

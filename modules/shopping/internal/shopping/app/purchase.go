@@ -13,7 +13,7 @@ import (
 
 	"shopping/internal/shopping/infra/mysql"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 )
 
 func (s *Service) CreateManualDemand(
@@ -265,10 +265,10 @@ func (s *Service) dispatchPurchaseConfirmed(
 // required total must still be representable. This applies only to new commands;
 // processing already accepted events retains the domain's int64 range.
 func validNewPurchase(data domain.DemandData, quantity int64) bool {
-	if !nutrition.ValidQuantity(quantity) || !nutrition.SafeQuantities(data.Purchased, data.Required) {
+	if !domain.ValidQuantity(quantity) || !jsonnumber.SafeNonnegative(data.Purchased, data.Required) {
 		return false
 	}
-	headroom := nutrition.MaxPublicInteger - data.Purchased
+	headroom := jsonnumber.MaxSafeInteger - data.Purchased
 	if quantity > headroom {
 		return false
 	}

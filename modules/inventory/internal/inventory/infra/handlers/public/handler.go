@@ -5,7 +5,7 @@ import (
 	"errors"
 	"uuid"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 
 	openapitypes "github.com/oapi-codegen/runtime/types"
 
@@ -104,8 +104,8 @@ func inventoryResponse(inventory *domain.Inventory) publicapi.Inventory {
 }
 
 func stockResponse(stock domain.Stock) (publicapi.Stock, error) {
-	if !nutrition.SafeQuantities(stock.Quantity, stock.ReservedQuantity, stock.Available()) {
-		return publicapi.Stock{}, nutrition.ErrUnsafePublicNumber
+	if !jsonnumber.SafeNonnegative(stock.Quantity, stock.ReservedQuantity, stock.Available()) {
+		return publicapi.Stock{}, jsonnumber.ErrUnsafeInteger
 	}
 	return publicapi.Stock{
 		ProductId:        openapitypes.UUID(stock.ProductID),
@@ -298,7 +298,7 @@ func (h handler) AddStock(
 	ctx context.Context,
 	req publicapi.AddStockRequestObject,
 ) (publicapi.AddStockResponseObject, error) {
-	if req.Body == nil || !nutrition.ValidQuantity(req.Body.Quantity) {
+	if req.Body == nil || !domain.ValidQuantity(req.Body.Quantity) {
 		return publicapi.AddStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)
@@ -326,7 +326,7 @@ func (h handler) RemoveStock(
 	ctx context.Context,
 	req publicapi.RemoveStockRequestObject,
 ) (publicapi.RemoveStockResponseObject, error) {
-	if req.Body == nil || !nutrition.ValidQuantity(req.Body.Quantity) {
+	if req.Body == nil || !domain.ValidQuantity(req.Body.Quantity) {
 		return publicapi.RemoveStock400Response{}, nil
 	}
 	inventoryID := uuid.UUID(req.InventoryId)

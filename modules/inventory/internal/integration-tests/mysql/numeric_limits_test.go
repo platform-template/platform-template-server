@@ -3,7 +3,7 @@ package mysql_tests
 import (
 	"testing"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 	"github.com/stretchr/testify/require"
 
 	"inventory/internal/inventory/domain"
@@ -15,7 +15,7 @@ func TestStockAdditionAtPublicLimit(t *testing.T) {
 	ctx := t.Context()
 	product, err := svc.CreateProduct(ctx, "numeric limit fixture", domain.UnitGrams)
 	require.NoError(t, err)
-	stock, err := domain.NewStock(testInventoryID, product.ID(), nutrition.MaxPublicInteger-1, 0)
+	stock, err := domain.NewStock(testInventoryID, product.ID(), jsonnumber.MaxSafeInteger-1, 0)
 	require.NoError(t, err)
 	repo := repository.NewStockRepository(ctx, client)
 	require.NoError(t, repo.Create(stock))
@@ -23,5 +23,5 @@ func TestStockAdditionAtPublicLimit(t *testing.T) {
 	require.ErrorIs(t, svc.AddStock(ctx, testInventoryID, product.ID(), 1), domain.ErrInvalidStock)
 	actual, err := repo.GetByProductID(testInventoryID, product.ID())
 	require.NoError(t, err)
-	require.Equal(t, nutrition.MaxPublicInteger, actual.Quantity)
+	require.Equal(t, jsonnumber.MaxSafeInteger, actual.Quantity)
 }

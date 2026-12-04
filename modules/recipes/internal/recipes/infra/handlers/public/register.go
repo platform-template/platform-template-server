@@ -15,8 +15,8 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
 	runtimehttp "github.com/distributed-programming-2026/lib/runtime/http"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 )
 
 func Register(
@@ -57,8 +57,12 @@ func Register(
 			strict := publicapi.NewStrictHandlerWithOptions(NewHandler(svc), nil, publicapi.StrictHTTPServerOptions{
 				ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 					logger.ErrorContext(r.Context(), "public API request failed", logging.Error(err))
-					if errors.Is(err, nutrition.ErrUnsafePublicNumber) {
-						http.Error(w, nutrition.ErrUnsafePublicNumber.Error(), http.StatusInternalServerError)
+					if errors.Is(err, jsonnumber.ErrUnsafeInteger) {
+						http.Error(
+							w,
+							"nutrition value exceeds the safe JSON integer range",
+							http.StatusInternalServerError,
+						)
 						return
 					}
 					http.Error(w, "internal server error", http.StatusInternalServerError)

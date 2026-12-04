@@ -5,7 +5,7 @@ import (
 	"errors"
 	"uuid"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 
 	publicapi "shopping/api/server/publicapi"
 	"shopping/internal/shopping/domain"
@@ -32,8 +32,8 @@ func (h handler) ListPurchases(
 	}
 	result := make([]publicapi.Purchase, 0, len(purchases))
 	for _, purchase := range purchases {
-		if !nutrition.SafeQuantities(purchase.Quantity) {
-			return nil, nutrition.ErrUnsafePublicNumber
+		if !jsonnumber.SafeNonnegative(purchase.Quantity) {
+			return nil, jsonnumber.ErrUnsafeInteger
 		}
 		status := publicapi.Pending
 		if purchase.Replenished {
@@ -54,9 +54,9 @@ func (h handler) ListPurchases(
 			}
 		}
 		if allocation := purchase.Allocation; allocation != nil {
-			if !nutrition.SafeQuantities(allocation.ReservedQuantity) ||
-				!nutrition.SafeVersion(allocation.ResultVersion) {
-				return nil, nutrition.ErrUnsafePublicNumber
+			if !jsonnumber.SafeNonnegative(allocation.ReservedQuantity) ||
+				!jsonnumber.SafeUnsigned(allocation.ResultVersion) {
+				return nil, jsonnumber.ErrUnsafeInteger
 			}
 			output.AllocationStatus = publicapi.Resolved
 			output.ReservedQuantity = &allocation.ReservedQuantity

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"uuid"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 
 	publicapi "shopping/api/server/publicapi"
 	"shopping/internal/shopping/domain"
@@ -25,8 +25,8 @@ func listOutput(list *domain.List) publicapi.ShoppingList {
 func demandOutput(demand *domain.Demand) (publicapi.ShoppingDemand, error) {
 	data := demand.Data()
 	remaining := demand.Remaining()
-	if !nutrition.SafeQuantities(data.Required, data.Purchased, data.Pending, remaining) {
-		return publicapi.ShoppingDemand{}, nutrition.ErrUnsafePublicNumber
+	if !jsonnumber.SafeNonnegative(data.Required, data.Purchased, data.Pending, remaining) {
+		return publicapi.ShoppingDemand{}, jsonnumber.ErrUnsafeInteger
 	}
 	var remainingQuantity *int64
 	if data.Source == nil || data.Cancelled || data.AllocationShortage != nil {
@@ -147,7 +147,7 @@ func (h handler) CreateManualDemand(
 		return publicapi.CreateManualDemand400Response{}, nil
 	}
 	productID, err := uuid.Parse(req.Body.ProductId)
-	if err != nil || productID == uuid.Nil() || !nutrition.ValidQuantity(req.Body.Quantity) {
+	if err != nil || productID == uuid.Nil() || !domain.ValidQuantity(req.Body.Quantity) {
 		return publicapi.CreateManualDemand400Response{}, nil
 	}
 	demand, err := h.svc.CreateManualDemand(ctx, owner, listID, productID, req.Body.Quantity)
@@ -206,7 +206,7 @@ func (h handler) UpdateManualDemand(
 		return nil, err
 	}
 	listID, demandID, err := parseDemandIDs(req.Id, req.DemandId)
-	if err != nil || req.Body == nil || !nutrition.ValidQuantity(req.Body.Quantity) {
+	if err != nil || req.Body == nil || !domain.ValidQuantity(req.Body.Quantity) {
 		return publicapi.UpdateManualDemand400Response{}, nil
 	}
 	err = h.svc.UpdateManualDemand(ctx, owner, listID, demandID, req.Body.Quantity)
@@ -269,7 +269,7 @@ func (h handler) ConfirmPurchase(
 	}
 	inventoryID, err := uuid.Parse(req.Body.InventoryId)
 	if err != nil || inventoryID == uuid.Nil() || req.Body.Quantity <= 0 ||
-		!nutrition.SafeQuantities(req.Body.Quantity) {
+		!jsonnumber.SafeNonnegative(req.Body.Quantity) {
 		return publicapi.ConfirmPurchase400Response{}, nil
 	}
 	err = h.svc.ConfirmPurchase(ctx, owner, listID, operationID, demandID, inventoryID, req.Body.Quantity)

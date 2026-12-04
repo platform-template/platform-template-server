@@ -5,7 +5,7 @@ import (
 	"errors"
 	"uuid"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 
 	publicapi "mealplanner/api/server/publicapi"
 	"mealplanner/internal/mealplanner/app"
@@ -14,8 +14,8 @@ import (
 
 func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 	data := item.Data()
-	if !nutrition.SafeVersion(data.ReservationVersion) || !nutrition.SafeQuantities(data.Servings) {
-		return publicapi.MealItem{}, nutrition.ErrUnsafePublicNumber
+	if !jsonnumber.SafeUnsigned(data.ReservationVersion) || !jsonnumber.SafeNonnegative(data.Servings) {
+		return publicapi.MealItem{}, jsonnumber.ErrUnsafeInteger
 	}
 	result := publicapi.MealItem{
 		Id: data.ID.String(), PlanId: data.PlanID.String(), Kind: string(data.Kind), ScheduledAt: data.ScheduledAt,
@@ -37,16 +37,16 @@ func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 		result.InventoryIds = append(result.InventoryIds, id.String())
 	}
 	for _, ingredient := range data.Ingredients {
-		if !nutrition.SafeQuantities(ingredient.Quantity) {
-			return publicapi.MealItem{}, nutrition.ErrUnsafePublicNumber
+		if !jsonnumber.SafeNonnegative(ingredient.Quantity) {
+			return publicapi.MealItem{}, jsonnumber.ErrUnsafeInteger
 		}
 		result.Ingredients = append(result.Ingredients, publicapi.Ingredient{
 			ProductId: ingredient.ProductID.String(), Quantity: ingredient.Quantity,
 		})
 	}
 	for _, line := range data.Allocations {
-		if !nutrition.SafeQuantities(line.Quantity) {
-			return publicapi.MealItem{}, nutrition.ErrUnsafePublicNumber
+		if !jsonnumber.SafeNonnegative(line.Quantity) {
+			return publicapi.MealItem{}, jsonnumber.ErrUnsafeInteger
 		}
 		result.Allocations = append(result.Allocations, publicapi.AllocationLine{
 			InventoryId: line.InventoryID.String(), ReservationId: line.ReservationID.String(),
@@ -56,8 +56,8 @@ func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 	if len(data.Shortages) > 0 {
 		result.Shortages = &[]publicapi.Ingredient{}
 		for _, shortage := range data.Shortages {
-			if !nutrition.SafeQuantities(shortage.Quantity) {
-				return publicapi.MealItem{}, nutrition.ErrUnsafePublicNumber
+			if !jsonnumber.SafeNonnegative(shortage.Quantity) {
+				return publicapi.MealItem{}, jsonnumber.ErrUnsafeInteger
 			}
 			*result.Shortages = append(
 				*result.Shortages,
@@ -140,13 +140,13 @@ func parseItemInput(planID uuid.UUID, body publicapi.ItemInput) (app.ScheduleInp
 		}
 	}
 	if body.Servings != nil {
-		if !nutrition.ValidServings(int64(*body.Servings)) {
+		if !domain.ValidServings(int64(*body.Servings)) {
 			return app.ScheduleInput{}, false
 		}
 		input.Servings = int64(*body.Servings)
 	}
 	if body.Quantity != nil {
-		if !nutrition.ValidQuantity(*body.Quantity) {
+		if !domain.ValidQuantity(*body.Quantity) {
 			return app.ScheduleInput{}, false
 		}
 		input.Quantity = *body.Quantity

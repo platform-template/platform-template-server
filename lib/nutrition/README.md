@@ -1,7 +1,0 @@
-# Public nutrition numeric limits
-
-New quantity commands accept integers in 1…1,000,000,000 base units (grams, millilitres, pieces); recipe and meal serving counts accept 1…10,000. These are practical input limits, not limits on total stock or the size of internal counters. A billion grams is 1,000 tonnes. New recipes therefore scale to at most 10^13 units per ingredient with these bounds.
-
-Existing JSON response fields remain numbers. Public quantities, scaled ingredient amounts and allocation versions must be within the JavaScript safe integer range (0…2^53−1, or positive where required). Legacy records within that range are still readable even above the new command limits. An unrepresentable record causes an explicit error instead of rounding or clamping; an unsafe recipe scale is rejected before scheduling a meal.
-
-New manual stock additions and purchase totals are checked transactionally. A new purchase also reserves headroom for the known automatic shortage. Exact retries of previously accepted purchases retain their original quantity and operation ID, including safe historical quantities above the new command limit. Internal int64/uint64 state, protobufs and accepted Saga operations keep their original ranges; no new cross-service capacity reservation is introduced. If a historical or asynchronous internal result exceeds the public safe range, reading it returns an error until representable again.

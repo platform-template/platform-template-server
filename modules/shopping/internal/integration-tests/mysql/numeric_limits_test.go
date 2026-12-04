@@ -14,7 +14,7 @@ import (
 	public "shopping/internal/shopping/infra/handlers/public"
 	shoppingdb "shopping/internal/shopping/infra/mysql"
 
-	"github.com/distributed-programming-2026/lib/nutrition"
+	"github.com/distributed-programming-2026/lib/runtime/jsonnumber"
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
 )
@@ -73,7 +73,7 @@ func TestPurchaseQuantityBoundaryAndLegacyReplay(t *testing.T) {
 	demand, err := service.CreateManualDemand(ctx, owner, list.ID(), product, 5)
 	require.NoError(t, err)
 	demandID := demand.Data().ID
-	quantity := nutrition.MaxPublicInteger
+	quantity := jsonnumber.MaxSafeInteger
 	router := purchaseTestRouter(t, f)
 	path := "/api/public/v1/shopping-lists/" + list.ID().String() + "/demands/" + demandID.String() + "/purchases"
 	request := func(method string, body string) *httptest.ResponseRecorder {
@@ -139,7 +139,7 @@ func TestUnsafeHistoricalPurchaseAndDemandReturnExplicitError(t *testing.T) {
 	require.NoError(t, err)
 	seedHistoricalPurchase(t, f, listID, domain.PurchaseData{
 		ID: uuid.New(), DemandID: demand.Data().ID, ProductID: product,
-		InventoryID: uuid.New(), Quantity: nutrition.MaxPublicInteger + 1,
+		InventoryID: uuid.New(), Quantity: jsonnumber.MaxSafeInteger + 1,
 	})
 	router := purchaseTestRouter(t, f)
 	base := "/api/public/v1/shopping-lists/" + listID.String() + "/demands"
@@ -148,6 +148,6 @@ func TestUnsafeHistoricalPurchaseAndDemandReturnExplicitError(t *testing.T) {
 		response := numericRequest(router, owner, http.MethodGet, path, "")
 
 		require.Equal(t, http.StatusInternalServerError, response.Code, response.Body.String())
-		require.Contains(t, response.Body.String(), nutrition.ErrUnsafePublicNumber.Error())
+		require.Contains(t, response.Body.String(), jsonnumber.ErrUnsafeInteger.Error())
 	}
 }
