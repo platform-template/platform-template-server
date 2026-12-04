@@ -228,3 +228,40 @@ func TestSubscriptionCancellationPreservesAnotherSubscription(t *testing.T) {
 	final := decodeJSON[permissionView](t, c.expect(ctx, t, user, http.MethodGet, path, nil, 200))
 	require.Empty(t, final.Grants)
 }
+
+func TestSubscriptionHistoryPagination(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	c := newSystemHTTP(ctx, t)
+	admin := adminUser(ctx, t)
+	user := createSystemUser(ctx, t, "Subscription history customer")
+	first := startSubscription(ctx, t, c, user)
+	second := startSubscription(ctx, t, c, user)
+	type historyView struct {
+		Subscriptions         []subscriptionView
+		TermSeconds           int64
+		PaymentTimeoutSeconds int64
+	}
+	adminPath := "/subscription/api/public/v1/users/" + user.id + "/subscriptions"
+	for _, path := range []string{subscriptionPath, adminPath} {
+		actor := user
+		if path == adminPath {
+			actor = admin
+		}
+		page := decodeJSON[historyView](t, c.expect(ctx, t, actor, http.MethodGet, path+"?limit=1&offset=0", nil, 200))
+		require.Len(t, page.Subscriptions, 1)
+		require.Equal(t, second, page.Subscriptions[0].ID)
+		require.Positive(t, page.TermSeconds)
+		require.Positive(t, page.PaymentTimeoutSeconds)
+		next := decodeJSON[historyView](t, c.expect(ctx, t, actor, http.MethodGet, path+"?limit=1&offset=1", nil, 200))
+		require.Len(t, next.Subscriptions, 1)
+		require.Equal(t, first, next.Subscriptions[0].ID)
+		empty := decodeJSON[historyView](t, c.expect(ctx, t, actor, http.MethodGet, path+"?limit=1&offset=2", nil, 200))
+		require.NotNil(t, empty.Subscriptions)
+		require.Empty(t, empty.Subscriptions)
+		for _, query := range []string{"?limit=0", "?limit=101", "?offset=-1", "?offset=2147483648"} {
+			c.expect(ctx, t, actor, http.MethodGet, path+query, nil, 400)
+		}
+	}
+	c.expect(ctx, t, systemUser{}, http.MethodGet, subscriptionPath, nil, 401)
+}
