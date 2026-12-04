@@ -184,7 +184,7 @@ func TestMealInbox(t *testing.T) {
 	done()
 	require.NoError(t, err)
 	require.ErrorIs(t, service.CancelMealAllocation(ctx, legacy), domain.ErrAllocationIdentityMissing)
-	// Restore the fixture quantity reserved by the legacy operation before racing a new revision.
+
 	changed, err := func() (bool, error) {
 		operationCtx, cancel := context.WithCancel(ctx)
 		defer cancel()

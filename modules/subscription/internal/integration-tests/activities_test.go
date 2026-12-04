@@ -59,7 +59,6 @@ func TestSubscriptionActivitiesCommitAndReplay(t *testing.T) {
 	change.Status = domain.Active
 	require.NoError(t, activities.Transition(ctx, change))
 
-	// A failed outbox write must not persist the notification marker.
 	failing := app.NewActivities(app.NewService(unit, eventinfra.NewDispatcherFactory(moduleID,
 		event.DispatcherFunc(func(context.Context, event.Envelope) error {
 			return errors.New("outbox unavailable")
@@ -82,7 +81,7 @@ func TestSubscriptionActivitiesCommitAndReplay(t *testing.T) {
 	}
 	require.NoError(t, client.SelectContext(ctx, "test.subscription.outbox", &rows,
 		"SELECT payload FROM event_outbox WHERE transport = ?", "activity-test"))
-	// Create, Activating, Active and a single notification.
+
 	require.Len(t, rows, 4)
 }
 

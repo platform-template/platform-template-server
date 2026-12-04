@@ -28,8 +28,7 @@ func TestLegacyJournalCutover(t *testing.T) {
 		_, err := db.ExecContext(ctx, "CREATE DATABASE "+schema)
 		require.NoError(t, err)
 	}
-	// The old schema and new schema are layout-compatible. Use the migrated
-	// journal as the DDL template, but seed independent historical rows.
+
 	_, err = db.ExecContext(
 		ctx,
 		"CREATE TABLE auth.registration_transactions LIKE registration_test.registration_transactions",
@@ -88,7 +87,6 @@ WHERE table_schema = 'auth' AND table_name = 'registration_transactions'
 	code, output = runCutover()
 	require.Zero(t, code, output)
 
-	// A restarted legacy coordinator must not be silently accepted.
 	_, err = db.ExecContext(
 		ctx,
 		"CREATE TABLE auth.registration_transactions LIKE registration.registration_transactions",

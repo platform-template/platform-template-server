@@ -92,7 +92,7 @@ func TestPurchaseQuantityBoundaryAndLegacyReplay(t *testing.T) {
 	history, err := service.ListPurchases(ctx, owner, list.ID(), demandID)
 	require.NoError(t, err)
 	require.Empty(t, history)
-	// Seed an operation accepted before the new command limit.
+
 	seedHistoricalPurchase(t, f, list.ID(), domain.PurchaseData{
 		ID: operation, DemandID: demandID, ProductID: product, InventoryID: inventory, Quantity: quantity,
 	})

@@ -26,9 +26,6 @@ func attachRequestID(ctx context.Context, message proto.Message) proto.Message {
 	return cloned
 }
 
-// WithRequestID restores the originating context before the SDK Inbox/UOW
-// starts its transaction. Deriving a context inside the transaction would
-// break transaction sharing in the current SDK.
 func WithRequestID(next event.Handler, payloads ...proto.Message) event.Handler {
 	types := make(map[string]protoreflect.MessageType, len(payloads))
 	for _, payload := range payloads {

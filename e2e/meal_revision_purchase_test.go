@@ -91,8 +91,7 @@ func TestLatePurchaseDoesNotRestoreReplacedMealRevision(t *testing.T) {
 		require.EqualValues(a, 500, replacement.Allocations[0].Quantity)
 		require.NotEqual(a, original.Allocations[0].ReservationID, replacement.Allocations[0].ReservationID)
 	})
-	// The first purchase may have been allocated just before cancellation.
-	// Regardless of event order, no old reservation may remain active.
+
 	c.waitJSON(ctx, t, owner, stockPath(first), func(a *assert.CollectT, data []byte) {
 		require.Equal(a, stockView{Quantity: 850, Available: 850}, decodeJSON[stockView](a, data))
 	})
@@ -110,8 +109,6 @@ func TestLatePurchaseDoesNotRestoreReplacedMealRevision(t *testing.T) {
 	})
 	c.expect(ctx, t, owner, http.MethodPost, purchasePath, purchase, 202)
 
-	// A purchase registered against the historical demand after replacement
-	// is physical stock only and cannot allocate to either meal revision.
 	lateOperation := uuid.NewString()
 	c.expect(ctx, t, owner, http.MethodPost, purchasePath,
 		map[string]any{"operationId": lateOperation, "inventoryId": first, "quantity": 200}, 202)

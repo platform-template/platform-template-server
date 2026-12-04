@@ -106,8 +106,6 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 		require.Nil(t, purchase.ReservedQuantity)
 	}
 
-	// An accepted purchase is a durable business operation even if its actor
-	// loses resource permissions while delivery is delayed.
 	c.expect(ctx, t, owner, http.MethodPut, inventoriesPath+"/"+inventory+"/members/"+member.id,
 		map[string]string{"role": "viewer"}, 204)
 	c.expect(ctx, t, member, http.MethodPost, purchasePath,
@@ -153,7 +151,6 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 		require.Equal(collected, stockView{Quantity: 50, Available: 50}, decodeJSON[stockView](collected, data))
 	})
 
-	// Cancel a second meal before its accepted purchase can reach Inventory.
 	next := decodeJSON[mealView](t, c.expect(ctx, t, owner, http.MethodPost, itemsPath, itemInput, 201))
 	nextPath := itemsPath + "/" + next.ID
 	c.waitJSON(ctx, t, owner, nextPath, func(collected *assert.CollectT, data []byte) {
@@ -215,7 +212,7 @@ func TestPurchaseRecoveryAfterInventoryConsumerStops(t *testing.T) {
 		require.Zero(collected, *purchase.ReservedQuantity)
 		require.Empty(collected, purchase.ReservationID)
 	})
-	// Subsequent planning and cancellation cannot rewrite the first meal's history.
+
 	c.waitJSON(ctx, t, owner, purchasePath, func(collected *assert.CollectT, data []byte) {
 		history := decodeJSON[purchaseHistoryView](collected, data)
 		require.Len(collected, history.Purchases, 2)

@@ -7,9 +7,6 @@ import (
 	"uuid"
 )
 
-// GatewayUser trusts only the private HTTP transport from Gateway. Gateway
-// strips all external X-Auth-User values before its Session interceptor runs.
-// Direct debug ports are privileged, not an alternative public interface.
 func GatewayUser(r *http.Request) (userID uuid.UUID, status int) {
 	var values []string
 	for name, header := range r.Header {
@@ -30,7 +27,6 @@ func GatewayUser(r *http.Request) (userID uuid.UUID, status int) {
 	return user, 0
 }
 
-// ValidOrigin also supports services that enforce Origin on safe methods.
 func ValidOrigin(r *http.Request) bool {
 	origins := r.Header.Values("Origin")
 	if len(origins) == 0 || (len(origins) == 1 && origins[0] == "") {

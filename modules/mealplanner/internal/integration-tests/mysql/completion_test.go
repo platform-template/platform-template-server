@@ -97,7 +97,6 @@ func TestCompletionInbox(t *testing.T) {
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&after),
 	)
-	// Completion confirmation emits the audit record and the universal
-	// notification request atomically with the final item state.
+
 	require.Equal(t, before+4, after)
 }

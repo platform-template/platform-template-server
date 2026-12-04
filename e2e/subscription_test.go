@@ -64,7 +64,7 @@ func TestSubscriptionTemporalRecoveryAndExpiration(t *testing.T) {
 	admin := adminUser(ctx, t)
 	user := createSystemUser(ctx, t, "Subscription customer")
 	other := createSystemUser(ctx, t, "Subscription stranger")
-	// A manual grant must survive expiration of the paid plan.
+
 	c.grantModules(ctx, t, admin, user, "inventory")
 	id := startSubscription(ctx, t, c, user)
 	c.expect(ctx, t, user, http.MethodPost, subscriptionPath, map[string]string{"id": id}, 202)
@@ -73,7 +73,6 @@ func TestSubscriptionTemporalRecoveryAndExpiration(t *testing.T) {
 	c.expect(ctx, t, user, http.MethodPost, paymentPath(user, id), map[string]bool{"approved": true}, 403)
 	c.expect(ctx, t, user, http.MethodGet, shoppingListsPath, nil, 403)
 
-	// A signal sent with the worker offline is stored in Temporal's history.
 	require.NoError(t, env.StopService(ctx, subscriptionWorker))
 	t.Cleanup(func() { _ = env.StartService(context.Background(), subscriptionWorker) })
 	code, data, headers, err := c.callWithHeaders(ctx, admin, http.MethodPost, paymentPath(user, id),
@@ -102,8 +101,6 @@ func TestSubscriptionTemporalRecoveryAndExpiration(t *testing.T) {
 		require.Equal(collected, 1, count)
 	})
 
-	// Expiration cannot depend on worker availability: Authz excludes expired
-	// sources by timestamp even before the workflow's final cleanup activity.
 	require.NoError(t, env.StopService(ctx, subscriptionWorker))
 	require.EventuallyWithT(t, func(collected *assert.CollectT) {
 		code, _, err := c.call(ctx, user, http.MethodGet, shoppingListsPath, nil, nil)
@@ -134,8 +131,7 @@ func TestSubscriptionTemporalCompensation(t *testing.T) {
 	waitSubscription(ctx, t, c, user, id, "compensating")
 	require.NoError(t, env.StartService(ctx, "authz-service"))
 	waitSubscription(ctx, t, c, user, id, "refunded")
-	// Temporal's internal Authz client can reconnect before Gateway's
-	// interceptor connection. Wait for readiness via the public transport.
+
 	c.waitJSON(ctx, t, admin, productPath, func(_ *assert.CollectT, _ []byte) {})
 	c.expect(ctx, t, user, http.MethodGet, shoppingListsPath, nil, 403)
 	c.expect(ctx, t, user, http.MethodGet, productPath, nil, 200)

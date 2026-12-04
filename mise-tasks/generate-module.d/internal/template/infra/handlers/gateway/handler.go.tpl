@@ -1,4 +1,3 @@
-// Package gateway demonstrates request/response header processing and a local denial.
 package gateway
 
 import (
@@ -27,7 +26,6 @@ func (h *handler) Intercept(_ context.Context, req *api.InterceptRequest) (*api.
 	var mutation *api.HeaderMutation
 	switch {
 	case req.GetRequestHeaders() != nil:
-		// Demo only: replace this opt-in denial with application policy.
 		for _, header := range req.GetRequestHeaders().GetHeaders() {
 			if strings.EqualFold(header.GetKey(), "X-Demo-Deny") && header.GetValue() == "true" {
 				return &api.InterceptResponse{Result: &api.InterceptResponse_ImmediateResponse{

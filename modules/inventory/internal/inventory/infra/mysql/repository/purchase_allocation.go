@@ -29,7 +29,6 @@ func (r *allocationRepository) checkPurchaseSource(id uuid.UUID, source *domain.
 		return err
 	}
 	if existing == nil {
-		// Do not assign new provenance to a legacy operation on replay.
 		if source != nil && source.DemandID != uuid.Nil() {
 			return domain.ErrAllocationConflict
 		}
@@ -53,7 +52,7 @@ func (r *allocationRepository) lockPurchase(id uuid.UUID) (*domain.PurchaseAlloc
 	if err != nil {
 		return nil, fmt.Errorf("lock replenishment operation: %w", err)
 	}
-	// Both replenishment and extension lock the operation before its provenance.
+
 	err = r.client.QueryRowContext(r.ctx, "purchase.lock_provenance", `
 		SELECT demand_id,list_id,plan_id,item_id,revision,resolved,reserved_quantity,result_version,reservation_id
 		FROM meal_purchase_sources WHERE operation_id = ? FOR UPDATE`, id[:]).Scan(

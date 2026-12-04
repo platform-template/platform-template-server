@@ -2,8 +2,6 @@ package event
 
 import "github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 
-// DeclareSubscriber registers a durable queue and binding before the connection starts.
-// The same queue and dead-letter settings must be used by its consumer.
 func DeclareSubscriber(connection amqp.Connection, queueName string, routingKeys ...string) {
 	queue := &amqp.QueueConfig{
 		Name:    queueName,

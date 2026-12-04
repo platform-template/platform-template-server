@@ -167,7 +167,7 @@ func (s *Service) prepareItem(ctx context.Context, owner uuid.UUID, input Schedu
 		data.RecipeDescription = snapshot.Description
 		data.RecipeInstructions = snapshot.Instructions
 		data.Servings = snapshot.Servings
-		// Reject an unrepresentable legacy recipe before persisting an item or dispatching a Saga.
+
 		for _, ingredient := range snapshot.Ingredients {
 			if !jsonnumber.SafeNonnegative(ingredient.Quantity) {
 				return nil, domain.ErrInvalidItem

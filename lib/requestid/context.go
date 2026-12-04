@@ -1,5 +1,3 @@
-// Package requestid carries the originating HTTP request identifier without
-// changing event IDs, idempotency keys or business operation identities.
 package requestid
 
 import (
@@ -11,7 +9,7 @@ import (
 const (
 	Header      = "X-Request-ID"
 	MetadataKey = "x-request-id"
-	// ForwardHeader is a signed context supplied only by internal HTTP callers.
+
 	ForwardHeader  = "X-Request-Context"
 	InternalHeader = "X-Internal-Request-Context"
 )

@@ -45,8 +45,6 @@ func TestCommittedRegistrationAuditIsAtomic(t *testing.T) {
 	require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM event_outbox").Scan(&after))
 	require.Equal(t, before, after)
 
-	// Recovery starts without the original HTTP context, then restores the
-	// persisted request ID and commits journal and audit together.
 	require.NoError(t, journal.MarkCommitted(ctx, lease))
 	require.ErrorIs(t, journal.MarkCommitted(ctx, lease), app.ErrRegistrationStateConflict)
 	transaction, err = journal.Get(ctx, lease.TransactionID)

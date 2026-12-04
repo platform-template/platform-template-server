@@ -75,14 +75,11 @@ func (c *RegistrationCoordinator) RecoverPending(
 			continue
 		}
 
-		// Транзакция принадлежит активному координатору.
 		if !acquired {
 			continue
 		}
 
 		err = c.withLease(txCtx, lease, func(ctx context.Context) error {
-			// После Acquire перечитываем состояние.
-			// Снимок ListPending мог устареть.
 			tx, err := c.journal.Get(ctx, lease.TransactionID)
 			if err != nil {
 				return fmt.Errorf("read acquired transaction: %w", err)

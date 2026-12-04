@@ -57,8 +57,6 @@ func NewSubscription(key Key, runID string, modules []string) (Subscription, err
 	}, nil
 }
 
-// Transition is idempotent for an already-applied activity. Only activation
-// establishes expiration; subsequent transitions cannot extend the term.
 func (s *Subscription) Transition(next Status, expiration time.Time) (bool, error) {
 	if next == s.Status {
 		if next == Activating && !s.ExpiresAt.Equal(expiration) {
@@ -100,7 +98,6 @@ func (s *Subscription) Transition(next Status, expiration time.Time) (bool, erro
 	return true, nil
 }
 
-// The demo plan is fixed server-side. Clients cannot select privileges.
 func PlanModules() []string {
 	return []string{"inventory", "mealplanner", "recipes", "shopping"}
 }

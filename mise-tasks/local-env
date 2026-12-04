@@ -13,8 +13,6 @@ import tempfile
 
 
 def collect_gateway_config(root, modules):
-    # Flatten YAML files without parsing/merging them: gateway owns the merge
-    # semantics. Separate namespaces prevent modules with routes.yaml colliding.
     sources = [("root", root / "config/gateway")]
     sources.extend((path.parent.name, path.parent / "config/gateway") for path in modules)
     files = []
@@ -25,7 +23,6 @@ def collect_gateway_config(root, modules):
     if not files or not files[0][0].startswith("0000-root-"):
         sys.exit("Missing gateway configuration in config/gateway")
     target = root / "dist/local/gateway"
-    # Keep the mount directory itself in place for already-running containers.
     target.mkdir(parents=True, exist_ok=True)
     names = {name for name, _ in files}
     for path in target.iterdir():
@@ -80,8 +77,6 @@ def main():
     for path in modules:
         command.extend(["-f", str(path)])
 
-    # Module Compose files are also used for individual development. The full
-    # environment must publish only the gateway by default.
     config = json.loads(subprocess.check_output(command + ["config", "--format", "json"], cwd=root, env=env))
     with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml") as override:
         override.write("services:\n")
@@ -115,7 +110,6 @@ def cutover_registration_journal(root, command, env, compose):
     complete = has_marker == "1" and query(
         "SELECT COUNT(*) FROM registration.journal_cutover WHERE id=1;") == "1"
     if not complete:
-        # Never allow old and new coordinators to make decisions concurrently.
         compose("stop", "gateway", "auth-service", "registration-service")
     compose(*mysql, input=script.read_text(), text=True)
 
@@ -135,14 +129,11 @@ def run_action(args, root, modules, env, command):
                     ["docker", "build", "--tag", "distributed-programming-gateway:local", "."],
                     cwd=gateway, env=env, check=True,
                 )
-            # Validate with the exact image used at runtime before starting infrastructure.
             compose("run", "--rm", "--no-deps", "gateway", "--config", "/config", "check-config")
             subprocess.run(["mise", "run", "healthcheck-build"], cwd=root, env=env, check=True)
             for path in modules:
                 subprocess.run(["mise", "run", f"//modules/{path.parent.name}:build"], cwd=root, env=env, check=True)
         compose("up", "-d", "--wait", "mysql", "rabbitmq")
-        # Provision every module on each up, including modules added after
-        # the infrastructure volumes were created.
         for path in modules:
             init_sql = path.parent / "docker/mysql/init.sql"
             if init_sql.exists():

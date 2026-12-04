@@ -12,7 +12,6 @@ with tempfile.TemporaryDirectory(prefix="service-generator-") as temporary:
     copy = Path(temporary) / "template"
     shutil.copytree(root, copy, ignore=shutil.ignore_patterns(".git", "dist", "*.pb.go", "*.gen.go", ".idea"))
     env = dict(os.environ, MISE_TRUSTED_CONFIG_PATHS=str(copy))
-    # Schemas may live outside api and import schemas from another directory.
     fixture_root = copy / "mise-tasks/generate-module.d/internal/template"
     messages = fixture_root / "messages/types.proto.tpl"
     messages.parent.mkdir(parents=True, exist_ok=True)
@@ -44,8 +43,6 @@ message Request { templateMessages.Payload Payload = 1; }
     for task in ["//lib:build", "//modules/sample_echo:build", "//modules/sample_other:build"]:
         if task not in plan.stdout + plan.stderr:
             raise RuntimeError("Root all did not discover every module")
-    # Import contracts from two generated modules in one process. Bare proto
-    # filenames used to collide in the global protobuf descriptor registry.
     contract_test = copy / "modules/sample_echo/api/server/internalapi/contracts_test.go"
     contract_test.write_text('''package sample_echointernalapi_test
 

@@ -41,7 +41,6 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		return h.cancel(ctx, envelope)
 	}
 	if envelope.Producer() == inventoryProducer && envelope.Type() == "StockAdjusted" {
-		// Compatibility with queues that retain the obsolete durable binding.
 		return nil
 	}
 	if envelope.Producer() == inventoryProducer && envelope.Type() == "StockReplenished" {

@@ -92,7 +92,7 @@ func (c systemHTTP) createResource(ctx context.Context, t *testing.T, owner syst
 	t.Helper()
 	id := decodeJSON[identifier](t, c.expect(ctx, t, owner, http.MethodPost, path, input, 201)).ID
 	require.NotEmpty(t, id)
-	// The first owner is created in the same transaction as the resource.
+
 	require.Equal(t, id, decodeJSON[identifier](t, c.expect(ctx, t, owner, http.MethodGet, path+"/"+id, nil, 200)).ID)
 	return id
 }
@@ -189,7 +189,7 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 		input := map[string]any{"operationId": uuid.NewString(), "inventoryId": inventory, "quantity": quantity}
 		operations[input["operationId"].(string)] = int64(quantity)
 		c.expect(ctx, t, member, http.MethodPost, purchasePath, input, 202)
-		// An identical operation is idempotent across Shopping and Inventory.
+
 		c.expect(ctx, t, member, http.MethodPost, purchasePath, input, 202)
 		if quantity == 250 {
 			c.waitJSON(ctx, t, owner, stockPath, func(collected *assert.CollectT, data []byte) {
@@ -263,7 +263,7 @@ func TestSharedMealPurchaseAndCooking(t *testing.T) {
 	c.waitJSON(ctx, t, owner, stockPath, func(collected *assert.CollectT, data []byte) {
 		require.Equal(collected, stockView{Quantity: 50, Available: 50}, decodeJSON[stockView](collected, data))
 	})
-	// Completing a meal consumes stock, not the evidence of its purchase allocations.
+
 	completed := decodeJSON[mealView](t, c.expect(ctx, t, owner, http.MethodGet, itemPath, nil, 200))
 	require.Equal(t, ready.Revision, completed.Revision)
 	require.Equal(t, ready.ReservationVersion, completed.ReservationVersion)

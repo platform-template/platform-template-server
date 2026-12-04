@@ -136,8 +136,6 @@ func (s *Service) RenamePlan(ctx context.Context, owner, planID uuid.UUID, name 
 	return nil
 }
 
-// Read current membership while holding the resource lock, in the same UOW
-// as the protected operation. Saga callbacks use GetByID, not this user path.
 func (s *Service) getPlan(
 	ctx context.Context,
 	p *mysql.RepositoryProvider,

@@ -12,7 +12,7 @@ func withRequestID(next http.Handler) http.Handler {
 		if !requestid.Valid(id) {
 			id = requestid.New()
 		}
-		// Only the private Gateway-to-service transport can supply this token.
+
 		ctx := requestid.WithToken(r.Context(), id, singleValue(r.Header, requestid.InternalHeader))
 		w.Header().Set(requestid.Header, id)
 		next.ServeHTTP(w, r.WithContext(ctx))

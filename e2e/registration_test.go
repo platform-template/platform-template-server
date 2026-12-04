@@ -104,7 +104,6 @@ func TestRegistrationServiceIsolation(t *testing.T) {
 		}
 	})
 
-	// Login and profile do not depend on the registration coordinator.
 	cookie := loggedIn(t, ctx, auth, user.Login, user.Password)
 	identity := profile(t, ctx, cookie)
 	require.Equal(t, http.StatusOK, identity.StatusCode())

@@ -18,7 +18,6 @@ func (v *version1796370000) Description() string {
 	return "Record subscription creation time for history"
 }
 func (v *version1796370000) Up(ctx context.Context) error {
-	// Historical records have no reliable creation time. Leave it NULL.
 	_, err := v.client.ExecContext(ctx, "subscription.history", `
 ALTER TABLE subscriptions
 ADD COLUMN created_at DATETIME(6) NULL,

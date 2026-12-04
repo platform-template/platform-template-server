@@ -33,7 +33,6 @@ def main():
                 destination.chmod(0o755)
         env = dict(os.environ, GOWORK="off")
         subprocess.run(["mise", "run", f"//modules/{name}:generate"], cwd=root, env=env, check=True)
-        # Names of different lengths affect Go formatting in the generated code.
         subprocess.run(["mise", "exec", "--", "golangci-lint", "fmt"], cwd=target, env=env, check=True)
         subprocess.run(["mise", "exec", "--", "go", "work", "edit", f"-use=./modules/{name}"], cwd=root, check=True)
     except BaseException:

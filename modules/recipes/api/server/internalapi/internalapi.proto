@@ -7,8 +7,6 @@ service RecipesService {
   rpc GetRecipeSnapshot(GetRecipeSnapshotRequest) returns (RecipeSnapshot);
 }
 
-// The caller supplies the authenticated user on whose behalf the recipe is read.
-// This endpoint is intended for the trusted service network.
 message GetRecipeSnapshotRequest {
   string user_id = 1;
   string recipe_id = 2;
@@ -20,7 +18,6 @@ message RecipeIngredient {
   int64 quantity = 2;
 }
 
-// A copy of the recipe scaled to the requested number of servings.
 message RecipeSnapshot {
   string recipe_id = 1;
   string name = 2;

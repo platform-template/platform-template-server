@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// CheckHTTP verifies a readiness endpoint without following redirects.
-// Docker owns the polling policy; each invocation makes a single bounded request.
 func CheckHTTP(ctx context.Context, address string) error {
 	client := &http.Client{
 		Timeout:   2 * time.Second,

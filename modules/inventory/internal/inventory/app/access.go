@@ -45,7 +45,6 @@ func (s *Service) CanEditInventory(ctx context.Context, userID, inventoryID uuid
 	return s.Check(ctx, userID, inventoryID, domain.Editor)
 }
 
-// Public requests must carry a verified actor. Internal callers explicitly opt in.
 func requireActorAccess(ctx context.Context, p *mysql.RepositoryProvider, id uuid.UUID, role domain.Role) error {
 	actor, ok := ctx.Value(actorKey{}).(uuid.UUID)
 	if !ok {

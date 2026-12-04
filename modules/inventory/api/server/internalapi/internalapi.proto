@@ -13,7 +13,6 @@ service InventoryService {
   rpc Replenish(ReplenishRequest) returns (OperationResponse);
 }
 
-// This internal operation is intended for trusted callers verifying resource membership.
 message CheckInventoryAccessRequest { string user_id = 1; string inventory_id = 2; string required_role = 3; }
 message CheckInventoryAccessResponse { bool allowed = 1; }
 

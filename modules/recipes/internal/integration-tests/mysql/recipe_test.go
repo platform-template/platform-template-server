@@ -289,7 +289,7 @@ func TestRecipeSnapshot(t *testing.T) {
 	)
 	require.NoError(t, err)
 	testRecipeSnapshot(t, service, owner, stranger, recipe.Data().ID, product)
-	// Creation emits owner audit, business and audit events; revision emits two more.
+
 	var count int
 	require.NoError(
 		t,

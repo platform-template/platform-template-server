@@ -117,8 +117,6 @@ func (r *purchaseRepository) List(listID, demandID uuid.UUID) ([]domain.Purchase
 }
 
 func (r *purchaseRepository) MarkReplenished(replenishment domain.Replenishment) error {
-	// StockReplenished may also describe operations not initiated by Shopping.
-	// A known operation must match the original purchase, including its quantity.
 	purchase, err := r.lockPurchase(replenishment)
 	if errors.Is(err, sql.ErrNoRows) {
 		if replenishment.DemandID != uuid.Nil() || replenishment.ListID != uuid.Nil() {

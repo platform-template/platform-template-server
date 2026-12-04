@@ -1,8 +1,9 @@
 package requestid
 
 import (
-	api "github.com/distributed-programming-2026/lib/gateway/interceptor"
 	"strings"
+
+	api "github.com/distributed-programming-2026/lib/gateway/interceptor"
 )
 
 func SingleHeader(headers []*api.Header, name string) string {

@@ -45,7 +45,7 @@ func (s *Service) Grant(ctx context.Context, actorID, resourceID, userID uuid.UU
 		return err
 	}
 	role = validatedRole
-	// Check the caller first; otherwise a forbidden grant would reveal user existence.
+
 	allowed, err := s.Check(ctx, actorID, resourceID, domain.Owner)
 	if err != nil {
 		return err
@@ -63,7 +63,7 @@ func (s *Service) Grant(ctx context.Context, actorID, resourceID, userID uuid.UU
 	if !exists {
 		return domain.ErrInvalidGrant
 	}
-	// Authorization is checked again under the resource lock.
+
 	return s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		grants, err := lockMembers(ctx, provider, resourceID)
 		if err != nil {
@@ -211,7 +211,7 @@ func (s *Service) recordAccessChange(
 	if grant.UserID() == actorID {
 		return nil
 	}
-	// The outbox persists this key with the event; a later real change gets a new key.
+
 	idempotencyKey := uuid.New().String()
 	return dispatcher.Dispatch(&notificationsevents.NotificationRequested{
 		UserId:         grant.UserID().String(),

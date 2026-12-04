@@ -26,7 +26,6 @@ func NewAllocationRepository(ctx context.Context, client mysql.ClientContext) do
 	return &allocationRepository{ctx: ctx, client: client}
 }
 
-// BindIdentity must be called within the same transaction as allocation or cancellation.
 func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) error {
 	if identity.Revision == uuid.Nil() || identity.ActorID == uuid.Nil() || identity.PlanID == uuid.Nil() ||
 		identity.ItemID == uuid.Nil() ||
@@ -44,7 +43,7 @@ func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) 
 			return domain.ErrInvalidAllocation
 		}
 	}
-	// ActorID is audit metadata, not part of the identity of a meal revision.
+
 	legacyData, err := json.Marshal(identity)
 	if err != nil {
 		return fmt.Errorf("encode legacy allocation identity: %w", err)
@@ -56,9 +55,7 @@ func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) 
 		return fmt.Errorf("encode allocation identity: %w", err)
 	}
 	hash := sha256.Sum256(data)
-	// A duplicate INSERT followed by SELECT FOR UPDATE upgrades a shared lock
-	// and can deadlock concurrent extensions. Acquire the exclusive lock with
-	// an upsert instead. The zero hash is a transaction-local insertion marker.
+
 	var unbound [32]byte
 	_, err = r.client.ExecContext(
 		r.ctx,
@@ -91,7 +88,6 @@ func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) 
 			return fmt.Errorf("check existing allocation: %w", err)
 		}
 	} else if !bytes.Equal(existing, legacyHash[:]) {
-		// A legacy hash can only be upgraded when the original actor is known.
 		return domain.ErrAllocationConflict
 	}
 	_, err = r.client.ExecContext(r.ctx, "allocation.upgrade_identity",
@@ -295,7 +291,6 @@ func allocationReservationID(operationID, inventoryID uuid.UUID) uuid.UUID {
 	return id
 }
 
-// Cancel requires a unit of work and serializes against Allocate on the operation row.
 func (r *allocationRepository) Cancel(operationID uuid.UUID) (bool, error) {
 	if operationID == uuid.Nil() {
 		return false, domain.ErrInvalidAllocation
@@ -356,8 +351,6 @@ func (r *allocationRepository) Cancel(operationID uuid.UUID) (bool, error) {
 	return true, nil
 }
 
-// Consume requires a completed, fully-reserved allocation. It serializes with cancellation
-// on the allocation row so that a meal can be either cancelled or consumed, never both.
 func (r *allocationRepository) Consume(operationID uuid.UUID) (bool, error) {
 	if operationID == uuid.Nil() {
 		return false, domain.ErrInvalidAllocation

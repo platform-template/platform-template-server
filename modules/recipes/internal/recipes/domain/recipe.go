@@ -87,7 +87,6 @@ func (r *Recipe) Archive() bool {
 	return true
 }
 
-// ScaledIngredients rounds each positive fractional quantity up to avoid a shortage.
 func (r *Recipe) ScaledIngredients(servings int64) ([]Ingredient, error) {
 	if servings <= 0 {
 		return nil, ErrInvalidServings

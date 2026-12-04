@@ -83,7 +83,7 @@ func TestSubscriptionWorkflow(t *testing.T) {
 				payment.Approved = *tc.decision
 				env.RegisterDelayedCallback(func() {
 					env.SignalWorkflow(PaymentSignal, payment)
-					// A contradictory duplicate must not reverse the first decision.
+
 					env.SignalWorkflow(
 						PaymentSignal,
 						app.PaymentDecision{Approved: !payment.Approved, ActorID: payment.ActorID},

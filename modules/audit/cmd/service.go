@@ -35,7 +35,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		err = errors.Join(err, connection.Stop())
 	}()
 
-	// Keep the durable business-event queue available before the consumer starts.
 	connection.Producer(domainevent.DomainExchange(), eventQueue(conf), eventBinding(conf))
 
 	err = connection.Start()

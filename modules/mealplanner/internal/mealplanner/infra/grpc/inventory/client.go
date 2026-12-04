@@ -21,7 +21,6 @@ type Client struct {
 
 func NewClient(api inventoryapi.InventoryServiceClient) *Client { return &Client{api: api} }
 
-// CheckEditors fails closed if any chosen inventory is inaccessible or cannot be checked.
 func (c *Client) CheckEditors(ctx context.Context, userID uuid.UUID, inventories []uuid.UUID) error {
 	if userID == uuid.Nil() || len(inventories) == 0 {
 		return ErrInventoryNotAccessible

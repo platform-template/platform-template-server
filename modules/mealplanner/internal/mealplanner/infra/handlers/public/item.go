@@ -278,7 +278,7 @@ func (h handler) ListCalendar(
 	return publicapi.ListCalendar200JSONResponse{Items: result}, nil
 }
 
-//nolint:dupl // Each operation returns its own generated OpenAPI response types.
+//nolint:dupl
 func (h handler) CompleteItem(
 	ctx context.Context,
 	req publicapi.CompleteItemRequestObject,
@@ -308,7 +308,7 @@ func (h handler) CompleteItem(
 	return publicapi.CompleteItem204Response{}, nil
 }
 
-//nolint:dupl // Each operation returns its own generated OpenAPI response types.
+//nolint:dupl
 func (h handler) CancelItem(
 	ctx context.Context,
 	req publicapi.CancelItemRequestObject,

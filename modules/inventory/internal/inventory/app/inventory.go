@@ -169,7 +169,6 @@ func requireResources(ctx context.Context, p *mysql.RepositoryProvider, inventor
 	return nil
 }
 
-// GetStock returns nil for an absent stock, distinct from a persisted zero stock.
 func (s *Service) GetStock(ctx context.Context, inventoryID, productID uuid.UUID) (*domain.Stock, error) {
 	var stock *domain.Stock
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
@@ -229,8 +228,7 @@ func (s *Service) AddStock(ctx context.Context, inventoryID, productID uuid.UUID
 		if err := stocks.Add(inventoryID, productID, quantity); err != nil {
 			return err
 		}
-		// The upsert holds the row lock until commit. Roll back an addition
-		// that would make this stock unrepresentable on the public API.
+
 		stock, err := stocks.GetByProductID(inventoryID, productID)
 		if err != nil {
 			return err

@@ -13,8 +13,6 @@ import (
 	"inventory/internal/inventory/infra/mysql"
 )
 
-// CompleteMealAllocation consumes every reservation created for a fully allocated meal.
-// The identity is checked again because delivery is asynchronous and untrusted at the edge.
 func (s *Service) CompleteMealAllocation(ctx context.Context, identity domain.AllocationIdentity) error {
 	if identity.Revision == uuid.Nil() || identity.ActorID == uuid.Nil() || identity.PlanID == uuid.Nil() ||
 		identity.ItemID == uuid.Nil() || identity.ShoppingListID == uuid.Nil() || len(identity.InventoryIDs) == 0 {

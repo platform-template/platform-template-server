@@ -3,7 +3,6 @@ package notificationsEvents;
 
 option go_package = "/.;notificationsevents";
 
-// An initiating service provides the recipient and display content.
 message NotificationRequested {
   string user_id = 1;
   string kind = 2;

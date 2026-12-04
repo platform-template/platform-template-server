@@ -24,8 +24,6 @@ func (s MealPurchaseSource) Valid() bool {
 	return s.PlanID != uuid.Nil() && s.ItemID != uuid.Nil() && s.Revision != uuid.Nil()
 }
 
-// PurchaseAllocation is historical attribution of a single extension to a
-// replenishment operation. It is not a physical batch or current reservation.
 type PurchaseAllocation struct {
 	OperationID      uuid.UUID
 	Source           MealPurchaseSource

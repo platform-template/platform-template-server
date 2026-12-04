@@ -195,8 +195,7 @@ func (r *recipeRepository) restoreAll(dataList []domain.RecipeData) ([]*domain.R
 	if len(dataList) == 0 {
 		return recipes, nil
 	}
-	// Load ingredients only for the already filtered and paginated recipe IDs.
-	// This keeps the number of reads constant regardless of the page size.
+
 	index := make(map[uuid.UUID]int, len(dataList))
 	args := make([]any, 0, len(dataList))
 	for i := range dataList {

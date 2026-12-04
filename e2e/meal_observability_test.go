@@ -83,8 +83,7 @@ func checkMealAuditAndNotifications(
 		require.NotEmpty(collected, ready.ID)
 	})
 	require.Nil(t, ready.ReadAt)
-	// Neither an external identity header nor an authenticated caller may read
-	// another user's notification.
+
 	code, _, err := c.call(ctx, owner, http.MethodPatch, notificationsPath+"/"+ready.ID+"/read", nil,
 		http.Header{"X-Auth-User": {member.id}})
 	require.NoError(t, err)

@@ -3,8 +3,6 @@ package auditEvents;
 
 option go_package = "/.;auditevents";
 
-// A producer requests an immutable audit record. Identity, time and correlation
-// are carried by the event envelope; metadata must be valid JSON.
 message AuditRecordRequested {
   string actor_id = 1;
   string action = 2;

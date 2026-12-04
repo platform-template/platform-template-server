@@ -235,8 +235,6 @@ func TestAuthHTTPRegistrationRecoveryAfterCommitFailure(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 
-	// The durable decision belongs to Registration; losing the entire process
-	// must not change COMMIT into ABORT or require the original HTTP request.
 	require.NoError(t, testcontainers.TerminateContainer(testEnv.registrationContainer))
 	faults.reset()
 	replacement, err := testEnv.startRegistration(ctx)

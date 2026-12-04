@@ -26,8 +26,6 @@ type Service struct {
 type actorKey struct{}
 type trustedInternalKey struct{}
 
-// WithTrustedInternal marks an explicit invocation from the trusted internal
-// transport, not an unauthenticated public request.
 func WithTrustedInternal(ctx context.Context) context.Context {
 	return context.WithValue(ctx, trustedInternalKey{}, true)
 }

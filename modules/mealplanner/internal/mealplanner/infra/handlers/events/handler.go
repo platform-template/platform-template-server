@@ -86,8 +86,7 @@ func (h *handler) retryAfterPurchase(ctx context.Context, envelope event.Envelop
 		return err
 	}
 	var operation uuid.UUID
-	// Older replenishment events have no demand identity and keep the legacy
-	// extension behavior.
+
 	if payload.DemandId != "" {
 		if _, err := parseID(payload.DemandId); err != nil {
 			return err

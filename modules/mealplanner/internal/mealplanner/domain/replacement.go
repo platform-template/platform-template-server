@@ -5,8 +5,6 @@ import (
 	"uuid"
 )
 
-// SameDefinition ignores scheduling time and the generated revision. Ingredient
-// order is immaterial to the existing reservations.
 func (i *Item) SameDefinition(next *Item) bool {
 	a, b := i.data, next.data
 	return a.Kind == b.Kind && a.RecipeID == b.RecipeID && a.RecipeName == b.RecipeName &&

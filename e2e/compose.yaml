@@ -1,4 +1,3 @@
-# Isolated test deployment. Only Gateway is published on the host.
 x-service: &service
   restart: "no"
   volumes:

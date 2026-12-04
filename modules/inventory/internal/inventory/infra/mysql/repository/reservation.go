@@ -62,7 +62,6 @@ func (r *reservationRepository) get(id uuid.UUID, lock bool) (*domain.Reservatio
 	copy(inventoryID[:], inventoryBytes)
 	itemsQuery := `SELECT product_id, quantity FROM reservation_items WHERE reservation_id = ? ORDER BY product_id`
 	if lock {
-		// A consistent read may predate the transaction that inserted the reservation.
 		itemsQuery += forUpdate
 	}
 	rows, err := r.client.QueryContext(

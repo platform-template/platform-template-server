@@ -22,7 +22,6 @@ func NewMemberRepository(ctx context.Context, client mysql.ClientContext) domain
 	return &memberRepository{ctx: ctx, client: client}
 }
 
-// Serialize all membership mutations and user writes on the parent resource.
 func (r *memberRepository) LockResource(id uuid.UUID) (bool, error) {
 	var raw []byte
 	err := r.client.QueryRowContext(r.ctx, "member.lock_resource", "SELECT id FROM inventories WHERE id = ? FOR UPDATE", id[:]).

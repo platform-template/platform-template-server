@@ -14,8 +14,6 @@ import (
 	"mealplanner/internal/mealplanner/infra/mysql"
 )
 
-// ReviseItem validates the replacement before touching the existing operation.
-// The cancellation and replacement request are durable in the same transaction.
 func (s *Service) ReviseItem(
 	ctx context.Context,
 	actor, itemID, expectedRevision uuid.UUID,

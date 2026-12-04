@@ -20,7 +20,7 @@ func TestResourceRolesInLists(t *testing.T) {
 	owner := createSystemUser(ctx, t, "Owner")
 	member := createSystemUser(ctx, t, "Member")
 	c.grantModules(ctx, t, admin, owner, "inventory", "recipes", "mealplanner", "shopping")
-	// Business permissions do not require a separate global Access grant.
+
 	c.grantModules(ctx, t, admin, member, "inventory", "recipes", "mealplanner", "shopping")
 	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
 		map[string]string{"name": "Rice " + uuid.NewString(), "unit": "g"}, 201)).ID
@@ -117,7 +117,6 @@ func TestBusinessGatewayIdentity(t *testing.T) {
 		shoppingListsPath + "/" + list,
 	} {
 		t.Run(path, func(t *testing.T) {
-			// A valid session must not let a caller replace its resolved identity.
 			code, _, err := c.call(ctx, stranger, http.MethodGet, path, nil,
 				http.Header{"X-Auth-User": {owner.id, admin.id}})
 			require.NoError(t, err)

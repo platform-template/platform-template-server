@@ -60,8 +60,6 @@ func TestRequestIDPropagation(t *testing.T) {
 	c.waitJSON(ctx, t, owner, inventoriesPath+"/"+inventory, func(_ *assert.CollectT, _ []byte) {})
 	assertRequestAudit(ctx, t, c, admin, creationID, "inventory.created", "access.owner_registered")
 
-	// Home performs nested requests through the same Gateway. The BFF checks
-	// that every nested response carries the originating identifier.
 	_, homeID := request(owner, http.MethodGet, "/bff/api/public/v1/home", nil, 200)
 	require.NotEqual(t, creationID, homeID)
 	plan := c.createResource(ctx, t, owner, plansPath, map[string]string{"name": "Correlated plan"})
@@ -74,8 +72,6 @@ func TestRequestIDPropagation(t *testing.T) {
 	c.expect(ctx, t, owner, http.MethodPost, stockPath, nil, 201)
 	c.expect(ctx, t, owner, http.MethodPost, stockPath+"/add", map[string]int{"quantity": 100}, 204)
 
-	// Exercise durable request metadata: commit the command with Inventory's
-	// consumer offline and only resume it after the HTTP response was received.
 	const consumer = "inventory-message-handler"
 	require.NoError(t, env.StopService(ctx, consumer))
 	t.Cleanup(func() { _ = env.StartService(context.Background(), consumer) })

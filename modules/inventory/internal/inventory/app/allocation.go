@@ -145,7 +145,7 @@ func (s *Service) dispatchPurchaseAllocation(ctx context.Context, purchase *doma
 	if s.dispatcherFactory == nil {
 		return errors.New("inventory event dispatcher is not configured")
 	}
-	// AllocationCompleted already audits changes to reservations.
+
 	return s.dispatcherFactory.NewDispatcher(ctx).Dispatch(payload)
 }
 

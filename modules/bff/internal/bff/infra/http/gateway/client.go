@@ -109,7 +109,6 @@ func (c *Client) UnreadCount(ctx context.Context, token string) (int64, error) {
 }
 
 func (c *Client) get(ctx context.Context, token, path string, result any) error {
-	// This cookie is forwarded in a request, never set in a browser response.
 	cookie := &http.Cookie{Name: "session", Value: token} // #nosec G124
 	if token == "" || cookie.Valid() != nil {
 		return app.ErrUnauthenticated
@@ -137,7 +136,7 @@ func (c *Client) get(ctx context.Context, token, path string, result any) error 
 	if response.StatusCode != http.StatusOK {
 		return app.ErrUnavailable
 	}
-	// Read one extra byte so a truncated response cannot masquerade as EOF.
+
 	body := &io.LimitedReader{R: response.Body, N: maxResponseBytes + 1}
 	decoder := json.NewDecoder(body)
 	if err := decoder.Decode(result); err != nil {

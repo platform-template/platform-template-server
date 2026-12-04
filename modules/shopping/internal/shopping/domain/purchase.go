@@ -16,7 +16,6 @@ type PurchaseData struct {
 
 type Purchase struct{ data PurchaseData }
 
-// Replenishment identifies the exact stock operation confirmed by Inventory.
 type Replenishment struct {
 	OperationID uuid.UUID
 	InventoryID uuid.UUID
@@ -27,7 +26,6 @@ type Replenishment struct {
 	Source      *Source
 }
 
-// PurchaseAllocation records the historical contribution of a purchase to a revision.
 type PurchaseAllocation struct {
 	ReservedQuantity int64
 	ResultVersion    uint64

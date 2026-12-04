@@ -131,8 +131,6 @@ func (r *allocationRepository) extend(
 	return current, true, nil
 }
 
-// Stock is fungible. Attribute only the new quantity reserved in the purchased
-// product and inventory, capped by the amount of that purchase.
 func purchaseStocks(stocks []domain.Stock, purchase *domain.PurchaseAllocation) []domain.Stock {
 	for _, stock := range stocks {
 		if stock.InventoryID == purchase.InventoryID && stock.ProductID == purchase.ProductID {

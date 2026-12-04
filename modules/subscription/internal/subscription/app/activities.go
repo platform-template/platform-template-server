@@ -105,8 +105,6 @@ func (a *Activities) Revoke(ctx context.Context, input EntitlementInput) error {
 	return a.entitlements.Revoke(requestid.With(ctx, input.RequestID), input.Key)
 }
 
-// Notification and the durable marker commit together. Activity retries
-// cannot queue another notification after a successful transaction.
 func (a *Activities) Notify(ctx context.Context, input TransitionInput) error {
 	ctx = requestid.With(ctx, input.RequestID)
 	return a.store.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {

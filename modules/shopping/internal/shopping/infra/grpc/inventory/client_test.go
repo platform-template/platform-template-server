@@ -49,7 +49,7 @@ func TestProductExists(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
-	// Invalid IDs are rejected without calling the catalog.
+
 	exists, err := NewClient(nil).ProductExists(t.Context(), uuid.Nil())
 	require.NoError(t, err)
 	require.False(t, exists)

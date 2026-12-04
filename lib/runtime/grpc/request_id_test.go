@@ -69,7 +69,6 @@ func TestGatewayInterceptorContext(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// Each connection attempt receives the logical endpoint rather than a cached IP.
 func TestClientReconnectsUsingLogicalEndpoint(t *testing.T) {
 	const address = "localhost:8081"
 	startServer := func(status healthpb.HealthCheckResponse_ServingStatus) (*grpc.Server, *bufconn.Listener) {

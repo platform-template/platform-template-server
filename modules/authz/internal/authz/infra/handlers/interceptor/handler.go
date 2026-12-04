@@ -41,8 +41,7 @@ func (h *handler) Intercept(
 	if err != nil {
 		return deny(http.StatusServiceUnavailable), nil
 	}
-	// Every platform Authz route runs Session first. Gateway strips external
-	// identity headers before the chain and internal interceptor RPCs are private.
+
 	userID, ok := gatewayUser(req.GetContext().GetRequest().GetHeaders())
 	if !ok {
 		return deny(http.StatusUnauthorized), nil

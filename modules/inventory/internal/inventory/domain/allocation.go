@@ -27,8 +27,6 @@ type AllocationResult struct {
 	ResultVersion uint64
 }
 
-// DistributePartial deterministically allocates available stock in inventory order.
-// The caller must hold transactional locks on all supplied stock rows.
 func DistributePartial(
 	inventoryIDs []uuid.UUID,
 	requirements []ReservationItem,

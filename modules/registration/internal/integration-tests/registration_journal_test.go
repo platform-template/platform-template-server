@@ -27,8 +27,6 @@ func newRegistrationJournal(
 	return journalWithOutbox(t, nil), registrationjournal.NewLeaseStore(db)
 }
 
-// The actual SDK outbox and journal share a UnitOfWork. The optional test
-// decorator can inject an error after the outbox insert.
 func journalWithOutbox(
 	t *testing.T,
 	decorate func(event.Dispatcher) event.Dispatcher,

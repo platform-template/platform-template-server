@@ -10,13 +10,7 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-// NewClient keeps the standard gRPC client and attaches the platform's
-// transport-wide unary metadata propagation.
 func NewClient(target string, options ...grpc.DialOption) (*grpc.ClientConn, error) {
-	// Keep the logical endpoint on each reconnect. The default DNS resolver
-	// can cache a container IP which Docker assigns to another service after
-	// a restart. A successful TCP connection to that IP does not trigger
-	// re-resolution. Dial the original hostname instead.
 	if _, _, err := net.SplitHostPort(target); err == nil {
 		target = "passthrough:///" + target
 		dialer := &net.Dialer{}
@@ -47,7 +41,6 @@ func outgoingRequestID(
 func incomingRequestID(ctx context.Context, req any, _ *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
 	var id string
 	if interceptor, ok := req.(*api.InterceptRequest); ok {
-		// Gateway passes the sanitized HTTP headers in the interceptor context.
 		id = requestid.SingleHeader(interceptor.GetContext().GetRequest().GetHeaders(), requestid.Header)
 	} else if md, ok := metadata.FromIncomingContext(ctx); ok {
 		values := md.Get(requestid.MetadataKey)

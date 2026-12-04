@@ -10,8 +10,6 @@ import (
 	"mealplanner/internal/mealplanner/infra/mysql"
 )
 
-// GetItem returns the current asynchronous state of an item after confirming
-// that the requested plan belongs to the caller.
 func (s *Service) GetItem(ctx context.Context, owner, planID, itemID uuid.UUID) (*domain.Item, error) {
 	if owner == uuid.Nil() || planID == uuid.Nil() || itemID == uuid.Nil() {
 		return nil, domain.ErrInvalidItem
@@ -40,7 +38,6 @@ func (s *Service) GetItem(ctx context.Context, owner, planID, itemID uuid.UUID) 
 	return item, nil
 }
 
-// ListCalendar returns the caller's items in the half-open [from, to) interval.
 func (s *Service) ListCalendar(
 	ctx context.Context,
 	owner, planID uuid.UUID,

@@ -204,8 +204,7 @@ func (s *Service) ConfirmPurchase(
 		if err != nil || !created {
 			return err
 		}
-		// The insert is part of this transaction. Exact legacy replays have already
-		// returned above; reject a new oversized purchase and roll back its insert.
+
 		if !validNewPurchase(demand.Data(), quantity) {
 			return domain.ErrInvalidPurchase
 		}
@@ -251,10 +250,6 @@ func (s *Service) dispatchPurchaseConfirmed(
 	return s.recordDemandAudit(ctx, owner, demand, "shopping_purchase.confirmed")
 }
 
-// Reserve headroom for both the purchased total and the latest known shortage.
-// The next automatic allocation may keep the same shortage, so its historical
-// required total must still be representable. This applies only to new commands;
-// processing already accepted events retains the domain's int64 range.
 func validNewPurchase(data domain.DemandData, quantity int64) bool {
 	if !domain.ValidQuantity(quantity) || !jsonnumber.SafeNonnegative(data.Purchased, data.Required) {
 		return false
@@ -280,7 +275,6 @@ func validatePurchaseInput(
 	return nil
 }
 
-// Check before cross-service calls, then recheck under the parent lock in the write transaction.
 func (s *Service) requireListEditor(ctx context.Context, actorID, listID uuid.UUID) error {
 	allowed, err := s.Check(ctx, actorID, listID, domain.Editor)
 	if err != nil {

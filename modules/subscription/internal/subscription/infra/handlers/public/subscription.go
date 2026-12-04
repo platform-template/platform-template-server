@@ -65,8 +65,6 @@ func (h handler) DecidePayment(
 	ctx context.Context,
 	req api.DecidePaymentRequestObject,
 ) (api.DecidePaymentResponseObject, error) {
-	// This route is Superuser-only at Gateway. The internal HTTP transport
-	// is private, just like Audit and the other trusted business handlers.
 	actor, ok := ctx.Value(actorKey{}).(uuid.UUID)
 	if !ok || actor == uuid.Nil() {
 		return api.DecidePayment401Response{}, nil
@@ -150,7 +148,6 @@ func (h handler) ListSubscriptions(
 	}
 }
 
-// The admin route is guarded by Session + Superuser at Gateway, as DecidePayment.
 func (h handler) ListUserSubscriptions(
 	ctx context.Context,
 	req api.ListUserSubscriptionsRequestObject,

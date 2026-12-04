@@ -7,6 +7,5 @@ service ShoppingService {
   rpc CheckShoppingListAccess(CheckShoppingListAccessRequest) returns (CheckShoppingListAccessResponse);
 }
 
-// This internal operation is intended for trusted callers verifying ownership.
 message CheckShoppingListAccessRequest { string user_id = 1; string list_id = 2; string required_role = 3; }
 message CheckShoppingListAccessResponse { bool allowed = 1; }

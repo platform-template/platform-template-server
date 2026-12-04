@@ -47,7 +47,6 @@ func TestMealLinkedResourceAccess(t *testing.T) {
 		"inventoryIds": []string{inventory}, "shoppingListId": list,
 	}
 
-	// Editing a plan does not authorize mutations of its linked resources.
 	c.expect(ctx, t, member, http.MethodPost, itemsPath, input, 403)
 	inventoryGrant := inventoriesPath + "/" + inventory + "/members/" + member.id
 	c.expect(ctx, t, owner, http.MethodPut, inventoryGrant, map[string]string{"role": "editor"}, 204)
@@ -72,7 +71,6 @@ func TestMealLinkedResourceAccess(t *testing.T) {
 	require.Equal(t, stockView{Quantity: 600, Available: 600},
 		decodeJSON[stockView](t, c.expect(ctx, t, owner, http.MethodGet, stockPath, nil, 200)))
 
-	// A recipe needs only Viewer; Inventory and ShoppingList need Editor.
 	c.share(ctx, t, owner, member, "recipe", recipe, "viewer")
 	item := decodeJSON[mealView](t, c.expect(ctx, t, member, http.MethodPost, itemsPath, input, 201))
 	itemPath := itemsPath + "/" + item.ID
@@ -95,7 +93,6 @@ func TestMealLinkedResourceAccess(t *testing.T) {
 	c.expect(ctx, t, owner, http.MethodDelete, recipesPath+"/"+recipe+"/members/"+member.id, nil, 204)
 	c.expect(ctx, t, member, http.MethodPut, revisionPath, input, 403)
 
-	// Rejected replacements leave the active revision and its allocation intact.
 	require.Equal(t, ready, decodeJSON[mealView](t, c.expect(ctx, t, owner, http.MethodGet, itemPath, nil, 200)))
 	require.Equal(t, stockView{Quantity: 600, ReservedQuantity: 200, Available: 400},
 		decodeJSON[stockView](t, c.expect(ctx, t, owner, http.MethodGet, stockPath, nil, 200)))

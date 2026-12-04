@@ -96,7 +96,6 @@ type fixture struct {
 	service    *app.Service
 }
 
-// Cases share a container but never data. These integration tests run serially.
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	for _, query := range []string{

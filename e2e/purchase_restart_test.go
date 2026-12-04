@@ -88,8 +88,7 @@ func TestMealPurchaseSurvivesServiceRestart(t *testing.T) {
 	for _, name := range services {
 		require.NoError(t, env.StartService(ctx, name))
 	}
-	// Before consumers resume, all three services must restore their original
-	// business state, including the accepted but not yet delivered purchase.
+
 	c.waitJSON(ctx, t, owner, itemPath, func(a *assert.CollectT, data []byte) {
 		require.Equal(a, initial, decodeJSON[mealView](a, data))
 	})

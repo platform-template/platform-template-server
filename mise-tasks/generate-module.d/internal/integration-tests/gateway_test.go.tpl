@@ -26,7 +26,6 @@ func TestGatewayInterceptor(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
-	// The request phase replaces a client-supplied value with the gateway request ID.
 	decision, err := api.NewInterceptorClient(connection).Intercept(ctx, &api.InterceptRequest{
 		Context: &api.ProcessingContext{RequestId: "demo-request", Request: &api.HttpRequest{Method: http.MethodPost}},
 		Event: &api.InterceptRequest_RequestHeaders{RequestHeaders: &api.HttpHeaders{
@@ -38,8 +37,6 @@ func TestGatewayInterceptor(t *testing.T) {
 	require.Equal(t, "X-Demo-Request-ID", decision.GetContinueResponse().GetHeaderMutation().GetSet()[0].GetKey())
 	require.Equal(t, []string{"demo-request"}, decision.GetContinueResponse().GetHeaderMutation().GetSet()[0].GetValues())
 
-	// Test the module's demo interceptor in isolation. The global request-ID
-	// interceptor is exercised in the full platform E2E environment.
 	data, err := os.ReadFile("../../config/gateway/interceptor.yaml")
 	require.NoError(t, err)
 	configuration := `kind: gateway/v1
@@ -95,7 +92,6 @@ routes:
 	require.NoError(t, err)
 	require.Equal(t, http.StatusForbidden, denied.StatusCode())
 	require.JSONEq(t, `{"error":"denied by demo interceptor"}`, string(denied.Body))
-	// Immediate responses stop processing before the backend and response phase.
 	require.Empty(t, denied.HTTPResponse.Header.Get("X-Demo-Interceptor"))
 	var count int
 	err = testEnv.connector.TransactionalClient().GetContext(ctx, "test.gateway.denied", &count,

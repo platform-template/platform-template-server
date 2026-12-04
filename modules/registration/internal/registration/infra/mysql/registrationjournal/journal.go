@@ -63,8 +63,7 @@ func (j *RegistrationJournal) MarkCommitted(
 	if err != nil {
 		return err
 	}
-	// Restore the originating request ID before opening the UOW. Outbox
-	// must receive the very same context to join this transaction.
+
 	ctx = requestid.With(ctx, transaction.RequestID)
 	return j.unit.ExecuteWithClientContext(ctx, func(client mysql.ClientContext) error {
 		if err := transitionOwned(

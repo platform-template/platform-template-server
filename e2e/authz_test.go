@@ -35,7 +35,7 @@ func TestAuthzGateway(t *testing.T) {
 	c.expect(ctx, t, systemUser{}, http.MethodGet, productPath, nil, http.StatusUnauthorized)
 	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusForbidden)
 	c.expect(ctx, t, admin, http.MethodGet, productPath, nil, http.StatusOK)
-	// External identity headers cannot substitute for a session.
+
 	code, _, err := c.call(ctx, systemUser{}, http.MethodGet, productPath, nil,
 		http.Header{"X-Auth-User": []string{admin.id}})
 	require.NoError(t, err)

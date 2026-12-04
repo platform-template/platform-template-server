@@ -178,7 +178,7 @@ func TestShortageCancellationPreservesPurchasesAndManualDemands(t *testing.T) {
 		manualProduct[:],
 	)
 	require.NoError(t, err)
-	// The actor may differ from the creator; the revision must still be bound to this item.
+
 	forged := source
 	forged.MealItemID = uuid.New()
 	require.ErrorIs(t, service.CancelShortages(ctx, uuid.New(), list, forged), domain.ErrDemandConflict)

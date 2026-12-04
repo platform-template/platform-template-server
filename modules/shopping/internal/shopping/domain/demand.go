@@ -66,8 +66,7 @@ func RestoreDemand(data DemandData) (*Demand, error) {
 	}
 	demand.data.Purchased, demand.data.Cancelled = purchased, cancelled
 	demand.data.Pending = pending
-	// Historical rows with purchases do not retain the exact previous shortage.
-	// Without purchases the old required quantity is still authoritative.
+
 	if data.Source != nil && purchased > 0 {
 		demand.data.AllocationShortage = nil
 	}
@@ -127,7 +126,6 @@ func (d *Demand) RemoveManual() error {
 	return nil
 }
 
-// ApplyPurchase must run in the same transaction as marking the purchase confirmed.
 func (d *Demand) ApplyPurchase(purchase *Purchase) (bool, error) {
 	if purchase.data.DemandID != d.data.ID || purchase.data.ProductID != d.data.ProductID {
 		return false, ErrInvalidPurchase
@@ -157,8 +155,6 @@ type DemandRepository interface {
 	ListBySource(listID uuid.UUID, source Source) ([]*Demand, error)
 }
 
-// ReconcileAutomatic makes an automatic demand match the unreserved quantity
-// from the latest allocation snapshot without discarding recorded purchases.
 func (d *Demand) ReconcileAutomatic(shortage int64) (bool, error) {
 	if d.data.Source == nil || shortage < 0 {
 		return false, ErrInvalidDemand

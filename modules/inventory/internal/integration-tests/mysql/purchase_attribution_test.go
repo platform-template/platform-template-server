@@ -62,7 +62,7 @@ func TestPurchaseAttribution(t *testing.T) {
 			replenish := func(id uuid.UUID, quantity int64, src *domain.MealPurchaseSource) error {
 				return service.ReplenishStock(ctx, id, inventory.ID(), product.ID(), identity.ActorID, quantity, src)
 			}
-			// Both purchases physically arrive before allocation; deliver in reverse order.
+
 			require.NoError(t, replenish(second, 200, &source))
 			require.NoError(t, replenish(first, 250, &source))
 			require.NoError(t, replenish(first, 250, &source))

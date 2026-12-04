@@ -10,8 +10,6 @@ import (
 	"shopping/internal/shopping/domain"
 )
 
-// Lock the demand before the purchase, as in ConfirmPurchase. Read the purchase
-// identity first without locking: its identity is immutable after insertion.
 func (r *purchaseRepository) lockPurchase(input domain.Replenishment) (*domain.PurchaseData, error) {
 	var demand, list []byte
 	err := r.client.QueryRowContext(r.ctx, "purchase.identity",
@@ -92,9 +90,7 @@ func (r *purchaseRepository) ResolveAllocation(input domain.PurchaseResolution) 
 	if input.Allocation.ReservationID != uuid.Nil() {
 		reservation = input.Allocation.ReservationID[:]
 	}
-	// This does not advance the shortage snapshot or acknowledge StockReplenished.
-	// Either event may arrive first. The stored version identifies the snapshot
-	// that first included this additional reservation.
+
 	_, err = r.client.ExecContext(r.ctx, "purchase.resolve_allocation",
 		`UPDATE shopping_purchases
 		 SET allocation_expected=TRUE,reserved_quantity=?,allocation_version=?,reservation_id=?

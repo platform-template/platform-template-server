@@ -15,7 +15,6 @@ const (
 	auditMealItemTarget    = "meal_item"
 )
 
-// auditRecord is owned by Inventory: it chooses which domain operations to audit.
 func auditRecord(message proto.Message) (*auditevents.AuditRecordRequested, error) {
 	record := &auditevents.AuditRecordRequested{}
 	metadata := map[string]any{}

@@ -70,8 +70,7 @@ func SubscriptionWorkflow(ctx workflow.Context, input app.WorkflowInput) error {
 		if err := change(domain.Compensating, expiresAt, payment.ActorID, payment.RequestID); err != nil {
 			return err
 		}
-		// Grant may have committed even if its reply was lost. Revoke the
-		// source unconditionally and retry compensation until confirmed.
+
 		if err := workflow.ExecuteActivity(reliable, revokeActivity, entitlement).Get(ctx, nil); err != nil {
 			return err
 		}
@@ -81,12 +80,10 @@ func SubscriptionWorkflow(ctx workflow.Context, input app.WorkflowInput) error {
 		return err
 	}
 
-	// Notification failure must never roll back an active subscription.
 	notify := workflow.ExecuteActivity(bounded, notifyActivity, app.TransitionInput{
 		Key: input.Key, RunID: runID, RequestID: payment.RequestID,
 	})
-	// Expiration is enforced by Authz's SQL read model even if the worker
-	// is offline or a notification activity is still being retried.
+
 	cancellation, err = awaitExpiration(ctx, expiresAt)
 	if err != nil {
 		return err
@@ -107,7 +104,7 @@ func SubscriptionWorkflow(ctx workflow.Context, input app.WorkflowInput) error {
 	if err := change(finalStatus, expiresAt, actor, requestID); err != nil {
 		return err
 	}
-	// Wait for the bounded activity before closing; ignore its terminal error.
+
 	_ = notify.Get(ctx, nil)
 	return nil
 }
@@ -135,9 +132,6 @@ func awaitPayment(ctx workflow.Context, timeout time.Duration) (app.PaymentDecis
 	return payment, received, cancellation
 }
 
-// A cancellation is a durable business signal, not Temporal workflow
-// termination. Revoke is always retried before publishing Cancelled.
-// Without the new signal the same timer and activities are emitted.
 func awaitExpiration(ctx workflow.Context, expiresAt time.Time) (*app.Cancellation, error) {
 	remaining := expiresAt.Sub(workflow.Now(ctx))
 	if remaining <= 0 {

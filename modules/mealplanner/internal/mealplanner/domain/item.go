@@ -80,8 +80,6 @@ type ItemData struct {
 	PendingReplacement             *ItemReplacement `json:",omitempty"`
 }
 
-// ItemReplacement is persisted with the old revision until both participants
-// have compensated it. A purchase never requests a replacement.
 type ItemReplacement struct {
 	ActorID uuid.UUID
 	Data    ItemData
@@ -118,7 +116,7 @@ func NewItem(data ItemData) (*Item, error) {
 	}
 	data.Ingredients = append([]Ingredient(nil), data.Ingredients...)
 	data.InventoryIDs = append([]uuid.UUID(nil), data.InventoryIDs...)
-	// Distribution order is stable regardless of client input order.
+
 	sort.Slice(
 		data.InventoryIDs,
 		func(i, j int) bool { return data.InventoryIDs[i].String() < data.InventoryIDs[j].String() },
@@ -135,7 +133,6 @@ func NewItem(data ItemData) (*Item, error) {
 	return &Item{data: data}, nil
 }
 
-// RestoreItem validates persisted data before reconstructing its operation state.
 func RestoreItem(data ItemData) (*Item, error) {
 	item, err := NewItem(data)
 	if err != nil {
@@ -223,7 +220,6 @@ func (i *Item) Data() ItemData {
 	return data
 }
 
-// ApplyReservation ignores results from an earlier revision or a terminal operation.
 func (i *Item) ApplyReservation(revision uuid.UUID, version uint64, shortages []Ingredient) (bool, error) {
 	if revision != i.data.Revision || version <= i.data.ReservationVersion {
 		return false, nil
@@ -261,8 +257,6 @@ func (i *Item) RequestCompletion() error {
 	return nil
 }
 
-// Reschedule changes only the calendar time. It intentionally preserves the
-// revision and all reservations because the required ingredients do not change.
 func (i *Item) Reschedule(scheduledAt time.Time) error {
 	if scheduledAt.IsZero() {
 		return ErrInvalidItem
@@ -294,8 +288,6 @@ func (i *Item) RequestCancellation() error {
 	}
 }
 
-// CancelRetry gives an explicit user cancellation precedence over a purchase
-// notification that was already in flight.
 func (i *Item) CancelRetry() bool {
 	if i.data.State != Cancelling || !i.data.RetryRequested {
 		return false
@@ -359,7 +351,6 @@ func (i *Item) ConfirmCancellation(revision uuid.UUID, participant CancellationP
 	return true, nil
 }
 
-// ApplyAllocation verifies that reserved and missing quantities account for the snapshot.
 func (i *Item) ApplyAllocation(
 	revision uuid.UUID,
 	version uint64,
@@ -396,8 +387,7 @@ func (i *Item) ApplyAllocation(
 		seen[key] = line
 		reservationInventories[line.ReservationID] = line.InventoryID
 	}
-	// Extension snapshots are cumulative: a previously held reservation cannot
-	// disappear, move to another inventory, or change its quantity.
+
 	for _, previous := range i.data.Allocations {
 		if seen[reservationLine{previous.ReservationID, previous.ProductID}] != previous {
 			return false, ErrInvalidItem

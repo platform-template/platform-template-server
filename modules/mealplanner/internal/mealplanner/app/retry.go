@@ -16,8 +16,6 @@ type PurchaseConfirmation struct {
 	OperationID                                       uuid.UUID
 }
 
-// RetryAfterPurchase asks Inventory to reserve newly replenished stock for the
-// current revision. Existing reservations remain held while the deficit shrinks.
 func (s *Service) RetryAfterPurchase(ctx context.Context, input PurchaseConfirmation) error {
 	if input.ActorID == uuid.Nil() || input.PlanID == uuid.Nil() || input.ItemID == uuid.Nil() ||
 		input.Revision == uuid.Nil() || input.ShoppingListID == uuid.Nil() {
@@ -56,7 +54,6 @@ func (s *Service) RetryAfterPurchase(ctx context.Context, input PurchaseConfirma
 	})
 }
 
-// A late purchase is still physically replenished, but must not revive an old revision.
 func (s *Service) skipPurchaseAllocation(ctx context.Context, input PurchaseConfirmation) error {
 	if s.dispatcherFactory == nil {
 		return errors.New("event dispatcher is not configured")

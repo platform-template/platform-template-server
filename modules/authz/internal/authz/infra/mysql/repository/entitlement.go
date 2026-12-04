@@ -79,7 +79,6 @@ func (r *entitlementRepository) Revoke(
 	user, source uuid.UUID,
 	at time.Time,
 ) error {
-	// Keep a tombstone even if a timed-out grant has not committed yet.
 	_, err := r.client.ExecContext(r.ctx, "authz.entitlement.revoke", `
 INSERT INTO entitlement_sources (user_id, source_id, fingerprint, revoked, granted_at)
 VALUES (?, ?, '', TRUE, ?) ON DUPLICATE KEY UPDATE revoked = TRUE

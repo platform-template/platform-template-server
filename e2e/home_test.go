@@ -104,7 +104,7 @@ func TestHomeResourceAccess(t *testing.T) {
 	c.expect(ctx, t, owner, http.MethodPatch, inventoriesPath+"/"+shared,
 		map[string]string{"name": "Обновлённый холодос"}, 204)
 	require.Equal(t, "Обновлённый холодос", getHome(member).Resources[0].Name)
-	// A resource grant does not replace the global permission to use its module.
+
 	c.expect(ctx, t, admin, http.MethodDelete, grantPath+"/"+member.id+"/inventory", nil, 204)
 	withoutModule := getHome(member)
 	require.Empty(t, withoutModule.Navigation)
@@ -114,7 +114,7 @@ func TestHomeResourceAccess(t *testing.T) {
 	require.Equal(t, []homeResourceView{
 		{Module: "inventory", ID: shared, Name: "Обновлённый холодос", Role: "editor"},
 	}, getHome(member).Resources)
-	// Superuser does not inherit resource ownership.
+
 	for _, resource := range getHome(admin).Resources {
 		require.NotEqual(t, shared, resource.ID)
 		require.NotEqual(t, private, resource.ID)
@@ -124,7 +124,6 @@ func TestHomeResourceAccess(t *testing.T) {
 	c.expect(ctx, t, admin, http.MethodDelete, grantPath+"/"+member.id+"/inventory", nil, 204)
 	require.Empty(t, getHome(member).Navigation)
 
-	// An authorized module being unavailable must not produce a false empty preview.
 	c.grantModules(ctx, t, admin, member, "inventory", "shopping")
 	list := c.createResource(ctx, t, member, shoppingListsPath, map[string]string{"name": "Доступный список"})
 	available := []homeResourceView{

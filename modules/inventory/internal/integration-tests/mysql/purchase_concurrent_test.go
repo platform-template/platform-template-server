@@ -64,7 +64,6 @@ func TestConcurrentPurchaseAttribution(t *testing.T) {
 	require.EqualValues(t, 1050, stock.Quantity)
 	require.EqualValues(t, 1000, stock.ReservedQuantity)
 
-	// The cumulative allocation must contain the original and both new batches.
 	require.NoError(t, unit.ExecuteWithRepositoryProvider(ctx, func(p *inventorymysql.RepositoryProvider) error {
 		snapshot, changed, err := p.Allocation(ctx).Allocate(request.Revision, request.InventoryIDs, request.Items)
 		if err != nil {

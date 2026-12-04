@@ -53,7 +53,7 @@ func TestUpgradePreservesLegacyReservation(t *testing.T) {
 	)
 	require.NoError(t, err)
 	require.NoError(t, runner.Migrate(ctx, "inventory", all...))
-	// MySQL DDL is not transactional; an interrupted migration must be safe to retry.
+
 	require.NoError(t, all[3].Up(ctx))
 	require.NoError(t, migrations.Version1795764223(client).Up(ctx))
 	require.NoError(t, migrations.Version1795890229(client).Up(ctx))

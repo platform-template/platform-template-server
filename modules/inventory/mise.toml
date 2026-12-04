@@ -24,7 +24,6 @@ run = """
 #!/usr/bin/env sh
 set -eu
 
-# Include the module name in descriptor paths to avoid cross-module conflicts.
 proto_root=$(dirname "$PWD")
 find "$PWD" -name '*.proto' | while read -r proto_file; do
     protoc \

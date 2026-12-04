@@ -142,8 +142,7 @@ func TestConcurrentMealTerminalOperations(t *testing.T) {
 		codes[result.index] = result.code
 	}
 	require.False(t, codes[0] == 204 && codes[1] == 204, "completion and cancellation cannot both win")
-	// A reschedule can win the optimistic update before either terminal action.
-	// Retry only a rejected terminal operation, never both.
+
 	if codes[0] != 204 && codes[1] != 204 {
 		c.expect(ctx, t, owner, http.MethodPost, path+"/completion", nil, 204)
 		codes[0] = 204

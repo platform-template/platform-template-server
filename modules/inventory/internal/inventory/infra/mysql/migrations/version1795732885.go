@@ -26,7 +26,6 @@ func (v *version1795732885) Description() string {
 	return "Support multiple inventories"
 }
 
-// MySQL DDL commits implicitly, so each schema step can be retried after interruption.
 func (v *version1795732885) Up(ctx context.Context) error {
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS inventories (

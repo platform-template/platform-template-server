@@ -40,8 +40,7 @@ func adminUser(ctx context.Context, t *testing.T) systemUser {
 	t.Helper()
 	if initialAdmin.id == "" {
 		created := createSystemUser(ctx, t, "Admin")
-		// This is the supported operational bootstrap command, not SQL or a
-		// test-only API. All subsequent setup and assertions use public HTTP.
+
 		require.NoError(t, env.BootstrapSuperuser(ctx, created.id))
 		initialAdmin = created
 	}

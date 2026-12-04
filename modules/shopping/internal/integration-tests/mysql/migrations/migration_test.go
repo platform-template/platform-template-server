@@ -69,7 +69,6 @@ func TestUpgradePreservesUnknownPurchaseAttribution(t *testing.T) {
 	require.Nil(t, history[0].AllocationExpected)
 	require.Nil(t, history[0].Allocation)
 
-	// Use a valid binary UUID so only the attribution constraint can reject the update.
 	reservationID := uuid.New()
 	_, err = client.ExecContext(ctx, "fixture.invalid_attribution", `
 		UPDATE shopping_purchases SET allocation_expected=TRUE,reserved_quantity=251,

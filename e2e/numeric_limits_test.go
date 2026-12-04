@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Public contract limits are intentionally independent of the server implementation.
 const (
 	numericMaxQuantity = int64(1_000_000_000)
 	numericMaxServings = int64(10_000)
@@ -57,7 +56,6 @@ func TestInventoryPublicNumericLimits(t *testing.T) {
 	path := inventoriesPath + "/" + inventory + "/stocks/" + f.product
 	c.expect(ctx, t, owner, http.MethodPost, path, nil, http.StatusCreated)
 
-	// Accumulated stock may exceed the single-command limit and the int32 range.
 	for range 3 {
 		c.expect(ctx, t, owner, http.MethodPost, path+"/add",
 			map[string]int64{"quantity": numericMaxQuantity}, http.StatusNoContent)
@@ -126,7 +124,6 @@ func TestRecipesPublicNumericLimits(t *testing.T) {
 	c.expect(ctx, t, owner, http.MethodPut, path,
 		numericRecipeInput(f.product, "1", "1000000001"), http.StatusBadRequest)
 
-	// Read exact scaled amounts rather than decoding JSON numbers via float64.
 	scaled := decodeJSON[numericRecipe](t, c.expect(ctx, t, owner, http.MethodGet,
 		path+"/ingredients?servings=10000", nil, http.StatusOK))
 	require.Equal(t, []numericIngredient{{ProductID: f.product, Quantity: numericScaled}}, scaled.Ingredients)
@@ -199,7 +196,6 @@ func TestMealPlannerPublicNumericLimits(t *testing.T) {
 	require.Len(t, actual.Shortages, 1)
 	require.Equal(t, numericScaled, actual.Shortages[0].Quantity)
 
-	// The scaled quantity must remain exact after the Saga projects the shortage into Shopping.
 	demandsPath := shoppingListsPath + "/" + list + "/demands"
 	c.waitJSON(ctx, t, owner, demandsPath, func(a *assert.CollectT, data []byte) {
 		demands := decodeJSON[demandList](a, data).Demands
@@ -256,8 +252,6 @@ func TestShoppingPublicNumericLimits(t *testing.T) {
 	require.Equal(t, numericMaxQuantity, demands.Demands[0].Required)
 	require.Zero(t, demands.Demands[0].Purchased)
 
-	// The rejected operation ID must remain reusable. An exact accepted retry
-	// must not replenish twice, even at the maximum command quantity.
 	input["quantity"] = numericMaxQuantity
 	c.expect(ctx, t, owner, http.MethodPost, purchasePath, input, http.StatusAccepted)
 	c.expect(ctx, t, owner, http.MethodPost, purchasePath, input, http.StatusAccepted)

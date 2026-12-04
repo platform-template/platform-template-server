@@ -140,7 +140,7 @@ func TestManualDemandAndPurchase(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, demands, 1)
 	require.NoError(t, service.ConfirmPurchase(ctx, owner, listID, operation, demand.Data().ID, inventory, 3))
-	// Retrying the same client operation must not duplicate the purchase or demand total.
+
 	require.NoError(t, service.ConfirmPurchase(ctx, owner, listID, operation, demand.Data().ID, inventory, 3))
 	demands, err = service.ListDemands(ctx, owner, listID)
 	require.NoError(t, err)

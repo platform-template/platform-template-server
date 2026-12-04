@@ -32,7 +32,7 @@ func TestAuxiliaryModuleGatewayAuthorization(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, http.StatusUnauthorized, code, path)
 	}
-	// A global grant for Inventory or Audit cannot grant ownership or superuser rights.
+
 	code, _, err := c.call(ctx, member, http.MethodGet, members, nil, http.Header{"X-Auth-User": {owner.id}})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusForbidden, code)
@@ -53,8 +53,6 @@ func TestAuxiliaryModuleGatewayAuthorization(t *testing.T) {
 	c.share(ctx, t, owner, member, "inventory", inventory, "viewer")
 	c.expect(ctx, t, member, http.MethodGet, resources, nil, 200)
 
-	// Session is required at the edge of all three modules. Authz is required
-	// only for Inventory and Audit; Notifications must not acquire that dependency.
 	for _, dependency := range []string{"session-service", "authz-service"} {
 		t.Run(dependency+" unavailable", func(t *testing.T) {
 			require.NoError(t, env.StopService(ctx, dependency))

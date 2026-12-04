@@ -19,8 +19,6 @@ import (
 var httpUserID = uuid.New()
 var httpAdminID = uuid.New()
 
-// Handler-level persistence tests exercise the trusted transport after Gateway.
-// Global grants and session failures are tested through the real Gateway in E2E.
 func setGatewayActor(req *http.Request, actor string) {
 	switch actor {
 	case "admin":
