@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -10,27 +10,16 @@ import (
 	auditevents "audit/api/events"
 	"mealplanner/internal/mealplanner/app"
 	"mealplanner/internal/mealplanner/domain"
-	eventfactory "mealplanner/internal/mealplanner/infra/event"
 	mealdb "mealplanner/internal/mealplanner/infra/mysql"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testPlanApplication(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*mealdb.RepositoryProvider],
-) {
-	t.Helper()
-	transport := event.DispatcherFunc(func(context.Context, event.Envelope) error { return nil })
-	dispatcher, _, err := outbox.Decorate(transport, uow.NewLockableUnitOfWork(unit), outbox.Config{Transport: "test"})
-	require.NoError(t, err)
-	service := app.NewService(unit, eventfactory.NewDispatcherFactory("mealplanner", dispatcher))
+func TestPlanApplicationOwnershipAndOutbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, service := f.client, f.service
 	owner, stranger := uuid.New(), uuid.New()
 	plan, err := service.CreatePlan(ctx, owner, "Plan")
 	require.NoError(t, err)
@@ -71,11 +60,25 @@ func testPlanApplication(
 	require.NoError(t, rows.Close())
 	require.Equal(t, 1, registrations)
 	require.Equal(t, []string{"meal_plan.created", "meal_plan.renamed"}, actions)
+}
+
+func TestPlanApplicationRollbackIncludesOutbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner := uuid.New()
+	f.createPlan(t, owner)
+	var before int
+	require.NoError(
+		t,
+		client.QueryRowContext(ctx, "test.outbox.count", "SELECT COUNT(*) FROM event_outbox").Scan(&before),
+	)
+
 	rollback := errors.New("force rollback")
 	operationCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var rolledID uuid.UUID
-	err = unit.ExecuteWithRepositoryProvider(operationCtx, func(_ *mealdb.RepositoryProvider) error {
+	err := unit.ExecuteWithRepositoryProvider(operationCtx, func(_ *mealdb.RepositoryProvider) error {
 		created, err := service.CreatePlan(operationCtx, owner, "Rolled back")
 		if err != nil {
 			return err
@@ -91,13 +94,20 @@ func testPlanApplication(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&count),
 	)
-	require.Equal(t, 3, count)
-	failing := app.NewService(unit, nil)
-	_, err = failing.CreatePlan(ctx, owner, "No dispatcher")
+	require.Equal(t, before, count)
+}
+
+func TestPlanCreationWithoutDispatcherRollsBack(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	owner := uuid.New()
+	f.createPlan(t, owner)
+
+	failing := app.NewService(f.unit, nil)
+	_, err := failing.CreatePlan(ctx, owner, "No dispatcher")
+
 	require.Error(t, err)
-	plans, err = service.ListPlans(ctx, owner)
+	plans, err := f.service.ListPlans(ctx, owner)
 	require.NoError(t, err)
 	require.Len(t, plans, 1)
-	testPlanHTTP(t, service)
-	testScheduling(ctx, t, client, unit, service, owner, plan.ID())
 }

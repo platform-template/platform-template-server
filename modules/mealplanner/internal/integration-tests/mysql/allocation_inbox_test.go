@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -8,27 +8,20 @@ import (
 	"uuid"
 
 	inventoryevents "inventory/api/events"
-	"mealplanner/internal/mealplanner/app"
 	"mealplanner/internal/mealplanner/domain"
 	handler "mealplanner/internal/mealplanner/infra/handlers/events"
 	mealdb "mealplanner/internal/mealplanner/infra/mysql"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testAllocationInbox(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*mealdb.RepositoryProvider],
-	service *app.Service,
-	owner uuid.UUID,
-	item *domain.Item,
-) {
-	t.Helper()
+func TestAllocationInbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner := uuid.New()
+	item := f.scheduledDish(t, owner)
 	data := item.Data()
 	reservation := uuid.New()
 	payload := &inventoryevents.AllocationCompleted{

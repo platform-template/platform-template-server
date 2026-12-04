@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -15,20 +15,15 @@ import (
 	mealdb "mealplanner/internal/mealplanner/infra/mysql"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testCompletionInbox(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*mealdb.RepositoryProvider],
-	service *app.Service,
-	owner, planID uuid.UUID,
-) {
-	t.Helper()
+func TestCompletionInbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner := uuid.New()
+	planID := f.createPlan(t, owner)
 	product, inventory, list, revision := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	item, err := domain.NewItem(domain.ItemData{
 		ID: uuid.New(), PlanID: planID, Kind: domain.Product, ScheduledAt: time.Now(),

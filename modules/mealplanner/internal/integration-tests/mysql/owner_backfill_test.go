@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -15,18 +15,14 @@ import (
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testHistoricalOwnerBackfill(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*mealdb.RepositoryProvider],
-) {
-	t.Helper()
+func TestHistoricalOwnerBackfill(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit := f.client, f.unit
 	owners := map[string]string{}
 	for range 2 {
 		id, owner := uuid.New(), uuid.New()

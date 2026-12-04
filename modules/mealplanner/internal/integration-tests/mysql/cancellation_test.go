@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -16,21 +16,15 @@ import (
 	shoppingevents "shopping/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testPurchaseRetry(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*mealdb.RepositoryProvider],
-	service *app.Service,
-	owner uuid.UUID,
-	planID uuid.UUID,
-) {
-	t.Helper()
+func TestPurchaseRetry(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner := uuid.New()
+	planID := f.createPlan(t, owner)
 	product, inventoryID, list, revision := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	item, err := domain.NewItem(domain.ItemData{
 		ID: uuid.New(), PlanID: planID, Kind: domain.Product, ScheduledAt: time.Now(),
@@ -136,16 +130,30 @@ func testPurchaseRetry(
 	require.Equal(t, before+3, after)
 }
 
-func testCancellationInbox(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*mealdb.RepositoryProvider],
-	service *app.Service,
-	owner uuid.UUID,
-	item *domain.Item,
-) {
-	t.Helper()
+func TestCancellationInbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner := uuid.New()
+	item := f.scheduledDish(t, owner)
+	d := item.Data()
+	require.NoError(t, service.ApplyAllocation(ctx, app.AllocationResult{
+		PlanID:         d.PlanID,
+		ItemID:         d.ID,
+		Revision:       d.Revision,
+		ActorID:        owner,
+		ShoppingListID: d.ShoppingListID,
+		Version:        1,
+		Allocations: []domain.AllocationLine{
+			{
+				InventoryID:   d.InventoryIDs[0],
+				ReservationID: uuid.New(),
+				ProductID:     d.Ingredients[0].ProductID,
+				Quantity:      3,
+			},
+		},
+		Shortages: []domain.Ingredient{{ProductID: d.Ingredients[0].ProductID, Quantity: 2}},
+	}))
 	data := item.Data()
 	require.ErrorIs(t, service.CancelItem(ctx, uuid.New(), data.PlanID, data.ID), domain.ErrPlanNotFound)
 	failure := errors.New("cancel rollback")

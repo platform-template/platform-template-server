@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"encoding/json"
@@ -17,8 +17,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func testPlanHTTP(t *testing.T, service *app.Service) {
-	t.Helper()
+func TestPlanHTTP(t *testing.T) {
+	f := newFixture(t)
+	service := f.service
 	users := map[string]uuid.UUID{"owner": uuid.New(), "stranger": uuid.New()}
 	recipe, product := uuid.New(), uuid.New()
 	planning := app.NewPlanningService(service, app.PlanningDependencies{

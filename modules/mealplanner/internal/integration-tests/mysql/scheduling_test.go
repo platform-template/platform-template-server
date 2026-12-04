@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -13,8 +13,6 @@ import (
 	mealdb "mealplanner/internal/mealplanner/infra/mysql"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,15 +38,12 @@ func (f fakeRecipes) Snapshot(context.Context, uuid.UUID, uuid.UUID, int64) (dom
 	return f.snapshot, f.err
 }
 
-func testScheduling(
-	ctx context.Context,
+func (f fixture) planningInput(
 	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*mealdb.RepositoryProvider],
-	base *app.Service,
-	owner, planID uuid.UUID,
-) {
+	owner uuid.UUID,
+) (app.ScheduleInput, app.PlanningDependencies, []domain.Ingredient) {
 	t.Helper()
+	planID := f.createPlan(t, owner)
 	recipe, product := uuid.New(), uuid.New()
 	ingredients := []domain.Ingredient{{ProductID: product, Quantity: 5}}
 	deps := app.PlanningDependencies{
@@ -63,7 +58,6 @@ func testScheduling(
 			},
 		},
 	}
-	service := app.NewPlanningService(base, deps)
 	input := app.ScheduleInput{
 		PlanID:         planID,
 		ShoppingListID: uuid.New(),
@@ -73,6 +67,27 @@ func testScheduling(
 		RecipeID:       recipe,
 		Servings:       2,
 	}
+	return input, deps, ingredients
+}
+
+func (f fixture) scheduledDish(t *testing.T, owner uuid.UUID) *domain.Item {
+	t.Helper()
+	input, deps, _ := f.planningInput(t, owner)
+	service := app.NewPlanningService(f.service, deps)
+	item, err := service.Schedule(t.Context(), owner, input)
+	require.NoError(t, err)
+	return item
+}
+
+func TestSchedulingPersistsSnapshotAndOutbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client := f.client
+	owner := uuid.New()
+	input, deps, ingredients := f.planningInput(t, owner)
+	planID := input.PlanID
+	service := app.NewPlanningService(f.service, deps)
+
 	item, err := service.Schedule(ctx, owner, input)
 	require.NoError(t, err)
 	require.Equal(t, domain.Planning, item.Data().State)
@@ -106,6 +121,16 @@ func testScheduling(
 	require.NoError(t, rows.Close())
 	require.True(t, types["MealPlanningRequested"])
 	require.True(t, types["AuditRecordRequested"])
+}
+
+func TestSchedulingRollbackIncludesOutbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit := f.client, f.unit
+	owner := uuid.New()
+	input, deps, _ := f.planningInput(t, owner)
+	planID := input.PlanID
+	service := app.NewPlanningService(f.service, deps)
 	var countBefore, countAfter int
 	require.NoError(
 		t,
@@ -115,7 +140,7 @@ func testScheduling(
 	operationCtx, done := context.WithCancel(ctx)
 	defer done()
 	var rolled uuid.UUID
-	err = unit.ExecuteWithRepositoryProvider(operationCtx, func(_ *mealdb.RepositoryProvider) error {
+	err := unit.ExecuteWithRepositoryProvider(operationCtx, func(_ *mealdb.RepositoryProvider) error {
 		item, err := service.Schedule(operationCtx, owner, input)
 		if err != nil {
 			return err
@@ -132,17 +157,26 @@ func testScheduling(
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&countAfter),
 	)
 	require.Equal(t, countBefore, countAfter)
+}
+
+func TestSchedulingDeniesAccessWithoutOutbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client := f.client
+	owner := uuid.New()
+	input, deps, _ := f.planningInput(t, owner)
+	var countBefore, countAfter int
+	require.NoError(
+		t,
+		client.QueryRowContext(ctx, "test.outbox.count", "SELECT COUNT(*) FROM event_outbox").Scan(&countBefore),
+	)
 	deps.Access = fakeAccess{err: errors.New("denied")}
-	denied := app.NewPlanningService(base, deps)
-	_, err = denied.Schedule(ctx, owner, input)
+	denied := app.NewPlanningService(f.service, deps)
+	_, err := denied.Schedule(ctx, owner, input)
 	require.Error(t, err)
 	require.NoError(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&countAfter),
 	)
 	require.Equal(t, countBefore, countAfter)
-	testAllocationInbox(ctx, t, client, unit, base, owner, item)
-	testPurchaseRetry(ctx, t, client, unit, base, owner, planID)
-	testCancellationInbox(ctx, t, client, unit, base, owner, item)
-	testCompletionInbox(ctx, t, client, unit, base, owner, planID)
 }
