@@ -4,6 +4,7 @@ run = [
     { task = "modules" },
     { task = "build" },
     { task = "test" },
+    { task = "integration-tests" },
     { task = "lint" },
 ]
 
@@ -40,6 +41,10 @@ run = "go build ./..."
 
 [tasks.test]
 run = "go test ./..."
+
+[tasks.integration-tests]
+description = "Run real MySQL XA integration tests (requires Docker)"
+run = "go test -tags=integration -v -count=1 ./transaction/xa"
 
 [tasks.lint]
 run = "golangci-lint run"
