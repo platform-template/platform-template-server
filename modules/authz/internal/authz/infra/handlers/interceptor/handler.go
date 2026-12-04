@@ -10,12 +10,9 @@ import (
 	interceptorgrpc "github.com/distributed-programming-2026/lib/gateway/interceptor"
 
 	"authz/internal/authz/domain"
-	sessiongrpc "authz/internal/authz/infra/grpc/session"
 )
 
-type sessionResolver interface {
-	Resolve(context.Context, string) (uuid.UUID, error)
-}
+const authUserHeader = "X-Auth-User"
 
 type accessChecker interface {
 	CheckAccess(context.Context, uuid.UUID, string) (bool, error)
@@ -24,15 +21,11 @@ type accessChecker interface {
 
 type handler struct {
 	interceptorgrpc.UnimplementedInterceptorServer
-	sessions sessionResolver
-	access   accessChecker
+	access accessChecker
 }
 
-func NewHandler(
-	sessions sessionResolver,
-	access accessChecker,
-) interceptorgrpc.InterceptorServer {
-	return &handler{sessions: sessions, access: access}
+func NewHandler(access accessChecker) interceptorgrpc.InterceptorServer {
+	return &handler{access: access}
 }
 
 func (h *handler) Intercept(
@@ -48,22 +41,11 @@ func (h *handler) Intercept(
 	if err != nil {
 		return deny(http.StatusServiceUnavailable), nil
 	}
-	request := &http.Request{Header: make(http.Header)}
-	for _, header := range req.GetContext().GetRequest().GetHeaders() {
-		if strings.EqualFold(header.GetKey(), "Cookie") {
-			request.Header.Add("Cookie", header.GetValue())
-		}
-	}
-	cookie, err := request.Cookie("session")
-	if err != nil || cookie.Value == "" {
+	// Every platform Authz route runs Session first. Gateway strips external
+	// identity headers before the chain and internal interceptor RPCs are private.
+	userID, ok := gatewayUser(req.GetContext().GetRequest().GetHeaders())
+	if !ok {
 		return deny(http.StatusUnauthorized), nil
-	}
-	userID, err := h.sessions.Resolve(ctx, cookie.Value)
-	if errors.Is(err, sessiongrpc.ErrInvalidSession) {
-		return deny(http.StatusUnauthorized), nil
-	}
-	if err != nil || userID == uuid.Nil() {
-		return deny(http.StatusServiceUnavailable), nil
 	}
 	policy := req.GetContext().GetParameters()["superuser"]
 	if policy == "write" {
@@ -110,4 +92,24 @@ func (h *handler) checkPolicy(
 	default:
 		return false, errors.New("invalid superuser policy")
 	}
+}
+
+func gatewayUser(headers []*interceptorgrpc.Header) (uuid.UUID, bool) {
+	var userID uuid.UUID
+	found := false
+	for _, header := range headers {
+		if !strings.EqualFold(header.GetKey(), authUserHeader) {
+			continue
+		}
+		if found {
+			return uuid.Nil(), false
+		}
+		found = true
+		id, err := uuid.Parse(header.GetValue())
+		if err != nil || id == uuid.Nil() {
+			return uuid.Nil(), false
+		}
+		userID = id
+	}
+	return userID, found
 }

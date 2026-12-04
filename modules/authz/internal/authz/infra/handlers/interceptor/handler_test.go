@@ -8,21 +8,7 @@ import (
 
 	interceptorgrpc "github.com/distributed-programming-2026/lib/gateway/interceptor"
 	"github.com/stretchr/testify/require"
-
-	sessiongrpc "authz/internal/authz/infra/grpc/session"
 )
-
-type sessions struct {
-	id  uuid.UUID
-	err error
-}
-
-func (s sessions) Resolve(
-	context.Context,
-	string,
-) (uuid.UUID, error) {
-	return s.id, s.err
-}
 
 type access struct {
 	allow     bool
@@ -44,23 +30,27 @@ func (a access) IsSuperuser(context.Context, uuid.UUID) (bool, error) {
 
 func TestInterceptor(t *testing.T) {
 	const inventory = "inventory"
-	const validCookie = "session=valid"
+	user := uuid.New()
+	valid := []*interceptorgrpc.Header{
+		{Key: authUserHeader, Value: user.String()},
+	}
 	for _, tc := range []struct {
-		name, cookie, key, superuser string
-		sessions                     sessions
-		access                       access
-		status                       int32
+		name, key, superuser string
+		headers              []*interceptorgrpc.Header
+		access               access
+		status               int32
 	}{
-		{name: "allow", cookie: validCookie, key: inventory, sessions: sessions{id: uuid.New()}, access: access{allow: true}},
-		{name: "forbid", cookie: validCookie, key: inventory, sessions: sessions{id: uuid.New()}, status: 403},
-		{name: "missing cookie", key: inventory, status: 401},
-		{name: "invalid session", cookie: "session=invalid", key: inventory, sessions: sessions{err: sessiongrpc.ErrInvalidSession}, status: 401},
-		{name: "session unavailable", cookie: validCookie, key: inventory, sessions: sessions{err: errors.New("unavailable")}, status: 503},
-		{name: "storage unavailable", cookie: validCookie, key: inventory, sessions: sessions{id: uuid.New()}, access: access{err: errors.New("unavailable")}, status: 503},
-		{name: "missing module", cookie: validCookie, status: 503},
-		{name: "module grant is not admin", cookie: validCookie, key: inventory, superuser: "true", sessions: sessions{id: uuid.New()}, access: access{allow: true}, status: 403},
-		{name: "superuser", cookie: validCookie, key: inventory, superuser: "true", sessions: sessions{id: uuid.New()}, access: access{superuser: true}},
-		{name: "invalid policy", cookie: validCookie, key: inventory, superuser: "yes", sessions: sessions{id: uuid.New()}, access: access{allow: true}, status: 503},
+		{name: "allow", key: inventory, headers: valid, access: access{allow: true}},
+		{name: "forbid", key: inventory, headers: valid, status: 403},
+		{name: "missing identity", key: inventory, status: 401},
+		{name: "cookie is not trusted identity", key: inventory, headers: []*interceptorgrpc.Header{{Key: "Cookie", Value: "session=valid"}}, status: 401},
+		{name: "invalid identity", key: inventory, headers: []*interceptorgrpc.Header{{Key: authUserHeader, Value: "invalid"}}, status: 401},
+		{name: "duplicate identity", key: inventory, headers: []*interceptorgrpc.Header{{Key: authUserHeader, Value: user.String()}, {Key: "x-auth-user", Value: uuid.New().String()}}, status: 401},
+		{name: "storage unavailable", key: inventory, headers: valid, access: access{err: errors.New("unavailable")}, status: 503},
+		{name: "missing module", headers: valid, status: 503},
+		{name: "module grant is not admin", key: inventory, superuser: "true", headers: valid, access: access{allow: true}, status: 403},
+		{name: "superuser", key: inventory, superuser: "true", headers: valid, access: access{superuser: true}},
+		{name: "invalid policy", key: inventory, superuser: "yes", headers: valid, access: access{allow: true}, status: 503},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			request := &interceptorgrpc.InterceptRequest{
@@ -70,19 +60,18 @@ func TestInterceptor(t *testing.T) {
 						"superuser":  tc.superuser,
 					},
 					Request: &interceptorgrpc.HttpRequest{
-						Headers: []*interceptorgrpc.Header{
-							{Key: "Cookie", Value: tc.cookie},
-						},
+						Headers: tc.headers,
 					},
 				},
 				Event: &interceptorgrpc.InterceptRequest_RequestHeaders{
 					RequestHeaders: &interceptorgrpc.HttpHeaders{},
 				},
 			}
+
 			response, err := NewHandler(
-				tc.sessions,
 				tc.access,
 			).Intercept(t.Context(), request)
+
 			require.NoError(t, err)
 			if tc.status == 0 {
 				require.NotNil(t, response.GetContinueResponse())

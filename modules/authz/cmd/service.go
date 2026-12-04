@@ -91,10 +91,7 @@ func serve(
 		func(server *grpc.Server) error {
 			interceptorgrpc.RegisterInterceptorServer(
 				server,
-				interceptorhandler.NewHandler(
-					sessionclient.NewClient(connection),
-					svc,
-				),
+				interceptorhandler.NewHandler(svc),
 			)
 			internalapi.RegisterEntitlementServiceServer(
 				server,
