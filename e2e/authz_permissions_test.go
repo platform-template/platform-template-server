@@ -15,6 +15,7 @@ type permissionView struct {
 		ModuleKey string `json:"module_key"`
 		Sources   []struct {
 			Kind      string
+			SourceID  *string `json:"source_id"`
 			GrantedBy *string `json:"granted_by"`
 			ExpiresAt *string `json:"expires_at"`
 		}

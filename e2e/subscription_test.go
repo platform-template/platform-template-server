@@ -184,3 +184,47 @@ func TestSubscriptionCancellationPreservesOtherSources(t *testing.T) {
 		2,
 	)
 }
+
+func TestSubscriptionCancellationPreservesAnotherSubscription(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	c := newSystemHTTP(ctx, t)
+	admin := adminUser(ctx, t)
+	user := createSystemUser(ctx, t, "Overlapping subscriptions")
+	first := startSubscription(ctx, t, c, user)
+	second := startSubscription(ctx, t, c, user)
+	for _, id := range []string{first, second} {
+		c.expect(ctx, t, admin, http.MethodPost, paymentPath(user, id), map[string]bool{"approved": true}, 202)
+		waitSubscription(ctx, t, c, user, id, "active")
+	}
+	path := grantPath + "/me"
+	before := decodeJSON[permissionView](t, c.expect(ctx, t, user, http.MethodGet, path, nil, 200))
+	require.Len(t, before.Grants, 4)
+	for _, grant := range before.Grants {
+		require.Len(t, grant.Sources, 2)
+		var ids []string
+		for _, source := range grant.Sources {
+			require.Equal(t, "subscription", source.Kind)
+			require.NotNil(t, source.SourceID)
+			ids = append(ids, *source.SourceID)
+		}
+		require.ElementsMatch(t, []string{first, second}, ids)
+	}
+
+	c.expect(ctx, t, user, http.MethodPost, subscriptionPath+"/"+first+"/cancel", nil, 202)
+	waitSubscription(ctx, t, c, user, first, "cancelled")
+	c.expect(ctx, t, user, http.MethodGet, shoppingListsPath, nil, 200)
+	after := decodeJSON[permissionView](t, c.expect(ctx, t, user, http.MethodGet, path, nil, 200))
+	require.Len(t, after.Grants, 4)
+	for _, grant := range after.Grants {
+		require.Len(t, grant.Sources, 1)
+		require.Equal(t, "subscription", grant.Sources[0].Kind)
+		require.Equal(t, &second, grant.Sources[0].SourceID)
+	}
+
+	c.expect(ctx, t, user, http.MethodPost, subscriptionPath+"/"+second+"/cancel", nil, 202)
+	waitSubscription(ctx, t, c, user, second, "cancelled")
+	c.expect(ctx, t, user, http.MethodGet, shoppingListsPath, nil, 403)
+	final := decodeJSON[permissionView](t, c.expect(ctx, t, user, http.MethodGet, path, nil, 200))
+	require.Empty(t, final.Grants)
+}
