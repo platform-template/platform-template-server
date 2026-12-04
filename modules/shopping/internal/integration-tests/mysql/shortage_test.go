@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -16,20 +16,15 @@ import (
 	shoppingdb "shopping/internal/shopping/infra/mysql"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
 )
 
-func testShortageInbox(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	unit uow.UnitOfWorkWithRepositoryProvider[*shoppingdb.RepositoryProvider],
-	service *app.Service,
-	owner, list uuid.UUID,
-) {
-	t.Helper()
+func TestShortageInboxVersionsAndRollback(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner := uuid.New()
+	list := f.createList(t, owner)
 	source := domain.Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
 	product := uuid.New()
 	payload := &inventoryevents.AllocationCompleted{
@@ -133,6 +128,46 @@ func testShortageInbox(
 	demands, err = shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, source)
 	require.NoError(t, err)
 	require.EqualValues(t, 3, demands[0].Data().Required)
+}
+
+func TestShortageCancellationPreservesPurchasesAndManualDemands(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner, product := uuid.New(), uuid.New()
+	list := f.createList(t, owner)
+	source := domain.Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
+	initial := app.AllocationResult{
+		ActorID: owner, ListID: list, Source: source, Version: 1,
+		Shortages: []app.Shortage{{ProductID: product, Quantity: 3}},
+	}
+	require.NoError(t, service.RecordShortages(ctx, initial))
+	demands, err := shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, source)
+	require.NoError(t, err)
+	require.Len(t, demands, 1)
+	demandID := demands[0].Data().ID
+	_, err = client.ExecContext(
+		ctx,
+		"test.purchase",
+		"UPDATE shopping_demands SET purchased = 2 WHERE id = ?",
+		demandID[:],
+	)
+	require.NoError(t, err)
+	initial.Version = 2
+	initial.Shortages = []app.Shortage{{ProductID: product, Quantity: 1}}
+	require.NoError(t, service.RecordShortages(ctx, initial))
+	wrapped, err := handler.WithInbox(
+		handler.NewHandler(slog.Default(), service),
+		unit,
+		"shopping-cancel-"+uuid.New().String(),
+	)
+	require.NoError(t, err)
+	var before, after int
+	require.NoError(
+		t,
+		client.QueryRowContext(ctx, "test.outbox.count", "SELECT COUNT(*) FROM event_outbox").Scan(&before),
+	)
+
 	manualID, manualProduct := uuid.New(), uuid.New()
 	_, err = client.ExecContext(
 		ctx,
@@ -164,7 +199,7 @@ func testShortageInbox(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&after),
 	)
-	require.Equal(t, before+2, after)
+	require.Equal(t, before, after)
 	cancellation, err := event.New(
 		ctx,
 		"mealplanner",
@@ -185,7 +220,7 @@ func testShortageInbox(
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&after),
 	)
-	require.Equal(t, before+4, after)
+	require.Equal(t, before+2, after)
 	wrongSource := source
 	wrongSource.MealItemID = uuid.New()
 	require.ErrorIs(t, service.CancelShortages(ctx, owner, list, wrongSource), domain.ErrDemandConflict)
@@ -202,6 +237,20 @@ func testShortageInbox(
 			Scan(&manualCancelled),
 	)
 	require.False(t, manualCancelled)
+}
+
+func TestCancellationOfOneRevisionPreservesAnother(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, service := f.client, f.service
+	owner, product := uuid.New(), uuid.New()
+	list := f.createList(t, owner)
+	source := domain.Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
+	require.NoError(t, service.RecordShortages(ctx, app.AllocationResult{
+		ActorID: owner, ListID: list, Source: source, Version: 1,
+		Shortages: []app.Shortage{{ProductID: product, Quantity: 3}},
+	}))
+	require.NoError(t, service.CancelShortages(ctx, owner, list, source))
 
 	other := domain.Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
 	otherResult := app.AllocationResult{
@@ -221,6 +270,14 @@ func testShortageInbox(
 	require.NoError(t, err)
 	require.Len(t, otherDemands, 1)
 	require.EqualValues(t, 6, otherDemands[0].Remaining())
+}
+
+func TestCancellationBeforeAllocationPreventsDemands(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, service := f.client, f.service
+	owner, product := uuid.New(), uuid.New()
+	list := f.createList(t, owner)
 
 	early := domain.Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
 	require.NoError(t, service.CancelShortages(ctx, owner, list, early))
@@ -232,9 +289,17 @@ func testShortageInbox(
 		Shortages: []app.Shortage{{ProductID: product, Quantity: 8}},
 	}
 	require.NoError(t, service.RecordShortages(ctx, late))
-	demands, err = shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, early)
+	demands, err := shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, early)
 	require.NoError(t, err)
 	require.Empty(t, demands)
+}
+
+func TestConcurrentCancellationAndAllocationLeaveNoActiveDemand(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, service := f.client, f.service
+	owner, product := uuid.New(), uuid.New()
+	list := f.createList(t, owner)
 
 	race := domain.Source{MealPlanID: uuid.New(), MealItemID: uuid.New(), Revision: uuid.New()}
 	raceResult := app.AllocationResult{
@@ -267,7 +332,7 @@ func testShortageInbox(
 	for err := range failures {
 		require.NoError(t, err)
 	}
-	demands, err = shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, race)
+	demands, err := shoppingdb.NewRepositoryProvider(client).Demand(ctx).ListBySource(list, race)
 	require.NoError(t, err)
 	for _, demand := range demands {
 		require.True(t, demand.Data().Cancelled)

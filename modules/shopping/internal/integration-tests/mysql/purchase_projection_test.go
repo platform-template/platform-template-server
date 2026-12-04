@@ -1,7 +1,6 @@
-package persistence_tests
+package mysql_tests
 
 import (
-	"context"
 	"testing"
 	"uuid"
 
@@ -11,8 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func testPurchaseProjectionOrdering(ctx context.Context, t *testing.T, service *app.Service, owner uuid.UUID) {
-	t.Helper()
+func TestPurchaseProjectionOrdering(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	service := f.service
+	owner := uuid.New()
 	for _, replenishFirst := range []bool{true, false} {
 		name := "allocation before acknowledgement"
 		if replenishFirst {

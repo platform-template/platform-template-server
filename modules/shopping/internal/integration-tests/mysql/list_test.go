@@ -1,4 +1,4 @@
-package persistence_tests
+package mysql_tests
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"testing"
-	"time"
 	"uuid"
 
 	sharedaccess "github.com/distributed-programming-2026/lib/access"
@@ -20,16 +19,9 @@ import (
 	eventfactory "shopping/internal/shopping/infra/event"
 	handler "shopping/internal/shopping/infra/handlers/internalapi"
 	shoppingdb "shopping/internal/shopping/infra/mysql"
-	"shopping/internal/shopping/infra/mysql/migrations"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/distributed-programming-2026/go-sdk/pkg/event/inbox"
-	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
-	"github.com/distributed-programming-2026/go-sdk/pkg/migrator"
-	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
-	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 	"github.com/stretchr/testify/require"
-	tcmysql "github.com/testcontainers/testcontainers-go/modules/mysql"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -37,39 +29,10 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 )
 
-func TestShoppingLists(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
-	container, err := tcmysql.Run(
-		ctx,
-		"mysql:8.4",
-		tcmysql.WithDatabase("shopping_test"),
-		tcmysql.WithUsername("shopping"),
-		tcmysql.WithPassword("test-password"),
-	)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, container.Terminate(context.Background())) })
-	dsn, err := container.ConnectionString(ctx, "parseTime=true")
-	require.NoError(t, err)
-	connector := mysql.NewConnector()
-	require.NoError(t, connector.Open(dsn, mysql.Config{MaxConnections: 10}))
-	t.Cleanup(func() { require.NoError(t, connector.Close()) })
-	client := connector.TransactionalClient()
-	runner, err := migrator.New(client, slog.Default())
-	require.NoError(t, err)
-	require.NoError(t, runner.Migrate(ctx, "shopping", migrations.Database(client)...))
-	require.NoError(t, runner.Migrate(ctx, "event-outbox", outbox.Migrations(client)...))
-	require.NoError(t, runner.Migrate(ctx, "event-inbox", inbox.Migrations(client)...))
-	unit := uow.NewUnitOfWork(mysql.NewConnectionPool(client), shoppingdb.NewRepositoryProvider)
-	dispatcher, _, err := outbox.Decorate(
-		event.DispatcherFunc(func(context.Context, event.Envelope) error { return nil }),
-		uow.NewLockableUnitOfWork(unit),
-		outbox.Config{Transport: "test"},
-	)
-	require.NoError(t, err)
-	service := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
-	app.NewProductCheckingService(service, existingProduct{})
-	app.NewInventoryAccessCheckingService(service, allowedInventory{})
+func TestShoppingListOwnershipRenameAndOutbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, service := f.client, f.service
 	owner, stranger := uuid.New(), uuid.New()
 	list, err := service.CreateList(ctx, owner, "Week")
 	require.NoError(t, err)
@@ -110,11 +73,24 @@ func TestShoppingLists(t *testing.T) {
 	require.NoError(t, rows.Close())
 	require.Equal(t, 1, registrations)
 	require.Equal(t, []string{"shopping_list.created", "shopping_list.renamed"}, actions)
+}
+
+func TestShoppingListCreationRollbackIncludesOutbox(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, unit, service := f.client, f.unit, f.service
+	owner := uuid.New()
+	f.createList(t, owner)
+	var before int
+	require.NoError(
+		t,
+		client.QueryRowContext(ctx, "test.outbox.count", "SELECT COUNT(*) FROM event_outbox").Scan(&before),
+	)
 	failure := errors.New("rollback")
 	operationCtx, done := context.WithCancel(ctx)
 	defer done()
 	var rollbackID uuid.UUID
-	err = unit.ExecuteWithRepositoryProvider(operationCtx, func(_ *shoppingdb.RepositoryProvider) error {
+	err := unit.ExecuteWithRepositoryProvider(operationCtx, func(_ *shoppingdb.RepositoryProvider) error {
 		created, err := service.CreateList(operationCtx, owner, "Rollback")
 		if err != nil {
 			return err
@@ -130,80 +106,87 @@ func TestShoppingLists(t *testing.T) {
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", `SELECT COUNT(*) FROM event_outbox`).Scan(&count),
 	)
-	require.Equal(t, 3, count)
-	testListOwnerGRPC(t, service, owner, stranger, list.ID())
-	testManualDemandAndPurchase(ctx, t, client, service, owner, list.ID())
-	t.Run("viewer reads but cannot modify shared list", func(t *testing.T) {
-		sharedService := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
-		app.NewAccessCheckingService(sharedService, viewerAccess{userID: stranger, listID: list.ID()})
-		shared, err := sharedService.GetList(ctx, stranger, list.ID())
-		require.NoError(t, err)
-		require.Equal(t, list.ID(), shared.ID())
-		demands, err := sharedService.ListDemands(ctx, stranger, list.ID())
-		require.NoError(t, err)
-		require.NotEmpty(t, demands)
-		require.ErrorIs(t, sharedService.RenameList(ctx, stranger, list.ID(), "Forbidden"), domain.ErrListNotFound)
-	})
-	t.Run("shortage inbox", func(t *testing.T) {
-		testShortageInbox(ctx, t, client, unit, service, owner, list.ID())
-	})
-	t.Run("purchase projection ordering", func(t *testing.T) {
-		testPurchaseProjectionOrdering(ctx, t, service, owner)
-	})
-	t.Run("oversized new purchase rolls back and legacy replay stays idempotent", func(t *testing.T) {
-		list, err := service.CreateList(ctx, owner, "Numeric boundaries")
-		require.NoError(t, err)
-		product, inventory, operation := uuid.New(), uuid.New(), uuid.New()
-		demand, err := service.CreateManualDemand(ctx, owner, list.ID(), product, 5)
-		require.NoError(t, err)
-		demandID := demand.Data().ID
-		quantity := nutrition.MaxQuantity + 1
-		require.ErrorIs(
-			t,
-			service.ConfirmPurchase(ctx, owner, list.ID(), operation, demandID, inventory, quantity),
-			domain.ErrInvalidPurchase,
+	require.Equal(t, before, count)
+}
+
+func TestShoppingListViewerCannotModify(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	unit, dispatcher := f.unit, f.dispatcher
+	owner, stranger := uuid.New(), uuid.New()
+	list, err := f.service.CreateList(ctx, owner, "Shared list")
+	require.NoError(t, err)
+	_, err = f.service.CreateManualDemand(ctx, owner, list.ID(), uuid.New(), 5)
+	require.NoError(t, err)
+
+	sharedService := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
+	app.NewAccessCheckingService(sharedService, viewerAccess{userID: stranger, listID: list.ID()})
+	shared, err := sharedService.GetList(ctx, stranger, list.ID())
+	require.NoError(t, err)
+	require.Equal(t, list.ID(), shared.ID())
+	demands, err := sharedService.ListDemands(ctx, stranger, list.ID())
+	require.NoError(t, err)
+	require.NotEmpty(t, demands)
+	require.ErrorIs(t, sharedService.RenameList(ctx, stranger, list.ID(), "Forbidden"), domain.ErrListNotFound)
+}
+
+func TestPurchaseQuantityBoundaryAndLegacyReplay(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	unit, service := f.unit, f.service
+	owner := uuid.New()
+
+	list, err := service.CreateList(ctx, owner, "Numeric boundaries")
+	require.NoError(t, err)
+	product, inventory, operation := uuid.New(), uuid.New(), uuid.New()
+	demand, err := service.CreateManualDemand(ctx, owner, list.ID(), product, 5)
+	require.NoError(t, err)
+	demandID := demand.Data().ID
+	quantity := nutrition.MaxQuantity + 1
+	require.ErrorIs(
+		t,
+		service.ConfirmPurchase(ctx, owner, list.ID(), operation, demandID, inventory, quantity),
+		domain.ErrInvalidPurchase,
+	)
+	history, err := service.ListPurchases(ctx, owner, list.ID(), demandID)
+	require.NoError(t, err)
+	require.Empty(t, history)
+	// Seed an operation accepted before the new command limit.
+	require.NoError(t, unit.ExecuteWithRepositoryProvider(ctx, func(p *shoppingdb.RepositoryProvider) error {
+		purchase, err := domain.NewPurchase(
+			domain.PurchaseData{
+				ID:          operation,
+				DemandID:    demandID,
+				ProductID:   product,
+				InventoryID: inventory,
+				Quantity:    quantity,
+			},
 		)
-		history, err := service.ListPurchases(ctx, owner, list.ID(), demandID)
-		require.NoError(t, err)
-		require.Empty(t, history)
-		// Seed an operation accepted before the new command limit.
-		require.NoError(t, unit.ExecuteWithRepositoryProvider(ctx, func(p *shoppingdb.RepositoryProvider) error {
-			purchase, err := domain.NewPurchase(
-				domain.PurchaseData{
-					ID:          operation,
-					DemandID:    demandID,
-					ProductID:   product,
-					InventoryID: inventory,
-					Quantity:    quantity,
-				},
-			)
-			if err != nil {
-				return err
-			}
-			_, err = p.Purchase(ctx).Create(list.ID(), purchase)
-			if err != nil {
-				return err
-			}
-			locked, err := p.Demand(ctx).Lock(list.ID(), demandID)
-			if err != nil {
-				return err
-			}
-			_, err = locked.ApplyPurchase(purchase)
-			if err != nil {
-				return err
-			}
-			return p.Demand(ctx).Update(locked)
-		}))
-		require.NoError(t, service.ConfirmPurchase(ctx, owner, list.ID(), operation, demandID, inventory, quantity))
-		history, err = service.ListPurchases(ctx, owner, list.ID(), demandID)
-		require.NoError(t, err)
-		require.Len(t, history, 1)
-		demands, err := service.ListDemands(ctx, owner, list.ID())
-		require.NoError(t, err)
-		require.Len(t, demands, 1)
-		require.Equal(t, quantity, demands[0].Data().Purchased)
-	})
-	testHistoricalOwnerBackfill(ctx, t, client, unit)
+		if err != nil {
+			return err
+		}
+		_, err = p.Purchase(ctx).Create(list.ID(), purchase)
+		if err != nil {
+			return err
+		}
+		locked, err := p.Demand(ctx).Lock(list.ID(), demandID)
+		if err != nil {
+			return err
+		}
+		_, err = locked.ApplyPurchase(purchase)
+		if err != nil {
+			return err
+		}
+		return p.Demand(ctx).Update(locked)
+	}))
+	require.NoError(t, service.ConfirmPurchase(ctx, owner, list.ID(), operation, demandID, inventory, quantity))
+	history, err = service.ListPurchases(ctx, owner, list.ID(), demandID)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	demands, err := service.ListDemands(ctx, owner, list.ID())
+	require.NoError(t, err)
+	require.Len(t, demands, 1)
+	require.Equal(t, quantity, demands[0].Data().Purchased)
 }
 
 type existingProduct struct{}
@@ -238,14 +221,12 @@ func (v viewerAccess) ListShoppingLists(_ context.Context, userID uuid.UUID) (sh
 	return nil, nil
 }
 
-func testManualDemandAndPurchase(
-	ctx context.Context,
-	t *testing.T,
-	client mysql.TransactionalClient,
-	service *app.Service,
-	owner, listID uuid.UUID,
-) {
-	t.Helper()
+func TestManualDemandAndPurchase(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	client, service := f.client, f.service
+	owner := uuid.New()
+	listID := f.createList(t, owner)
 	product, inventory, operation := uuid.New(), uuid.New(), uuid.New()
 	demand, err := service.CreateManualDemand(ctx, owner, listID, product, 5)
 	require.NoError(t, err)
@@ -307,8 +288,11 @@ func testManualDemandAndPurchase(
 	require.True(t, history[0].Replenished)
 }
 
-func testListOwnerGRPC(t *testing.T, service *app.Service, owner, stranger, list uuid.UUID) {
-	t.Helper()
+func TestListOwnerGRPC(t *testing.T) {
+	f := newFixture(t)
+	service := f.service
+	owner, stranger := uuid.New(), uuid.New()
+	list := f.createList(t, owner)
 	listener := bufconn.Listen(1024 * 1024)
 	server := grpc.NewServer()
 	shoppingapi.RegisterShoppingServiceServer(server, handler.NewHandler(service, slog.Default()))
