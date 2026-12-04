@@ -243,22 +243,6 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  recipes-message-handler:
-    <<: *service
-    image: distributed-programming-recipes:e2e
-    command: [message-handler]
-    environment:
-      RECIPES_MYSQL_ADDRESS: mysql:3306
-      RECIPES_APP_GRACE_TIMEOUT: 2s
-      RECIPES_AMQP_URL: amqp://e2e:e2e-password@rabbitmq:5672/
-    depends_on:
-      recipes-service:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-
   mealplanner-service:
     <<: *service
     image: distributed-programming-mealplanner:e2e
@@ -481,7 +465,6 @@ services:
       - ../modules/authz/config/gateway/interceptor.yaml:/config/authz-interceptor.yaml:ro
       - ../modules/authz/config/gateway/routes.yaml:/config/authz-routes.yaml:ro
       - ../modules/inventory/config/gateway/routes.yaml:/config/inventory-routes.yaml:ro
-      - ../modules/recipes/config/gateway/interceptor.yaml:/config/recipes-interceptor.yaml:ro
       - ../modules/recipes/config/gateway/routes.yaml:/config/recipes-routes.yaml:ro
       - ../modules/mealplanner/config/gateway/interceptor.yaml:/config/mealplanner-interceptor.yaml:ro
       - ../modules/mealplanner/config/gateway/routes.yaml:/config/mealplanner-routes.yaml:ro

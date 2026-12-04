@@ -2,19 +2,16 @@ package main
 
 import (
 	"log/slog"
-	recipesevents "recipes/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
 	eventamqp "github.com/distributed-programming-2026/go-sdk/pkg/event/amqp"
-	"github.com/distributed-programming-2026/go-sdk/pkg/event/inbox"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event/outbox"
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
 	"recipes/internal/recipes/config"
-	eventhandler "recipes/internal/recipes/infra/handlers/events"
 )
 
 func newDispatcher(
@@ -26,8 +23,7 @@ func newDispatcher(
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AuditQueue, "*.AuditRecordRequested")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AccessQueue, "*.ResourceOwnerRegistrationRequested")
 
-	// Declare the durable queue before publishing, even if the consumer is offline.
-	producer := connection.Producer(domainevent.DomainExchange(), eventQueue(conf), eventBinding(conf))
+	producer := connection.Producer(domainevent.DomainExchange(), nil, nil)
 	transport, err := eventamqp.NewDispatcher(producer)
 	if err != nil {
 		return nil, nil, err
@@ -42,16 +38,4 @@ func newDispatcher(
 			LockTimeout: conf.Relay.LockTimeout,
 		},
 	)
-}
-
-func newMessageHandler(logger *slog.Logger, conf config.Env, db *database) (amqp.Handler, error) {
-	handler, _, err := inbox.Decorate(eventhandler.NewHandler(logger), db.unit, inbox.Config{
-		Consumer: conf.AMQP.Queue,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	handler = domainevent.WithRequestID(handler, &recipesevents.Echo{})
-	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

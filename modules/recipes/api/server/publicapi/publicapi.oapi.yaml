@@ -97,22 +97,6 @@ paths:
                   ingredients: {type: array, items: {$ref: '#/components/schemas/ingredient'}}
         '400': {description: Invalid request}
         '404': {description: Not found}
-  /api/public/v1/echo:
-    post:
-      operationId: echo
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/echoRequest"
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/echoResponseData"
 components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
@@ -140,17 +124,3 @@ components:
           properties:
             id: {type: string}
             role: {type: string, description: "Caller's resource role in list responses."}
-    echoRequest:
-      type: object
-      properties:
-        body:
-          type: string
-      required:
-        - body
-    echoResponseData:
-      type: object
-      properties:
-        operationID:
-          type: string
-      required:
-        - operationID

@@ -54,9 +54,7 @@ type AMQP struct {
 	AccessQueue    string        `envconfig:"access_queue"    default:"access.echo"`
 	AuditQueue     string        `envconfig:"audit_queue"     default:"audit.echo"`
 	URL            string        `envconfig:"url"             default:"amqp://local:local@localhost:5672/"`
-	Queue          string        `envconfig:"queue"           default:"recipes.echo"`
 	ConnectTimeout time.Duration `envconfig:"connect_timeout" default:"5s"`
-	PrefetchCount  int           `envconfig:"prefetch_count"  default:"10"`
 }
 
 type Relay struct {
@@ -79,14 +77,13 @@ func (c Env) Validate() error {
 		c.MySQL.ConnectionMaxIdleTime < 0 {
 		return errors.New("MySQL timeouts must be positive; connection lifetimes must not be negative")
 	}
-	if c.MySQL.MaxConnections <= 0 || c.AMQP.PrefetchCount <= 0 || c.Relay.BatchSize <= 0 {
-		return errors.New("connection, prefetch and batch counts must be positive")
+	if c.MySQL.MaxConnections <= 0 || c.Relay.BatchSize <= 0 {
+		return errors.New("connection and batch counts must be positive")
 	}
 	if c.AMQP.AuditQueue == "" {
 		return errors.New("subscriber queue names must not be empty")
 	}
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" ||
-		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
 		c.GRPC.Address == "" ||
 		c.Inventory.Address == "" || c.Access.Address == "" {

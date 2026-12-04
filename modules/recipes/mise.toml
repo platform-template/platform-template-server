@@ -73,6 +73,5 @@ run = "golangci-lint run"
 depends = ["build"]
 run = [
     "docker build --tag distributed-programming-recipes:integration .",
-    "go test -v -count=1 ./internal/integration-tests",
     "go test -v -count=1 ./internal/persistence-tests",
 ]
