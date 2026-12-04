@@ -6,12 +6,9 @@ services:
       dockerfile: Dockerfile
     environment:
       AUTH_MYSQL_ADDRESS: mysql:3306
-      AUTH_AMQP_URL: amqp://local:local@rabbitmq:5672/
       AUTH_SESSION_ADDRESS: session-service:8081
     ports:
       - "${AUTH_GRPC_PORT:-8081}:8081"
     depends_on:
       mysql:
-        condition: service_healthy
-      rabbitmq:
         condition: service_healthy

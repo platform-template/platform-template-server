@@ -33,21 +33,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		err = errors.Join(err, db.connector.Close())
 	}()
 
-	connection := newConnection(logger, conf)
-	defer func() {
-		err = errors.Join(err, connection.Stop())
-	}()
-
-	_, relay, err := newDispatcher(logger, conf, db, connection)
-	if err != nil {
-		return err
-	}
-
-	err = connection.Start()
-	if err != nil {
-		return err
-	}
-
 	sessionClient, closeClient, err := newSessionClient(conf)
 	if err != nil {
 		return err
@@ -89,9 +74,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	})
 	errGroup.Go(func() error {
 		return httpServer.Serve(egCtx)
-	})
-	errGroup.Go(func() error {
-		return runRelay(egCtx, logger, relay, conf.Relay)
 	})
 	return errGroup.Wait()
 }

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -168,18 +167,11 @@ func integrationConfig() config.Env {
 		App: config.App{
 			GraceTimeout: time.Second,
 		},
-		AMQP: config.AMQP{
-			Queue: moduleID + ".echo",
-		},
-		Relay: config.Relay{
-			Interval:       50 * time.Millisecond,
-			PublishTimeout: time.Second,
-		},
 	}
 }
 
 func (e *environment) startBroker(ctx context.Context) error {
-	broker, err := e.startContainer(ctx, testcontainers.ContainerRequest{
+	_, err := e.startContainer(ctx, testcontainers.ContainerRequest{
 		Image:        "rabbitmq:4.1-alpine",
 		ExposedPorts: []string{"5672/tcp"},
 		Networks:     []string{e.network.Name},
@@ -195,18 +187,7 @@ func (e *environment) startBroker(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	address, err := containerAddress(ctx, broker, "5672/tcp")
-	if err != nil {
-		return err
-	}
-	brokerURL := &url.URL{
-		Scheme: "amqp",
-		User:   url.UserPassword("integration", "integration-password"),
-		Host:   address,
-		Path:   "/",
-	}
-	e.conf.AMQP.URL = brokerURL.String()
-	return nil
+	return err
 }
 
 func (e *environment) startApplication(ctx context.Context, command string) (testcontainers.Container, error) {
@@ -222,18 +203,14 @@ func (e *environment) startApplication(ctx context.Context, command string) (tes
 			e.remotes.sessionPort,
 		},
 		Env: map[string]string{
-			prefix + "MYSQL_ADDRESS":         "mysql:3306",
-			prefix + "MYSQL_DATABASE":        e.conf.MySQL.Database,
-			prefix + "MYSQL_USER":            e.conf.MySQL.User,
-			prefix + "MYSQL_PASSWORD":        e.conf.MySQL.Password,
-			prefix + "AMQP_URL":              "amqp://integration:integration-password@rabbitmq:5672/",
-			prefix + "AMQP_QUEUE":            e.conf.AMQP.Queue,
-			prefix + "HTTP_ADDRESS":          ":8082",
-			prefix + "GRPC_ADDRESS":          ":8081",
-			prefix + "SESSION_ADDRESS":       e.conf.Session.Address,
-			prefix + "APP_GRACE_TIMEOUT":     e.conf.App.GraceTimeout.String(),
-			prefix + "RELAY_INTERVAL":        e.conf.Relay.Interval.String(),
-			prefix + "RELAY_PUBLISH_TIMEOUT": e.conf.Relay.PublishTimeout.String(),
+			prefix + "MYSQL_ADDRESS":     "mysql:3306",
+			prefix + "MYSQL_DATABASE":    e.conf.MySQL.Database,
+			prefix + "MYSQL_USER":        e.conf.MySQL.User,
+			prefix + "MYSQL_PASSWORD":    e.conf.MySQL.Password,
+			prefix + "HTTP_ADDRESS":      ":8082",
+			prefix + "GRPC_ADDRESS":      ":8081",
+			prefix + "SESSION_ADDRESS":   e.conf.Session.Address,
+			prefix + "APP_GRACE_TIMEOUT": e.conf.App.GraceTimeout.String(),
 		},
 		LogConsumerCfg: &testcontainers.LogConsumerConfig{
 			Consumers: []testcontainers.LogConsumer{&e.logs},
