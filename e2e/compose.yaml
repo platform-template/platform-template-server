@@ -439,15 +439,6 @@ services:
       temporal:
         condition: service_healthy
 
-  subscription-message-handler:
-    <<: *service
-    image: distributed-programming-subscription:e2e
-    command: [message-handler]
-    environment: *subscription-env
-    depends_on:
-      subscription-service:
-        condition: service_healthy
-
   gateway:
     image: distributed-programming-gateway:e2e
     ports: ["127.0.0.1::80", "127.0.0.1::15000"]
@@ -474,7 +465,6 @@ services:
       - ../modules/notifications/config/gateway/routes.yaml:/config/notifications-routes.yaml:ro
       - ../modules/bff/config/gateway/routes.yaml:/config/bff-routes.yaml:ro
       - ../modules/subscription/config/gateway/routes.yaml:/config/subscription-routes.yaml:ro
-      - ../modules/subscription/config/gateway/interceptor.yaml:/config/subscription-interceptor.yaml:ro
     depends_on:
       request-id:
         condition: service_healthy

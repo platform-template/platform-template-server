@@ -64,12 +64,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		conf.Temporal.PaymentTimeout,
 		conf.Temporal.Term,
 	)
-	httpServer, err := newHTTPServer(logger, conf, svc, subscriptions)
-	if err != nil {
-		return err
-	}
-
-	grpcServer, err := newGRPCServer(logger, conf, svc)
+	httpServer, err := newHTTPServer(logger, conf, subscriptions)
 	if err != nil {
 		return err
 	}
@@ -77,9 +72,6 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	errGroup, egCtx := errgroup.WithContext(ctx)
 	errGroup.Go(func() error {
 		return httpServer.Serve(egCtx)
-	})
-	errGroup.Go(func() error {
-		return grpcServer.Serve(egCtx)
 	})
 	errGroup.Go(func() error {
 		return runRelay(egCtx, logger, relay, conf.Relay)

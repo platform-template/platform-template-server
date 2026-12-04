@@ -65,9 +65,9 @@ pending_payment ── Signal(approved) ──> activating ── Grant ──> 
 развёртывания, не для production HA/TLS.
 
 Бинарник subscription поддерживает:
-- service — HTTP/gRPC и SDK Outbox relay;
+- service — HTTP и SDK Outbox relay;
 - worker — Temporal worker и HTTP health endpoint;
-- message-handler — сохранённая демонстрационная инфраструктура шаблона.
+- migrate — применение миграций MySQL.
 
 | Переменная | Значение по умолчанию |
 | --- | --- |
@@ -79,7 +79,7 @@ pending_payment ── Signal(approved) ──> activating ── Grant ──> 
 | SUBSCRIPTION_AMQP_AUDIT_QUEUE | audit.echo |
 | SUBSCRIPTION_AMQP_NOTIFICATIONS_QUEUE | notifications.echo |
 
-Остальные параметры MySQL, HTTP, gRPC, AMQP и relay соответствуют шаблону.
+Остальные параметры MySQL, HTTP, AMQP и relay соответствуют шаблону.
 E2E использует сокращённые таймеры в изолированном окружении. Управление
 отменой/завершением workflow через Temporal CLI не является бизнес-API.
 
@@ -97,4 +97,5 @@ go test -p 1 -tags=e2e -v -count=1 ./e2e -run '^TestSubscriptionTemporal'
 Unit-тесты используют Temporal SDK testsuite. Системные тесты выполняют
 операции только через публичный HTTP, останавливают/возобновляют worker и
 Authz и проверяют итоговые полномочия, уведомления и аудит.
-Демонстрационный Echo сохранён на отдельном маршруте до общего рефакторинга.
+Echo и демонстрационные gRPC, consumer и маршруты удалены. Исторические
+миграции сохранены. Реальные события Audit и Notifications публикуются через Outbox.

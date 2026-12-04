@@ -2,13 +2,11 @@ package app
 
 import (
 	"context"
-	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
-	"subscription/internal/subscription/domain"
 	"subscription/internal/subscription/infra/mysql"
 )
 
@@ -29,22 +27,4 @@ func NewService(
 		unit:              unit,
 		dispatcherFactory: dispatcherFactory,
 	}
-}
-
-func (s *Service) Echo(ctx context.Context, body string) (uuid.UUID, error) {
-	var id uuid.UUID
-	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		svc := domain.NewEchoService(
-			provider.Echo(ctx),
-			s.dispatcherFactory.NewDispatcher(ctx),
-		)
-
-		var err error
-		id, err = svc.Echo(body)
-		return err
-	})
-	if err != nil {
-		return uuid.Nil(), err
-	}
-	return id, nil
 }

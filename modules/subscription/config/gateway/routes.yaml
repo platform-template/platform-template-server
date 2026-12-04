@@ -2,17 +2,6 @@ kind: gateway/service/v1
 name: subscription
 weight: 100
 routes:
-  - pattern: '^/subscription/api/public/v1/echo$'
-    rewrite:
-      old: '^/subscription/(.*)$'
-      new: '/$1'
-    target: subscription-service:8082
-    interceptors:
-      - id: request-id
-      - id: subscription-interceptor
-        processingMode:
-          requestHeaders: true
-          responseHeaders: true
   - pattern: '^/subscription/api/public/v1/subscriptions(?:/[^/]+)?$'
     rewrite:
       old: '^/subscription/(.*)$'

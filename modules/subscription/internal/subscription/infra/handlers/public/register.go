@@ -18,7 +18,6 @@ import (
 )
 
 func Register(
-	svc *app.Service,
 	subscriptions *app.SubscriptionService,
 	logger *slog.Logger,
 ) (runtimehttp.RegisterFunc, error) {
@@ -54,11 +53,11 @@ func Register(
 			})
 			router.Use(authorizeSubscriptions)
 			strict := publicapi.NewStrictHandlerWithOptions(
-				NewHandler(svc, subscriptions),
+				NewHandler(subscriptions),
 				nil,
 				publicapi.StrictHTTPServerOptions{
 					ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-						logger.ErrorContext(r.Context(), "echo failed", logging.Error(err))
+						logger.ErrorContext(r.Context(), "subscription request failed", logging.Error(err))
 						http.Error(w, "internal server error", http.StatusInternalServerError)
 					},
 				},
