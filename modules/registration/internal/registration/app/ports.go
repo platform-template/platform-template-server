@@ -13,13 +13,17 @@ type RegistrationIdentityClient interface {
 		firstName, lastName, middleName, login, email string,
 	) error
 
-	Commit(
+	Commit(ctx context.Context, transactionID uuid.UUID) error
+	Rollback(ctx context.Context, transactionID uuid.UUID) error
+}
+
+type RegistrationAuthParticipant interface {
+	Prepare(
 		ctx context.Context,
-		transactionID uuid.UUID,
+		transactionID, userID uuid.UUID,
+		login, password string,
 	) error
 
-	Rollback(
-		ctx context.Context,
-		transactionID uuid.UUID,
-	) error
+	Commit(ctx context.Context, transactionID uuid.UUID) error
+	Rollback(ctx context.Context, transactionID uuid.UUID) error
 }

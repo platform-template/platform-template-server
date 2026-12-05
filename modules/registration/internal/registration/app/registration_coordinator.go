@@ -14,17 +14,6 @@ var ErrRegistrationPending = errors.New(
 	"registration transaction requires reconciliation",
 )
 
-type RegistrationAuthParticipant interface {
-	Prepare(
-		ctx context.Context,
-		transactionID, userID uuid.UUID,
-		login, password string,
-	) error
-
-	Commit(ctx context.Context, transactionID uuid.UUID) error
-	Rollback(ctx context.Context, transactionID uuid.UUID) error
-}
-
 type RegistrationCoordinator struct {
 	journal  RegistrationJournal
 	leases   RegistrationLeaseStore
