@@ -67,7 +67,7 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 	if err != nil {
 		return err
 	}
-	bootstrap.SetHomeReader(gateway)
+	bootstrap.SetNotificationReader(gateway)
 	httpServer, err := newHTTPServer(logger, conf, bootstrap)
 	if err != nil {
 		return err

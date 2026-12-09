@@ -36,17 +36,11 @@ type Bootstrap struct {
 	Superuser     bool
 }
 
-type NavigationItem struct {
-	ID    string
-	Label string
-	Path  string
-}
-
 type BootstrapService struct {
-	sessions   SessionResolver
-	access     ModuleAccess
-	profiles   ProfileReader
-	homeReader HomeReader
+	sessions      SessionResolver
+	access        ModuleAccess
+	profiles      ProfileReader
+	notifications NotificationReader
 }
 
 func (s *BootstrapService) SetProfileReader(reader ProfileReader) {
@@ -71,7 +65,10 @@ func (s *BootstrapService) GetProfile(ctx context.Context, token string) (Profil
 }
 
 func NewBootstrapService(sessions SessionResolver, access ModuleAccess) *BootstrapService {
-	return &BootstrapService{sessions: sessions, access: access}
+	return &BootstrapService{
+		sessions: sessions,
+		access:   access,
+	}
 }
 
 func (s *BootstrapService) GetBootstrap(ctx context.Context, token string) (Bootstrap, error) {
@@ -93,40 +90,10 @@ func (s *BootstrapService) GetBootstrap(ctx context.Context, token string) (Boot
 		modules = []string{}
 	}
 	sort.Strings(modules)
-	return Bootstrap{UserID: userID, Authenticated: true, Modules: modules, Superuser: superuser}, nil
-}
-
-func (s *BootstrapService) GetNavigation(ctx context.Context, token string) ([]NavigationItem, error) {
-	bootstrap, err := s.GetBootstrap(ctx, token)
-	if err != nil {
-		return nil, err
-	}
-	return navigation(bootstrap), nil
-}
-
-func navigation(bootstrap Bootstrap) []NavigationItem {
-	items := make([]NavigationItem, 0, len(bootstrap.Modules)+1)
-	if bootstrap.Superuser {
-		bootstrap.Modules = make([]string, 0, len(moduleNavigation))
-		for module := range moduleNavigation {
-			bootstrap.Modules = append(bootstrap.Modules, module)
-		}
-		sort.Strings(bootstrap.Modules)
-	}
-	for _, module := range bootstrap.Modules {
-		if item, ok := moduleNavigation[module]; ok {
-			items = append(items, item)
-		}
-	}
-	if bootstrap.Superuser {
-		items = append(items, NavigationItem{ID: "admin", Label: "Администрирование", Path: "/admin"})
-	}
-	return items
-}
-
-var moduleNavigation = map[string]NavigationItem{
-	"inventory":   {ID: "inventory", Label: "Инвентари", Path: "/inventory"},
-	"mealplanner": {ID: "mealplanner", Label: "План питания", Path: "/meal-planner"},
-	"recipes":     {ID: "recipes", Label: "Рецепты", Path: "/recipes"},
-	"shopping":    {ID: "shopping", Label: "Покупки", Path: "/shopping"},
+	return Bootstrap{
+		UserID:        userID,
+		Authenticated: true,
+		Modules:       modules,
+		Superuser:     superuser,
+	}, nil
 }

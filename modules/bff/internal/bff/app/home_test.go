@@ -2,130 +2,212 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"uuid"
 
 	"github.com/stretchr/testify/require"
 )
 
-const notificationsSection = "notifications"
+const arbitraryModule = "arbitrary-module"
 
-type homeProfile struct{ id uuid.UUID }
-
-func (p homeProfile) Get(context.Context, uuid.UUID) (Profile, error) {
-	return Profile{UserID: p.id}, nil
+type homeProfile struct {
+	profile   Profile
+	requested uuid.UUID
+	err       error
 }
 
-type homeReader struct {
-	calls         chan string
-	err           error
-	failingModule string
+func (p *homeProfile) Get(_ context.Context, id uuid.UUID) (Profile, error) {
+	p.requested = id
+	return p.profile, p.err
 }
 
-func (r homeReader) Resources(_ context.Context, token, module string) ([]HomeResource, error) {
-	r.calls <- token + ":" + module
-	if r.failingModule == module {
-		return nil, r.err
-	}
-	return []HomeResource{{Module: module, ID: "id", Name: "name", Role: "owner"}}, nil
-}
-func (r homeReader) UnreadCount(_ context.Context, token string) (int64, error) {
-	r.calls <- token + ":notifications"
-	if r.failingModule == notificationsSection {
-		return 0, r.err
-	}
-	return 3, nil
+type fakeNotifications struct {
+	count int64
+	err   error
+	token string
 }
 
-func TestHomeUsesOnlyGrantedModules(t *testing.T) {
+func (f *fakeNotifications) UnreadCount(_ context.Context, token string) (int64, error) {
+	f.token = token
+	return f.count, f.err
+}
+
+func TestHomeAggregatesCoreData(t *testing.T) {
 	user := uuid.New()
-	svc := NewBootstrapService(&fakeSessions{user: user}, &fakeAccess{modules: []string{shoppingModule, "audit"}})
-	svc.SetProfileReader(homeProfile{id: user})
-	calls := make(chan string, 6)
-	svc.SetHomeReader(homeReader{calls: calls})
+	sessions := &fakeSessions{
+		user: user,
+	}
+	access := &fakeAccess{
+		modules: []string{arbitraryModule, inventoryModule},
+	}
+	profiles := &homeProfile{
+		profile: Profile{
+			UserID:    user,
+			FirstName: "Ada",
+		},
+	}
+	svc := NewBootstrapService(sessions, access)
+	svc.SetProfileReader(profiles)
+	notifications := &fakeNotifications{
+		count: 3,
+	}
+	svc.SetNotificationReader(notifications)
 
 	home, err := svc.GetHome(t.Context(), "token")
 
 	require.NoError(t, err)
-	require.Equal(t, user, home.Profile.UserID)
-	require.Len(t, home.Navigation, 1)
-	require.Len(t, home.Resources, 1)
-	require.Equal(t, shoppingModule, home.Resources[0].Module)
-	require.EqualValues(t, 3, home.UnreadCount)
-	close(calls)
-	var actual []string
-	for call := range calls {
-		actual = append(actual, call)
-	}
-	require.ElementsMatch(t, []string{"token:shopping", "token:notifications"}, actual)
+	require.Equal(t, user, profiles.requested)
+	require.Equal(t, user, access.user)
+	require.Equal(t, "token", access.token)
+	require.Equal(t, "token", sessions.token)
+	require.Equal(t, "token", notifications.token)
+	require.Equal(t, Home{
+		Bootstrap: Bootstrap{
+			UserID:        user,
+			Authenticated: true,
+			Modules:       []string{arbitraryModule, inventoryModule},
+		},
+		Profile:             profiles.profile,
+		UnreadCount:         3,
+		UnavailableSections: []string{},
+	}, home)
 }
 
 func TestHomeRejectsMissingSession(t *testing.T) {
-	user := uuid.New()
-	svc := NewBootstrapService(&fakeSessions{user: user}, &fakeAccess{modules: []string{shoppingModule}})
-	svc.SetProfileReader(homeProfile{id: user})
-	calls := make(chan string, 6)
-	svc.SetHomeReader(homeReader{calls: calls})
+	profiles := &homeProfile{}
+	svc := NewBootstrapService(&fakeSessions{}, &fakeAccess{})
+	svc.SetProfileReader(profiles)
 
 	home, err := svc.GetHome(t.Context(), "")
+
 	require.ErrorIs(t, err, ErrUnauthenticated)
-	require.Empty(t, calls)
+	require.Zero(t, profiles.requested)
 	require.Zero(t, home)
 }
 
-func TestHomeReturnsAvailableSectionsWhenModuleFails(t *testing.T) {
-	user := uuid.New()
+func TestHomeRejectsAccessFailure(t *testing.T) {
+	offline := errors.New("offline")
 	svc := NewBootstrapService(
-		&fakeSessions{user: user},
-		&fakeAccess{modules: []string{inventoryModule, shoppingModule}},
+		&fakeSessions{
+			user: uuid.New(),
+		},
+		&fakeAccess{
+			err: offline,
+		},
 	)
-	svc.SetProfileReader(homeProfile{id: user})
-	svc.SetHomeReader(homeReader{calls: make(chan string, 3), failingModule: inventoryModule, err: ErrUnavailable})
+	profiles := &homeProfile{}
+	svc.SetProfileReader(profiles)
 
 	home, err := svc.GetHome(t.Context(), "token")
 
-	require.NoError(t, err)
-	require.Equal(t, user, home.Profile.UserID)
-	require.Equal(t, []string{inventoryModule}, home.UnavailableSections)
-	require.Len(t, home.Resources, 1)
-	require.Equal(t, shoppingModule, home.Resources[0].Module)
-}
-
-func TestHomeRejectsExpiredSessionDuringAggregation(t *testing.T) {
-	user := uuid.New()
-	svc := NewBootstrapService(&fakeSessions{user: user}, &fakeAccess{modules: []string{shoppingModule}})
-	svc.SetProfileReader(homeProfile{id: user})
-	svc.SetHomeReader(homeReader{calls: make(chan string, 3), failingModule: shoppingModule, err: ErrUnauthenticated})
-
-	home, err := svc.GetHome(t.Context(), "token")
-
-	require.ErrorIs(t, err, ErrUnauthenticated)
+	require.ErrorIs(t, err, offline)
+	require.Zero(t, profiles.requested)
 	require.Zero(t, home)
 }
 
-func TestHomeMarksUnreadCountUnavailable(t *testing.T) {
-	user := uuid.New()
-	svc := NewBootstrapService(&fakeSessions{user: user}, &fakeAccess{modules: []string{shoppingModule}})
-	svc.SetProfileReader(homeProfile{id: user})
-	svc.SetHomeReader(homeReader{calls: make(chan string, 3), failingModule: notificationsSection, err: ErrUnavailable})
+func TestHomeRejectsUnavailableProfile(t *testing.T) {
+	svc := NewBootstrapService(
+		&fakeSessions{
+			user: uuid.New(),
+		},
+		&fakeAccess{},
+	)
+	svc.SetProfileReader(&homeProfile{
+		err: ErrUnavailable,
+	})
 
 	home, err := svc.GetHome(t.Context(), "token")
 
-	require.NoError(t, err)
-	require.Equal(t, []string{notificationsSection}, home.UnavailableSections)
-	require.Len(t, home.Resources, 1)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.Zero(t, home)
+}
+
+func TestHomeRejectsMismatchedProfile(t *testing.T) {
+	svc := NewBootstrapService(
+		&fakeSessions{
+			user: uuid.New(),
+		},
+		&fakeAccess{},
+	)
+	svc.SetProfileReader(&homeProfile{
+		profile: Profile{
+			UserID: uuid.New(),
+		},
+	})
+
+	home, err := svc.GetHome(t.Context(), "token")
+
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.Zero(t, home)
 }
 
 func TestHomeRejectsCancelledRequest(t *testing.T) {
 	user := uuid.New()
-	svc := NewBootstrapService(&fakeSessions{user: user}, &fakeAccess{modules: []string{shoppingModule}})
-	svc.SetProfileReader(homeProfile{id: user})
-	svc.SetHomeReader(homeReader{calls: make(chan string, 3), failingModule: shoppingModule, err: ErrUnavailable})
+	svc := NewBootstrapService(
+		&fakeSessions{
+			user: user,
+		},
+		&fakeAccess{},
+	)
+	svc.SetProfileReader(&homeProfile{
+		profile: Profile{
+			UserID: user,
+		},
+	})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	home, err := svc.GetHome(ctx, "token")
 
 	require.ErrorIs(t, err, context.Canceled)
+	require.Zero(t, home)
+}
+
+func TestHomeMarksNotificationsUnavailable(t *testing.T) {
+	user := uuid.New()
+	svc := NewBootstrapService(
+		&fakeSessions{
+			user: user,
+		},
+		&fakeAccess{},
+	)
+	svc.SetProfileReader(&homeProfile{
+		profile: Profile{
+			UserID: user,
+		},
+	})
+	svc.SetNotificationReader(&fakeNotifications{
+		err: ErrUnavailable,
+	})
+
+	home, err := svc.GetHome(t.Context(), "token")
+
+	require.NoError(t, err)
+	require.Equal(t, user, home.Profile.UserID)
+	require.Equal(t, []string{"notifications"}, home.UnavailableSections)
+	require.Zero(t, home.UnreadCount)
+}
+
+func TestHomeRejectsExpiredSessionDuringNotificationRead(t *testing.T) {
+	user := uuid.New()
+	svc := NewBootstrapService(
+		&fakeSessions{
+			user: user,
+		},
+		&fakeAccess{},
+	)
+	svc.SetProfileReader(&homeProfile{
+		profile: Profile{
+			UserID: user,
+		},
+	})
+	svc.SetNotificationReader(&fakeNotifications{
+		err: ErrUnauthenticated,
+	})
+
+	home, err := svc.GetHome(t.Context(), "token")
+
+	require.ErrorIs(t, err, ErrUnauthenticated)
 	require.Zero(t, home)
 }

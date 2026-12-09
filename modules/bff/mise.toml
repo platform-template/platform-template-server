@@ -56,17 +56,17 @@ depends = ["generate"]
 env = { GOOS = "linux", CGO_ENABLED = "0" }
 run = "go build -v -trimpath -o dist/bff ./cmd"
 
-[tasks."test"]
+[tasks.test]
 run = '''
 #!/usr/bin/env sh
 set -eu
 
 packages=$(go list ./...)
-printf '%s\n' "$packages" | awk '!/\/internal\/bff\/infra\/http\/gateway($|\/)/' | xargs go test
+printf '%s\n' "$packages" | awk '!/\/internal\/integration-tests($|\/)/' | xargs go test
 '''
 
 [tasks."lint"]
 run = "golangci-lint run"
 
 [tasks.integration-tests]
-run = "go test -v -count=1 ./internal/bff/infra/http/gateway"
+run = "go test -v -count=1 ./internal/integration-tests/..."

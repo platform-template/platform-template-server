@@ -40,54 +40,25 @@ paths:
               schema: {$ref: "#/components/schemas/bootstrap"}
         "401": {description: Authentication required}
         "503": {description: Authentication dependencies unavailable}
-  /api/public/v1/navigation:
-    get:
-      operationId: getNavigation
-      security: [{sessionCookie: []}]
-      responses:
-        "200":
-          description: Navigation allowed by global module grants
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items: {type: array, items: {$ref: "#/components/schemas/navigationItem"}}
-        "401": {description: Authentication required}
-        "503": {description: Authentication dependencies unavailable}
 components:
   securitySchemes:
     sessionCookie: {type: apiKey, in: cookie, name: session}
   schemas:
     home:
       type: object
-      required: [bootstrap, profile, navigation, resources, unreadCount, unavailableSections]
+      required: [bootstrap, profile, unreadCount, unavailableSections]
       properties:
         bootstrap: {$ref: "#/components/schemas/bootstrap"}
         profile: {$ref: "#/components/schemas/profile"}
-        navigation: {type: array, items: {$ref: "#/components/schemas/navigationItem"}}
-        resources:
-          description: Preview of up to 20 accessible resources per permitted module
-          type: array
-          items: {$ref: "#/components/schemas/homeResource"}
         unreadCount:
           type: integer
           format: int64
           minimum: 0
           description: Ignore when notifications is listed in unavailableSections
         unavailableSections:
-          description: Sections that could not be loaded; an empty preview is not authoritative for these sections
+          description: Optional core sections that could not be loaded
           type: array
-          items: {type: string, enum: [inventory, recipes, shopping, mealplanner, notifications]}
-    homeResource:
-      type: object
-      required: [module, id, name, role]
-      properties:
-        module: {type: string, enum: [inventory, recipes, shopping, mealplanner]}
-        id: {type: string}
-        name: {type: string}
-        role: {type: string, enum: [owner, editor, viewer]}
+          items: {type: string, enum: [notifications]}
     profile:
       type: object
       required: [userId, firstName, lastName, middleName, login, email]
@@ -106,10 +77,3 @@ components:
         authenticated: {type: boolean}
         modules: {type: array, items: {type: string}}
         superuser: {type: boolean}
-    navigationItem:
-      type: object
-      required: [id, label, path]
-      properties:
-        id: {type: string}
-        label: {type: string}
-        path: {type: string}

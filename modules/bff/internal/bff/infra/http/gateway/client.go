@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"time"
-	"uuid"
 
 	"bff/internal/bff/app"
 
@@ -16,7 +15,6 @@ import (
 )
 
 const (
-	previewLimit     = 20
 	maxResponseBytes = 8 << 20
 )
 
@@ -38,61 +36,6 @@ func NewClient(baseURL string) (*Client, error) {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}, nil
-}
-
-type resource struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
-}
-
-type resourceEndpoint struct {
-	path string
-	key  string
-}
-
-var endpoints = map[string]resourceEndpoint{
-	"inventory":   {path: "/inventory/api/public/v1/inventories", key: "inventories"},
-	"recipes":     {path: "/recipes/api/public/v1/recipes?limit=20", key: "recipes"},
-	"shopping":    {path: "/shopping/api/public/v1/shopping-lists", key: "lists"},
-	"mealplanner": {path: "/mealplanner/api/public/v1/meal-plans", key: "plans"},
-}
-
-func (c *Client) Resources(ctx context.Context, token, module string) ([]app.HomeResource, error) {
-	endpoint, ok := endpoints[module]
-	if !ok {
-		return nil, app.ErrUnavailable
-	}
-	var response map[string][]resource
-	if err := c.get(ctx, token, endpoint.path, &response); err != nil {
-		return nil, err
-	}
-	items, ok := response[endpoint.key]
-	if !ok || items == nil {
-		return nil, app.ErrUnavailable
-	}
-	if len(items) > previewLimit {
-		items = items[:previewLimit]
-	}
-	result := make([]app.HomeResource, 0, len(items))
-	seen := make(map[string]bool, len(items))
-	for _, item := range items {
-		id, err := uuid.Parse(item.ID)
-		if err != nil || id == uuid.Nil() || item.Name == "" {
-			return nil, app.ErrUnavailable
-		}
-		switch item.Role {
-		case "owner", "editor", "viewer":
-		default:
-			return nil, app.ErrUnavailable
-		}
-		if seen[id.String()] {
-			return nil, app.ErrUnavailable
-		}
-		seen[id.String()] = true
-		result = append(result, app.HomeResource{Module: module, ID: id.String(), Name: item.Name, Role: item.Role})
-	}
-	return result, nil
 }
 
 func (c *Client) UnreadCount(ctx context.Context, token string) (int64, error) {

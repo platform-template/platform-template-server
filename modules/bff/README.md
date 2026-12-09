@@ -1,8 +1,13 @@
 # BFF
 
-Read-only HTTP aggregator. Bootstrap and Navigation expose the current user's
-global capabilities, Profile reads Identity, and Home aggregates authorized
-resource previews and unread notification count.
+Read-only facade of the core platform. Bootstrap exposes global module grants
+and the superuser flag, Profile reads Identity, and Home combines these with Notifications unread
+count. Home does not aggregate business resources.
+
+Runtime dependencies: Session, Authz and Identity gRPC; Notifications HTTP
+through Gateway with the user's session cookie and original Request ID context.
+The frontend owns navigation and derives visible sections from Bootstrap.
+BFF does not query business modules.
 
 The module has no runtime database, AMQP consumer, relay, or inbound gRPC API.
 Historical Echo migrations remain as records of old deployments; existing
@@ -10,16 +15,14 @@ databases are not dropped automatically. New installations do not provision a
 BFF database.
 
 Home requires successful authentication, global permissions and profile.
-A failed optional resource/notification section is explicitly listed in
-`unavailableSections`; other successful sections remain available.
-An empty resource preview or zero unread count is not authoritative for an
-unavailable section. An authentication failure during aggregation fails the
-entire request.
+Authentication errors return 401; a required core dependency failure returns
+503. Notifications is optional: if unavailable, Home returns the other core
+data with notifications in unavailableSections. Ignore unreadCount in that case.
 
-Runtime dependencies: Session and Authz/Identity gRPC, Gateway HTTP for business
-read models (using the user's session cookie and original Request ID context).
-`BFF_HTTP_ADDRESS`, `BFF_SESSION_ADDRESS`, `BFF_AUTHZ_ADDRESS`,
-`BFF_IDENTITY_ADDRESS`, `BFF_GATEWAY_URL` configure the service.
+BFF_HTTP_ADDRESS, BFF_SESSION_ADDRESS, BFF_AUTHZ_ADDRESS,
+BFF_IDENTITY_ADDRESS and BFF_GATEWAY_URL configure
+the service.
 
-Unit tests cover aggregation decisions; integration tests exercise the HTTP
-adapter; system E2E exercise the real platform through Gateway.
+Unit tests cover core aggregation; transport integration tests in internal/integration-tests
+exercise the public HTTP contract and Notifications adapter; system E2E exercise
+the real platform through Gateway.

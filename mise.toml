@@ -79,8 +79,8 @@ done
 '''
 
 [tasks.e2e-test]
-description = "Run E2E tests with existing service images"
-run = "go test -p 1 -tags=e2e -v -count=1 ./e2e/..."
+description = "Run user scenarios with existing service images"
+run = "go test -tags=e2e -v -count=1 ./e2e"
 
 [tasks.e2e-lint]
 description = "Check formatting of E2E Go code"

@@ -41,10 +41,14 @@ func (f *fakeAccess) List(
 	return append([]string(nil), f.modules...), f.super, f.err
 }
 
-func TestBootstrapAndNavigation(t *testing.T) {
+func TestBootstrap(t *testing.T) {
 	user := uuid.New()
-	sessions := &fakeSessions{user: user}
-	access := &fakeAccess{modules: []string{shoppingModule, inventoryModule}}
+	sessions := &fakeSessions{
+		user: user,
+	}
+	access := &fakeAccess{
+		modules: []string{shoppingModule, inventoryModule},
+	}
 	service := NewBootstrapService(sessions, access)
 	bootstrap, err := service.GetBootstrap(t.Context(), "session-token")
 	require.NoError(t, err)
@@ -52,29 +56,39 @@ func TestBootstrapAndNavigation(t *testing.T) {
 	require.Equal(t, []string{inventoryModule, shoppingModule}, bootstrap.Modules)
 	require.Equal(t, "session-token", sessions.token)
 	require.Equal(t, "session-token", access.token)
-	items, err := service.GetNavigation(t.Context(), "session-token")
-	require.NoError(t, err)
-	require.Equal(t, []NavigationItem{
-		{ID: inventoryModule, Label: "Инвентари", Path: "/inventory"},
-		{ID: shoppingModule, Label: "Покупки", Path: "/shopping"},
-	}, items)
+	require.Equal(t, user, access.user)
+	require.True(t, bootstrap.Authenticated)
+	require.False(t, bootstrap.Superuser)
 }
 
 func TestBootstrapRejectsMissingOrInvalidSession(t *testing.T) {
-	service := NewBootstrapService(&fakeSessions{err: ErrUnauthenticated}, &fakeAccess{})
+	service := NewBootstrapService(&fakeSessions{
+		err: ErrUnauthenticated,
+	}, &fakeAccess{})
 	_, err := service.GetBootstrap(t.Context(), "")
 	require.ErrorIs(t, err, ErrUnauthenticated)
 	_, err = service.GetBootstrap(t.Context(), "invalid")
 	require.ErrorIs(t, err, ErrUnauthenticated)
-	service = NewBootstrapService(&fakeSessions{user: uuid.New()}, &fakeAccess{err: errors.New("offline")})
+	service = NewBootstrapService(&fakeSessions{
+		user: uuid.New(),
+	}, &fakeAccess{
+		err: errors.New("offline"),
+	})
 	_, err = service.GetBootstrap(t.Context(), "valid")
 	require.Error(t, err)
 }
 
-func TestSuperuserNavigationContainsAllModules(t *testing.T) {
-	service := NewBootstrapService(&fakeSessions{user: uuid.New()}, &fakeAccess{super: true})
-	items, err := service.GetNavigation(t.Context(), "session-token")
+func TestSuperuserBootstrapDoesNotInventModuleGrants(t *testing.T) {
+	service := NewBootstrapService(
+		&fakeSessions{
+			user: uuid.New(),
+		},
+		&fakeAccess{
+			super: true,
+		},
+	)
+	bootstrap, err := service.GetBootstrap(t.Context(), "session-token")
 	require.NoError(t, err)
-	require.Len(t, items, len(moduleNavigation)+1)
-	require.Equal(t, "admin", items[len(items)-1].ID)
+	require.True(t, bootstrap.Superuser)
+	require.Equal(t, []string{}, bootstrap.Modules)
 }

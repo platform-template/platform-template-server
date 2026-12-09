@@ -21,19 +21,6 @@ func (h handler) GetHome(
 		}
 		return publicapi.GetHome503Response{}, nil
 	}
-	navigation := make([]publicapi.NavigationItem, 0, len(home.Navigation))
-	for _, item := range home.Navigation {
-		navigation = append(navigation, publicapi.NavigationItem{Id: item.ID, Label: item.Label, Path: item.Path})
-	}
-	resources := make([]publicapi.HomeResource, 0, len(home.Resources))
-	for _, item := range home.Resources {
-		resources = append(resources, publicapi.HomeResource{
-			Id:     item.ID,
-			Module: publicapi.HomeResourceModule(item.Module),
-			Name:   item.Name,
-			Role:   publicapi.HomeResourceRole(item.Role),
-		})
-	}
 	unavailable := make([]publicapi.HomeUnavailableSections, 0, len(home.UnavailableSections))
 	for _, section := range home.UnavailableSections {
 		unavailable = append(unavailable, publicapi.HomeUnavailableSections(section))
@@ -53,8 +40,6 @@ func (h handler) GetHome(
 			Login:      home.Profile.Login,
 			Email:      home.Profile.Email,
 		},
-		Navigation:          navigation,
-		Resources:           resources,
 		UnreadCount:         home.UnreadCount,
 		UnavailableSections: unavailable,
 	}, nil
