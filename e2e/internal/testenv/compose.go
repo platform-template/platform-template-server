@@ -52,7 +52,10 @@ func (e *Environment) BootstrapSuperuser(ctx context.Context, userID string) err
 	if err != nil {
 		return fmt.Errorf("find authz: %w", err)
 	}
-	code, output, err := container.Exec(ctx, []string{"/authz", "bootstrap-superuser", "--user-id", userID})
+	code, output, err := container.Exec(
+		ctx,
+		[]string{"/authz", "bootstrap-superuser", "--user-id", userID},
+	)
 	if err != nil {
 		return fmt.Errorf("run bootstrap: %w", err)
 	}
@@ -63,33 +66,13 @@ func (e *Environment) BootstrapSuperuser(ctx context.Context, userID string) err
 	return nil
 }
 
-func (e *Environment) StopService(ctx context.Context, name string) error {
-	container, err := e.stack.ServiceContainer(ctx, name)
-	if err != nil {
-		return err
-	}
-	timeout := 3 * time.Second
-	return container.Stop(ctx, &timeout)
-}
-
-func (e *Environment) StartService(ctx context.Context, name string) error {
-	container, err := e.stack.ServiceContainer(ctx, name)
-	if err != nil {
-		return err
-	}
-	return container.Start(ctx)
-}
-
-func (e *Environment) Address(ctx context.Context, name, port string) (string, error) {
+func (e *Environment) gatewayAddress(ctx context.Context) (string, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.closed {
-		return "", fmt.Errorf("resolve %s: environment is closed", name)
+		return "", fmt.Errorf("resolve gateway: environment is closed")
 	}
-	return e.address(ctx, name, port)
-}
-
-func (e *Environment) address(ctx context.Context, name, port string) (string, error) {
+	const name, port = "gateway", "80/tcp"
 	container, err := e.stack.ServiceContainer(ctx, name)
 	if err != nil {
 		return "", fmt.Errorf("find compose service %q: %w", name, err)

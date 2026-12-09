@@ -8,6 +8,6 @@ formatters:
     - golines
   settings:
     golines:
-      max-len: 120
+      max-len: 100
   exclusions:
     generated: lax

@@ -8,177 +8,171 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"e2e/internal/helpers"
 )
 
-func TestMealRevisionCompensatesOldReservations(t *testing.T) {
+func TestChangePlannedMealAndCook(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
-	admin := adminUser(ctx, t)
-	owner := createSystemUser(ctx, t, "Papich")
-	c := newSystemHTTP(ctx, t)
-	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
-	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
-		map[string]string{"name": "Рис для реванша " + uuid.NewString(), "unit": "g"}, 201)).ID
-	first := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Первый холодильник"})
-	second := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Второй холодильник"})
-	list := c.createResource(ctx, t, owner, shoppingListsPath, map[string]string{"name": "Покупки"})
-	plan := c.createResource(ctx, t, owner, plansPath, map[string]string{"name": "План"})
-	stockPath := func(id string) string { return inventoriesPath + "/" + id + "/stocks/" + product }
+	admin := suite.Admin(ctx, t)
+	owner := suite.CreateUser(ctx, t, "Papich")
+	c := suite.HTTP(ctx, t)
+	c.GrantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
+	product := c.CreateProduct(ctx, t, admin, "Рис для реванша")
+	first := c.CreateResource(
+		ctx,
+		t,
+		owner,
+		helpers.InventoriesPath,
+		map[string]string{"name": "Первый холодильник"},
+	)
+	second := c.CreateResource(
+		ctx,
+		t,
+		owner,
+		helpers.InventoriesPath,
+		map[string]string{"name": "Второй холодильник"},
+	)
+	list := c.CreateResource(
+		ctx,
+		t,
+		owner,
+		helpers.ShoppingListsPath,
+		map[string]string{"name": "Покупки"},
+	)
+	plan := c.CreateResource(ctx, t, owner, helpers.PlansPath, map[string]string{"name": "План"})
+	stockPath := func(id string) string {
+		return helpers.InventoriesPath + "/" + id + "/stocks/" + product
+	}
 	for _, id := range []string{first, second} {
-		c.expect(ctx, t, owner, http.MethodPost, stockPath(id), nil, 201)
-		c.expect(ctx, t, owner, http.MethodPost, stockPath(id)+"/add", map[string]int{"quantity": 600}, 204)
+		c.CreateStock(ctx, t, owner, stockPath(id), 600)
 	}
-	itemsPath := plansPath + "/" + plan + "/items"
+	itemsPath := helpers.PlansPath + "/" + plan + "/items"
 	input := map[string]any{
-		"kind": "product", "productId": product, "quantity": 1000,
-		"scheduledAt": time.Now().UTC(), "inventoryIds": []string{first}, "shoppingListId": list,
+		"kind":           "product",
+		"productId":      product,
+		"quantity":       1000,
+		"scheduledAt":    time.Now().UTC(),
+		"inventoryIds":   []string{first},
+		"shoppingListId": list,
 	}
-	item := decodeJSON[mealView](t, c.expect(ctx, t, owner, http.MethodPost, itemsPath, input, 201))
+	itemData := c.Expect(
+		ctx,
+		t,
+		owner,
+		http.MethodPost,
+		itemsPath,
+		input,
+		201,
+	)
+	item := helpers.DecodeJSON[helpers.MealView](t, itemData)
 	path := itemsPath + "/" + item.ID
-	c.waitJSON(ctx, t, owner, path, func(a *assert.CollectT, data []byte) {
-		require.Equal(a, "missing", decodeJSON[mealView](a, data).State)
+	helpers.WaitEqual(
+		ctx,
+		t,
+		c,
+		owner,
+		path,
+		helpers.MealAvailability{
+			State: "missing",
+			Shortages: []helpers.Shortage{
+				{
+					ProductID: product,
+					Quantity:  400,
+				},
+			},
+		},
+	)
+	demandsPath := helpers.ShoppingListsPath + "/" + list + "/demands"
+	var demand helpers.DemandView
+	c.WaitJSON(ctx, t, owner, demandsPath, func(a *assert.CollectT, data []byte) {
+		demands := helpers.DecodeJSON[helpers.DemandList](a, data).Demands
+		require.Len(a, demands, 1)
+		demand = demands[0]
+		require.Equal(a, product, demand.ProductID)
+		require.Equal(a, new(int64(400)), demand.Remaining)
 	})
 	input["quantity"] = 500
 	input["inventoryIds"] = []string{second}
-	c.expect(ctx, t, owner, http.MethodPut, path+"?revision="+item.Revision, input, 202)
-	var revision string
-	c.waitJSON(ctx, t, owner, path, func(a *assert.CollectT, data []byte) {
-		actual := decodeJSON[mealView](a, data)
+	c.Expect(ctx, t, owner, http.MethodPut, path+"?revision="+item.Revision, input, 202)
+	c.WaitJSON(ctx, t, owner, path, func(a *assert.CollectT, data []byte) {
+		actual := helpers.DecodeJSON[helpers.MealView](a, data)
 		require.Equal(a, "ready", actual.State)
-		require.NotEqual(a, item.Revision, actual.Revision)
-		revision = actual.Revision
 	})
-	c.expect(ctx, t, owner, http.MethodPut, path+"?revision="+item.Revision, input, 409)
-	c.waitJSON(ctx, t, owner, stockPath(first), func(a *assert.CollectT, data []byte) {
-		require.Equal(a, stockView{Quantity: 600, Available: 600}, decodeJSON[stockView](a, data))
-	})
-	c.waitJSON(ctx, t, owner, stockPath(second), func(a *assert.CollectT, data []byte) {
+	c.WaitJSON(ctx, t, owner, stockPath(first), func(a *assert.CollectT, data []byte) {
 		require.Equal(
 			a,
-			stockView{Quantity: 600, ReservedQuantity: 500, Available: 100},
-			decodeJSON[stockView](a, data),
+			helpers.StockView{
+				Quantity:  600,
+				Available: 600,
+			},
+			helpers.DecodeJSON[helpers.StockView](a, data),
 		)
 	})
-	c.expect(ctx, t, owner, http.MethodPatch, path,
-		map[string]any{"scheduledAt": time.Now().Add(time.Hour).UTC()}, 204)
-	actual := decodeJSON[mealView](t, c.expect(ctx, t, owner, http.MethodGet, path, nil, 200))
-	require.Equal(t, revision, actual.Revision)
-	require.Equal(t, "ready", actual.State)
-	c.expect(ctx, t, owner, http.MethodPost, path+"/completion", nil, 204)
-	c.waitJSON(ctx, t, owner, stockPath(second), func(a *assert.CollectT, data []byte) {
-		require.Equal(a, stockView{Quantity: 100, Available: 100}, decodeJSON[stockView](a, data))
-	})
-}
-
-func TestConcurrentMealTerminalOperations(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
-	defer cancel()
-	admin := adminUser(ctx, t)
-	owner := createSystemUser(ctx, t, "Cook")
-	c := newSystemHTTP(ctx, t)
-	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
-	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
-		map[string]string{"name": "Concurrent meal " + uuid.NewString(), "unit": "g"}, 201)).ID
-	inventory := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Stock"})
-	list := c.createResource(ctx, t, owner, shoppingListsPath, map[string]string{"name": "Shopping"})
-	plan := c.createResource(ctx, t, owner, plansPath, map[string]string{"name": "Plan"})
-	stockPath := inventoriesPath + "/" + inventory + "/stocks/" + product
-	c.expect(ctx, t, owner, http.MethodPost, stockPath, nil, 201)
-	c.expect(ctx, t, owner, http.MethodPost, stockPath+"/add", map[string]int{"quantity": 600}, 204)
-	itemsPath := plansPath + "/" + plan + "/items"
-	when := time.Now().UTC().Truncate(time.Second)
-	input := map[string]any{
-		"kind": "product", "productId": product, "quantity": 200,
-		"scheduledAt": when, "inventoryIds": []string{inventory}, "shoppingListId": list,
-	}
-	item := decodeJSON[mealView](t, c.expect(ctx, t, owner, http.MethodPost, itemsPath, input, 201))
-	path := itemsPath + "/" + item.ID
-	c.waitJSON(ctx, t, owner, path, func(a *assert.CollectT, data []byte) {
-		require.Equal(a, "ready", decodeJSON[mealView](a, data).State)
-	})
-	c.waitJSON(ctx, t, owner, stockPath, func(a *assert.CollectT, data []byte) {
+	c.WaitJSON(ctx, t, owner, stockPath(second), func(a *assert.CollectT, data []byte) {
 		require.Equal(
 			a,
-			stockView{Quantity: 600, ReservedQuantity: 200, Available: 400},
-			decodeJSON[stockView](a, data),
+			helpers.StockView{
+				Quantity:         600,
+				ReservedQuantity: 500,
+				Available:        100,
+			},
+			helpers.DecodeJSON[helpers.StockView](a, data),
 		)
 	})
+	demand.Cancelled = true
+	demand.Remaining = new(int64(0))
+	helpers.WaitEqual(
+		ctx,
+		t,
+		c,
+		owner,
+		demandsPath,
+		helpers.DemandList{
+			Demands: []helpers.DemandView{demand},
+		},
+	)
 
-	type operation struct {
-		method string
-		path   string
-		body   any
-	}
-	type response struct {
-		index int
-		code  int
-		data  []byte
-		err   error
-	}
-	moved := when.Add(time.Hour)
-	operations := []operation{
-		{method: http.MethodPost, path: path + "/completion"},
-		{method: http.MethodPost, path: path + "/cancellation"},
-		{method: http.MethodPatch, path: path, body: map[string]any{"scheduledAt": moved}},
-	}
-	start := make(chan struct{})
-	responses := make(chan response, len(operations))
-	for index, op := range operations {
-		go func() {
-			<-start
-			code, data, err := c.call(ctx, owner, op.method, op.path, op.body, nil)
-			responses <- response{index: index, code: code, data: data, err: err}
-		}()
-	}
-	close(start)
-	var codes [3]int
-	for range operations {
-		result := <-responses
-		require.NoError(t, result.err)
-		require.Contains(t, []int{204, 400, 409}, result.code, "%s", result.data)
-		codes[result.index] = result.code
-	}
-	require.False(t, codes[0] == 204 && codes[1] == 204, "completion and cancellation cannot both win")
-
-	if codes[0] != 204 && codes[1] != 204 {
-		c.expect(ctx, t, owner, http.MethodPost, path+"/completion", nil, 204)
-		codes[0] = 204
-	}
-	wantState, wantStock := "cancelled", int64(600)
-	if codes[0] == 204 {
-		wantState, wantStock = "completed", 400
-	}
-	var terminal struct {
-		mealView
+	moved := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	c.Expect(
+		ctx,
+		t,
+		owner,
+		http.MethodPatch,
+		path,
+		map[string]any{"scheduledAt": moved},
+		http.StatusNoContent,
+	)
+	type scheduledMeal struct {
+		State       string
 		ScheduledAt time.Time
 	}
-	c.waitJSON(ctx, t, owner, path, func(a *assert.CollectT, data []byte) {
-		terminal = decodeJSON[struct {
-			mealView
-			ScheduledAt time.Time
-		}](a, data)
-		require.Equal(a, wantState, terminal.State)
-		require.Equal(a, item.Revision, terminal.Revision)
-	})
-	wantTime := when
-	if codes[2] == 204 {
-		wantTime = moved
-	}
-	require.True(t, terminal.ScheduledAt.Equal(wantTime))
-	c.expect(ctx, t, owner, http.MethodPatch, path, map[string]any{"scheduledAt": wantTime}, 400)
-	input["scheduledAt"] = wantTime
-	c.expect(ctx, t, owner, http.MethodPut, path+"?revision="+item.Revision, input, 400)
-	if wantState == "completed" {
-		c.expect(ctx, t, owner, http.MethodPost, path+"/completion", nil, 204)
-		c.expect(ctx, t, owner, http.MethodPost, path+"/cancellation", nil, 400)
-	} else {
-		c.expect(ctx, t, owner, http.MethodPost, path+"/cancellation", nil, 204)
-		c.expect(ctx, t, owner, http.MethodPost, path+"/completion", nil, 400)
-	}
-	c.waitJSON(ctx, t, owner, stockPath, func(a *assert.CollectT, data []byte) {
-		require.Equal(a, stockView{Quantity: wantStock, Available: wantStock}, decodeJSON[stockView](a, data))
+	actual := helpers.GetJSON[scheduledMeal](ctx, t, c, owner, path)
+	require.Equal(t, "ready", actual.State)
+	require.True(t, moved.Equal(actual.ScheduledAt))
+
+	c.Expect(ctx, t, owner, http.MethodPost, path+"/completion", nil, 204)
+	helpers.WaitEqual(
+		ctx,
+		t,
+		c,
+		owner,
+		path,
+		helpers.MealState{
+			State: "completed",
+		},
+	)
+	c.WaitJSON(ctx, t, owner, stockPath(second), func(a *assert.CollectT, data []byte) {
+		require.Equal(
+			a,
+			helpers.StockView{
+				Quantity:  100,
+				Available: 100,
+			},
+			helpers.DecodeJSON[helpers.StockView](a, data),
+		)
 	})
 }

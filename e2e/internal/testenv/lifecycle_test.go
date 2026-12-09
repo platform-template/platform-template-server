@@ -15,8 +15,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go/modules/compose"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 func TestPartialStartupFailureCleansResources(t *testing.T) {
@@ -44,7 +42,8 @@ func TestPartialStartupFailureCleansResources(t *testing.T) {
 			}
 		}
 	})
-	config := fmt.Sprintf(`
+	config := fmt.Sprintf(
+		`
 services:
   started:
     image: mysql:8.4
@@ -64,7 +63,9 @@ volumes:
 networks:
   default:
     labels: ["%[1]s"]
-`, label)
+`,
+		label,
+	)
 	path := filepath.Join(t.TempDir(), "compose.yaml")
 	require.NoError(t, os.WriteFile(path, []byte(config), 0o600))
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
@@ -82,7 +83,13 @@ networks:
 	} {
 		output, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput()
 		require.NoError(t, err, string(output))
-		require.Empty(t, strings.TrimSpace(string(output)), "resources remain: %s; startup error: %v", args, startupErr)
+		require.Empty(
+			t,
+			strings.TrimSpace(string(output)),
+			"resources remain: %s; startup error: %v",
+			args,
+			startupErr,
+		)
 	}
 }
 
@@ -104,17 +111,20 @@ services:
 			_ = env.Close()
 		}
 	})
-	conn, err := grpc.NewClient("passthrough:///unused", grpc.WithTransportCredentials(insecure.NewCredentials()))
-	require.NoError(t, err)
-	require.NoError(t, conn.Close())
+	volume := env.project + "-external"
+	output, err := exec.CommandContext(ctx, "docker", "volume", "create",
+		"--label", "com.docker.compose.project="+env.project, volume,
+	).CombinedOutput()
+	require.NoError(t, err, string(output))
+	t.Cleanup(func() { _ = exec.Command("docker", "volume", "rm", volume).Run() })
 
-	env.connections["already-closed"] = conn
 	err = env.Close()
-	require.ErrorContains(t, err, "close already-closed gRPC")
+	require.ErrorContains(t, err, "remove remaining test volumes")
+	require.ErrorContains(t, err, "unexpected volume")
 	require.NotContains(t, err.Error(), "remove compose stack")
 	require.NotContains(t, err.Error(), "close compose client")
 	require.Equal(t, err, env.Close())
-	_, err = env.GRPC(t.Context(), "unused")
+	_, err = env.GatewayAddress(t.Context())
 	require.ErrorContains(t, err, "environment is closed")
 }
 
@@ -164,7 +174,9 @@ func TestRemoveRemainingProjectVolume(t *testing.T) {
 	require.NoError(t, err, string(output))
 	t.Cleanup(func() { _ = exec.Command("docker", "volume", "rm", volume).Run() })
 
-	env := &Environment{project: project}
+	env := &Environment{
+		project: project,
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	require.NoError(t, env.removeProjectVolumes(ctx))
@@ -189,7 +201,9 @@ func TestRemoveProjectVolumesRejectsUnexpectedName(t *testing.T) {
 	).CombinedOutput()
 	require.NoError(t, err, string(output))
 
-	env := &Environment{project: project}
+	env := &Environment{
+		project: project,
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	require.ErrorContains(t, env.removeProjectVolumes(ctx), "unexpected volume")
@@ -223,9 +237,15 @@ services:
 	path := filepath.Join(t.TempDir(), "compose.yaml")
 	require.NoError(t, os.WriteFile(path, []byte(config), 0o600))
 	project := fmt.Sprintf("e2e-log-test-%d", time.Now().UnixNano())
-	stack, err := compose.NewDockerComposeWith(compose.StackIdentifier(project), compose.WithStackFiles(path))
+	stack, err := compose.NewDockerComposeWith(
+		compose.StackIdentifier(project),
+		compose.WithStackFiles(path),
+	)
 	require.NoError(t, err)
-	env := &Environment{stack: stack, project: project}
+	env := &Environment{
+		stack:   stack,
+		project: project,
+	}
 	t.Cleanup(func() { require.NoError(t, env.Close()) })
 
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)

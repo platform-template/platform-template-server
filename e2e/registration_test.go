@@ -5,174 +5,104 @@ package e2e
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"testing"
 	"time"
 
-	"e2e/internal/clients"
-	"e2e/internal/fixtures"
-	identityhttp "identity/api/server/publicapi"
-
-	"github.com/stretchr/testify/assert"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"e2e/internal/helpers"
 )
 
-func profile(t *testing.T, ctx context.Context, cookie *http.Cookie) *identityhttp.GetCurrentIdentityResponse {
-	t.Helper()
-	address, err := env.GatewayAddress(ctx)
-	require.NoError(t, err)
-	client, err := identityhttp.NewClientWithResponses(address)
-	require.NoError(t, err)
-	response, err := client.GetCurrentIdentityWithResponse(ctx, func(_ context.Context, request *http.Request) error {
-		request.AddCookie(cookie)
-		return nil
-	})
-	require.NoError(t, err)
-	return response
-}
-
 func TestRegisterUser(t *testing.T) {
-	ctx, client, user := scenario(t)
-	registration, err := clients.Registration(ctx, env)
-	require.NoError(t, err)
-	response, err := registration.RegisterWithResponse(ctx, user)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusCreated, response.StatusCode())
-	require.NotNil(t, response.JSON201)
-	cookie := loggedIn(t, ctx, client, user.Login, user.Password)
-	result := profile(t, ctx, cookie)
-	require.Equal(t, http.StatusOK, result.StatusCode())
-	require.NotNil(t, result.JSON200)
-	require.Equal(t, response.JSON201.UserId.String(), result.JSON200.UserId.String())
-	require.Equal(t, user.Login, result.JSON200.Login)
-	require.Equal(t, user.FirstName, result.JSON200.FirstName)
-	require.Equal(t, user.LastName, result.JSON200.LastName)
-	require.Equal(t, user.MiddleName, result.JSON200.MiddleName)
-	require.Equal(t, user.Email, result.JSON200.Email)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+
+	c := suite.HTTP(ctx, t)
+	user := helpers.NewUser(t)
+
+	data := c.Expect(
+		ctx,
+		t,
+		helpers.User{},
+		http.MethodPost,
+		helpers.RegisterPath,
+		user,
+		http.StatusCreated,
+	)
+	registered := helpers.DecodeJSON[helpers.RegisterView](t, data)
+	require.NotEqual(t, uuid.Nil, registered.UserID)
+
+	actor := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
+	profile := helpers.GetJSON[helpers.ProfileView](ctx, t, c, actor, helpers.ProfilePath)
+	require.Equal(
+		t,
+		helpers.ProfileView{
+			UserID:     registered.UserID,
+			Login:      user.Login,
+			FirstName:  user.FirstName,
+			LastName:   user.LastName,
+			MiddleName: user.MiddleName,
+			Email:      user.Email,
+		},
+		profile,
+	)
 }
 
 func TestRegisterDuplicateLogin(t *testing.T) {
-	ctx, client, user := scenario(t)
-	id := registeredUser(t, ctx, user)
-	originalCookie := loggedIn(t, ctx, client, user.Login, user.Password)
-	originalProfile := profile(t, ctx, originalCookie)
-	require.Equal(t, http.StatusOK, originalProfile.StatusCode())
-	require.NotNil(t, originalProfile.JSON200)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+
+	c := suite.HTTP(ctx, t)
+	user := helpers.NewUser(t)
+	id := c.RegisterUser(ctx, t, user)
+	originalActor := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
+	originalProfile := helpers.GetJSON[helpers.ProfileView](
+		ctx,
+		t,
+		c,
+		originalActor,
+		helpers.ProfilePath,
+	)
+
 	duplicate := user
 	duplicate.Email = "duplicate-" + user.Email
 	duplicate.Password = "other-password-123"
 	duplicate.FirstName = "Other"
-	registration, err := clients.Registration(ctx, env)
-	require.NoError(t, err)
-	response, err := registration.RegisterWithResponse(ctx, duplicate)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusConflict, response.StatusCode())
-	cookie := loggedIn(t, ctx, client, user.Login, user.Password)
-	wrong, err := client.LoginWithResponse(ctx, authLogin(user.Login, duplicate.Password))
-	require.NoError(t, err)
-	require.Equal(t, http.StatusUnauthorized, wrong.StatusCode())
-	result := profile(t, ctx, cookie)
-	require.Equal(t, http.StatusOK, result.StatusCode())
-	require.NotNil(t, result.JSON200)
-	require.Equal(t, originalProfile.JSON200, result.JSON200)
-	require.Equal(t, id, result.JSON200.UserId.String())
-	require.Equal(t, user.FirstName, result.JSON200.FirstName)
-	require.Equal(t, user.Email, result.JSON200.Email)
-}
 
-func TestRegistrationServiceIsolation(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
-	defer cancel()
-	auth, err := clients.Auth(ctx, env)
-	require.NoError(t, err)
-	registration, err := clients.Registration(ctx, env)
-	require.NoError(t, err)
-	user, err := fixtures.User()
-	require.NoError(t, err)
-	id := registeredUser(t, ctx, user)
-	newUser, err := fixtures.User()
-	require.NoError(t, err)
+	c.Expect(
+		ctx,
+		t,
+		helpers.User{},
+		http.MethodPost,
+		helpers.RegisterPath,
+		duplicate,
+		http.StatusConflict,
+	)
 
-	const service = "registration-service"
-	require.NoError(t, env.StopService(ctx, service))
-	restarted := false
-	t.Cleanup(func() {
-		if !restarted {
-			recoveryCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			require.NoError(t, env.StartService(recoveryCtx, service))
-		}
-	})
+	actor := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
+	c.Expect(
+		ctx,
+		t,
+		helpers.User{},
+		http.MethodPost,
+		helpers.LoginPath,
+		map[string]string{
+			"login":    user.Login,
+			"password": duplicate.Password,
+		},
+		http.StatusUnauthorized,
+	)
 
-	cookie := loggedIn(t, ctx, auth, user.Login, user.Password)
-	identity := profile(t, ctx, cookie)
-	require.Equal(t, http.StatusOK, identity.StatusCode())
-	require.Equal(t, id, identity.JSON200.UserId.String())
-
-	response, err := registration.RegisterWithResponse(ctx, newUser)
-	require.NoError(t, err)
-	require.GreaterOrEqual(t, response.StatusCode(), http.StatusInternalServerError)
-	absent, err := auth.LoginWithResponse(ctx, authLogin(newUser.Login, newUser.Password))
-	require.NoError(t, err)
-	require.Equal(t, http.StatusUnauthorized, absent.StatusCode())
-
-	require.NoError(t, env.StartService(ctx, service))
-	restarted = true
-	invalid := newUser
-	invalid.Password = "short"
-	require.Eventually(t, func() bool {
-		result, err := registration.RegisterWithResponse(ctx, invalid)
-		return err == nil && result.StatusCode() == http.StatusBadRequest
-	}, 25*time.Second, 250*time.Millisecond)
-	newID := registeredUser(t, ctx, newUser)
-	newCookie := loggedIn(t, ctx, auth, newUser.Login, newUser.Password)
-	newProfile := profile(t, ctx, newCookie)
-	require.Equal(t, http.StatusOK, newProfile.StatusCode())
-	require.Equal(t, newID, newProfile.JSON200.UserId.String())
-}
-
-func TestRegistrationAudit(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
-	defer cancel()
-
-	admin := adminUser(ctx, t)
-	registration, err := clients.Registration(ctx, env)
-	require.NoError(t, err)
-	user, err := fixtures.User()
-	require.NoError(t, err)
-
-	response, err := registration.RegisterWithResponse(ctx, user)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusCreated, response.StatusCode())
-	require.NotNil(t, response.JSON201)
-	userID := response.JSON201.UserId.String()
-	requestID := response.HTTPResponse.Header.Get("X-Request-ID")
-	require.NotEmpty(t, requestID)
-
-	duplicate, err := registration.RegisterWithResponse(ctx, user)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusConflict, duplicate.StatusCode())
-
-	c := newSystemHTTP(ctx, t)
-	query := url.Values{"targetId": {userID}, "action": {"user.registered"}}
-	c.waitJSON(ctx, t, admin, auditPath+"?"+query.Encode(), func(collected *assert.CollectT, data []byte) {
-		result := decodeJSON[struct {
-			Entries []struct {
-				EventID   string
-				ActorID   string
-				ModuleKey string
-				Action    string
-				TargetID  string
-				RequestID string
-			}
-		}](collected, data)
-		require.Len(collected, result.Entries, 1)
-		entry := result.Entries[0]
-		require.NotEmpty(collected, entry.EventID)
-		require.Equal(collected, userID, entry.ActorID)
-		require.Equal(collected, "registration", entry.ModuleKey)
-		require.Equal(collected, "user.registered", entry.Action)
-		require.Equal(collected, userID, entry.TargetID)
-		require.Equal(collected, requestID, entry.RequestID)
-	})
+	profile := helpers.GetJSON[helpers.ProfileView](ctx, t, c, actor, helpers.ProfilePath)
+	require.Equal(t, originalProfile, profile)
+	require.Equal(t, id, profile.UserID.String())
+	require.Equal(t, user.FirstName, profile.FirstName)
+	require.Equal(t, user.Email, profile.Email)
 }

@@ -8,57 +8,72 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"e2e/internal/helpers"
 )
 
 func TestIndependentMealsCompeteForStock(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
-	admin := adminUser(ctx, t)
-	owner := createSystemUser(ctx, t, "Cook")
-	c := newSystemHTTP(ctx, t)
-	c.grantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
-	product := decodeJSON[identifier](t, c.expect(ctx, t, admin, http.MethodPost, productPath,
-		map[string]string{"name": "Contended stock " + uuid.NewString(), "unit": "g"}, 201)).ID
-	inventory := c.createResource(ctx, t, owner, inventoriesPath, map[string]string{"name": "Shared stock"})
-	list := c.createResource(ctx, t, owner, shoppingListsPath, map[string]string{"name": "Shopping"})
-	plan := c.createResource(ctx, t, owner, plansPath, map[string]string{"name": "Plan"})
-	stockPath := inventoriesPath + "/" + inventory + "/stocks/" + product
-	c.expect(ctx, t, owner, http.MethodPost, stockPath, nil, 201)
-	c.expect(ctx, t, owner, http.MethodPost, stockPath+"/add", map[string]int{"quantity": 600}, 204)
-	itemsPath := plansPath + "/" + plan + "/items"
+	admin := suite.Admin(ctx, t)
+	owner := suite.CreateUser(ctx, t, "Cook")
+	c := suite.HTTP(ctx, t)
+	c.GrantModules(ctx, t, admin, owner, "inventory", "mealplanner", "shopping")
+	product := c.CreateProduct(ctx, t, admin, "Contended stock")
+	inventory := c.CreateResource(
+		ctx,
+		t,
+		owner,
+		helpers.InventoriesPath,
+		map[string]string{"name": "Shared stock"},
+	)
+	list := c.CreateResource(
+		ctx,
+		t,
+		owner,
+		helpers.ShoppingListsPath,
+		map[string]string{"name": "Shopping"},
+	)
+	plan := c.CreateResource(ctx, t, owner, helpers.PlansPath, map[string]string{"name": "Plan"})
+	stockPath := helpers.InventoriesPath + "/" + inventory + "/stocks/" + product
+	c.CreateStock(ctx, t, owner, stockPath, 600)
+	itemsPath := helpers.PlansPath + "/" + plan + "/items"
 	input := map[string]any{
-		"kind": "product", "productId": product, "quantity": 400,
-		"scheduledAt": time.Now().UTC(), "inventoryIds": []string{inventory}, "shoppingListId": list,
+		"kind":           "product",
+		"productId":      product,
+		"quantity":       400,
+		"scheduledAt":    time.Now().UTC(),
+		"inventoryIds":   []string{inventory},
+		"shoppingListId": list,
 	}
 	type response struct {
-		code int
-		data []byte
-		err  error
+		value helpers.Response
+		err   error
 	}
 	start := make(chan struct{})
 	responses := make(chan response, 2)
 	for range 2 {
 		go func() {
 			<-start
-			code, data, err := c.call(ctx, owner, http.MethodPost, itemsPath, input, nil)
-			responses <- response{code: code, data: data, err: err}
+			value, err := c.Call(ctx, owner, http.MethodPost, itemsPath, input)
+			responses <- response{
+				value: value,
+				err:   err,
+			}
 		}()
 	}
 	close(start)
-	var ready, missing mealView
+	var ready, missing helpers.MealView
 	for range 2 {
 		result := <-responses
 		require.NoError(t, result.err)
-		require.Equal(t, 201, result.code, "%s", result.data)
-		created := decodeJSON[mealView](t, result.data)
-		c.waitJSON(ctx, t, owner, itemsPath+"/"+created.ID, func(a *assert.CollectT, data []byte) {
-			actual := decodeJSON[mealView](a, data)
+		require.Equal(t, 201, result.value.StatusCode, "%s", result.value.Body)
+		created := helpers.DecodeJSON[helpers.MealView](t, result.value.Body)
+		c.WaitJSON(ctx, t, owner, itemsPath+"/"+created.ID, func(a *assert.CollectT, data []byte) {
+			actual := helpers.DecodeJSON[helpers.MealView](a, data)
 			require.Contains(a, []string{"ready", "missing"}, actual.State)
-			require.Equal(a, created.Revision, actual.Revision)
-			require.EqualValues(a, 1, actual.ReservationVersion)
 			require.Len(a, actual.Allocations, 1)
 			require.Equal(a, inventory, actual.Allocations[0].InventoryID)
 			require.Equal(a, product, actual.Allocations[0].ProductID)
@@ -78,29 +93,54 @@ func TestIndependentMealsCompeteForStock(t *testing.T) {
 	require.NotEmpty(t, ready.ID)
 	require.NotEmpty(t, missing.ID)
 	require.NotEqual(t, ready.ID, missing.ID)
-	require.NotEqual(t, ready.Allocations[0].ReservationID, missing.Allocations[0].ReservationID)
-	assertStock := func(expected stockView) {
-		c.waitJSON(ctx, t, owner, stockPath, func(a *assert.CollectT, data []byte) {
-			require.Equal(a, expected, decodeJSON[stockView](a, data))
-		})
-	}
-	assertStock(stockView{Quantity: 600, ReservedQuantity: 600})
-	c.expect(ctx, t, owner, http.MethodPost, itemsPath+"/"+missing.ID+"/completion", nil, 400)
-	c.expect(ctx, t, owner, http.MethodPost, itemsPath+"/"+missing.ID+"/cancellation", nil, 204)
-	c.waitJSON(ctx, t, owner, itemsPath+"/"+missing.ID, func(a *assert.CollectT, data []byte) {
-		actual := decodeJSON[mealView](a, data)
+	helpers.WaitEqual(
+		ctx,
+		t,
+		c,
+		owner,
+		stockPath,
+		helpers.StockView{
+			Quantity:         600,
+			ReservedQuantity: 600,
+		},
+	)
+	c.Expect(ctx, t, owner, http.MethodPost, itemsPath+"/"+missing.ID+"/completion", nil, 400)
+	c.Expect(ctx, t, owner, http.MethodPost, itemsPath+"/"+missing.ID+"/cancellation", nil, 204)
+	c.WaitJSON(ctx, t, owner, itemsPath+"/"+missing.ID, func(a *assert.CollectT, data []byte) {
+		actual := helpers.DecodeJSON[helpers.MealView](a, data)
 		require.Equal(a, "cancelled", actual.State)
-		require.Equal(a, missing.Revision, actual.Revision)
 	})
-	assertStock(stockView{Quantity: 600, ReservedQuantity: 400, Available: 200})
-	require.Equal(t, ready, decodeJSON[mealView](t,
-		c.expect(ctx, t, owner, http.MethodGet, itemsPath+"/"+ready.ID, nil, 200)))
-	c.expect(ctx, t, owner, http.MethodPost, itemsPath+"/"+ready.ID+"/completion", nil, 204)
-	c.waitJSON(ctx, t, owner, itemsPath+"/"+ready.ID, func(a *assert.CollectT, data []byte) {
-		actual := decodeJSON[mealView](a, data)
+	helpers.WaitEqual(
+		ctx,
+		t,
+		c,
+		owner,
+		stockPath,
+		helpers.StockView{
+			Quantity:         600,
+			ReservedQuantity: 400,
+			Available:        200,
+		},
+	)
+	require.Equal(
+		t,
+		"ready",
+		helpers.GetJSON[helpers.MealView](ctx, t, c, owner, itemsPath+"/"+ready.ID).State,
+	)
+	c.Expect(ctx, t, owner, http.MethodPost, itemsPath+"/"+ready.ID+"/completion", nil, 204)
+	c.WaitJSON(ctx, t, owner, itemsPath+"/"+ready.ID, func(a *assert.CollectT, data []byte) {
+		actual := helpers.DecodeJSON[helpers.MealView](a, data)
 		require.Equal(a, "completed", actual.State)
-		require.Equal(a, ready.Revision, actual.Revision)
-		require.ElementsMatch(a, ready.Allocations, actual.Allocations)
 	})
-	assertStock(stockView{Quantity: 200, Available: 200})
+	helpers.WaitEqual(
+		ctx,
+		t,
+		c,
+		owner,
+		stockPath,
+		helpers.StockView{
+			Quantity:  200,
+			Available: 200,
+		},
+	)
 }

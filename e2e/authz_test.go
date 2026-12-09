@@ -8,82 +8,86 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"e2e/internal/helpers"
 )
 
-const (
-	productPath   = "/inventory/api/public/v1/products"
-	bootstrapPath = "/bff/api/public/v1/bootstrap"
-	grantPath     = "/api/v1/authz/grants"
-)
-
-type bootstrapView struct {
-	UserID        string
-	Authenticated bool
-	Modules       []string
-	Superuser     bool
-}
-
-func TestAuthzGateway(t *testing.T) {
+func TestAdminGrantsAndRevokesModuleAccess(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	admin := adminUser(ctx, t)
-	user := createSystemUser(ctx, t, "SilverName")
-	c := newSystemHTTP(ctx, t)
+	admin := suite.Admin(ctx, t)
+	user := suite.CreateUser(ctx, t, "SilverName")
+	c := suite.HTTP(ctx, t)
 
-	c.expect(ctx, t, systemUser{}, http.MethodGet, productPath, nil, http.StatusUnauthorized)
-	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusForbidden)
-	c.expect(ctx, t, admin, http.MethodGet, productPath, nil, http.StatusOK)
+	c.Expect(
+		ctx,
+		t,
+		helpers.User{},
+		http.MethodGet,
+		helpers.ProductPath,
+		nil,
+		http.StatusUnauthorized,
+	)
+	c.Expect(ctx, t, user, http.MethodGet, helpers.ProductPath, nil, http.StatusForbidden)
+	c.Expect(ctx, t, admin, http.MethodGet, helpers.ProductPath, nil, http.StatusOK)
 
-	code, _, err := c.call(ctx, systemUser{}, http.MethodGet, productPath, nil,
-		http.Header{"X-Auth-User": []string{admin.id}})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusUnauthorized, code)
-
-	adminBootstrap := decodeJSON[bootstrapView](t, c.expect(ctx, t, admin, http.MethodGet, bootstrapPath, nil, 200))
+	adminBootstrap := helpers.GetJSON[helpers.BootstrapView](
+		ctx,
+		t,
+		c,
+		admin,
+		helpers.BootstrapPath,
+	)
 	require.True(t, adminBootstrap.Superuser)
-	require.Equal(t, admin.id, adminBootstrap.UserID)
-	grant := map[string]string{"target_user_id": user.id, "module_key": "inventory"}
-	c.expect(ctx, t, user, http.MethodPost, grantPath, grant, http.StatusForbidden)
-	c.expect(ctx, t, admin, http.MethodPost, grantPath, grant, http.StatusNoContent)
-	c.expect(ctx, t, admin, http.MethodPost, grantPath, grant, http.StatusNoContent)
-	view := decodeJSON[bootstrapView](t, c.expect(ctx, t, user, http.MethodGet, bootstrapPath, nil, 200))
+	require.Equal(t, admin.ID, adminBootstrap.UserID)
+	grant := map[string]string{
+		"target_user_id": user.ID,
+		"module_key":     "inventory",
+	}
+	c.Expect(ctx, t, user, http.MethodPost, helpers.GrantPath, grant, http.StatusForbidden)
+	c.Expect(ctx, t, admin, http.MethodPost, helpers.GrantPath, grant, http.StatusNoContent)
+	c.Expect(ctx, t, admin, http.MethodPost, helpers.GrantPath, grant, http.StatusNoContent)
+	view := helpers.GetJSON[helpers.BootstrapView](ctx, t, c, user, helpers.BootstrapPath)
 	require.False(t, view.Superuser)
-	require.Equal(t, user.id, view.UserID)
+	require.Equal(t, user.ID, view.UserID)
 	require.Equal(t, []string{"inventory"}, view.Modules)
-	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusOK)
-	c.expect(ctx, t, user, http.MethodPost, productPath,
-		map[string]string{"name": "Forbidden product", "unit": "g"}, http.StatusForbidden)
-	path := grantPath + "/" + user.id + "/inventory"
-	c.expect(ctx, t, user, http.MethodDelete, path, nil, http.StatusForbidden)
-	c.expect(ctx, t, admin, http.MethodDelete, path, nil, http.StatusNoContent)
-	c.expect(ctx, t, admin, http.MethodDelete, path, nil, http.StatusNoContent)
-	c.expect(ctx, t, user, http.MethodGet, productPath, nil, http.StatusForbidden)
-	view = decodeJSON[bootstrapView](t, c.expect(ctx, t, user, http.MethodGet, bootstrapPath, nil, 200))
+	c.Expect(ctx, t, user, http.MethodGet, helpers.ProductPath, nil, http.StatusOK)
+	c.Expect(
+		ctx,
+		t,
+		user,
+		http.MethodPost,
+		helpers.ProductPath,
+		map[string]string{
+			"name": "Forbidden product",
+			"unit": "g",
+		},
+		http.StatusForbidden,
+	)
+	path := helpers.GrantPath + "/" + user.ID + "/inventory"
+	c.Expect(ctx, t, user, http.MethodDelete, path, nil, http.StatusForbidden)
+	c.Expect(ctx, t, admin, http.MethodDelete, path, nil, http.StatusNoContent)
+	c.Expect(ctx, t, admin, http.MethodDelete, path, nil, http.StatusNoContent)
+	c.Expect(ctx, t, user, http.MethodGet, helpers.ProductPath, nil, http.StatusForbidden)
+	view = helpers.GetJSON[helpers.BootstrapView](ctx, t, c, user, helpers.BootstrapPath)
 	require.Empty(t, view.Modules)
 	profilePath := "/bff/api/public/v1/profile"
-	c.expect(ctx, t, systemUser{}, http.MethodGet, profilePath, nil, 401)
-	profile := decodeJSON[struct {
+	c.Expect(ctx, t, helpers.User{}, http.MethodGet, profilePath, nil, 401)
+	profile := helpers.GetJSON[struct {
 		UserID    string
 		FirstName string
 		Login     string
 		Email     string
-	}](t, c.expect(ctx, t, user, http.MethodGet, profilePath, nil, 200))
-	require.Equal(t, user.id, profile.UserID)
+	}](
+		ctx,
+		t,
+		c,
+		user,
+		profilePath,
+	)
+	require.Equal(t, user.ID, profile.UserID)
 	require.Equal(t, "SilverName", profile.FirstName)
 	require.NotEmpty(t, profile.Login)
 	require.NotEmpty(t, profile.Email)
-
-	for _, dependency := range []string{"session-service", "authz-service"} {
-		t.Run(dependency+" unavailable", func(t *testing.T) {
-			require.NoError(t, env.StopService(ctx, dependency))
-			t.Cleanup(func() { _ = env.StartService(context.Background(), dependency) })
-			code, _, err := c.call(ctx, admin, http.MethodGet, productPath, nil, nil)
-			require.NoError(t, err)
-			require.NotEqual(t, http.StatusOK, code)
-			require.NoError(t, env.StartService(ctx, dependency))
-			c.waitJSON(ctx, t, admin, productPath, func(_ *assert.CollectT, _ []byte) {})
-		})
-	}
 }

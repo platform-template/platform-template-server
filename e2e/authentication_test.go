@@ -3,102 +3,194 @@
 package e2e
 
 import (
+	"context"
 	"net/http"
 	"testing"
-
-	authapi "auth/api/server/publicapi"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"e2e/internal/helpers"
 )
 
 func TestLoginCreatesSession(t *testing.T) {
-	ctx, client, user := scenario(t)
-	id := registeredUser(t, ctx, user)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
 
-	response, err := client.LoginWithResponse(ctx, authapi.LoginRequest{Login: user.Login, Password: user.Password})
+	c := suite.HTTP(ctx, t)
+	user := helpers.NewUser(t)
+	id := c.RegisterUser(ctx, t, user)
+
+	response, err := c.Call(
+		ctx,
+		helpers.User{},
+		http.MethodPost,
+		helpers.LoginPath,
+		map[string]string{
+			"login":    user.Login,
+			"password": user.Password,
+		},
+	)
 	require.NoError(t, err)
-	cookie := loginCookie(t, response)
+	actor := helpers.User{
+		Cookie: helpers.LoginCookie(t, response),
+	}
 
-	result := profile(t, ctx, cookie)
-	require.Equal(t, http.StatusOK, result.StatusCode())
-	require.Equal(t, id, result.JSON200.UserId.String())
+	profile := helpers.GetJSON[helpers.ProfileView](ctx, t, c, actor, helpers.ProfilePath)
+	require.Equal(t, id, profile.UserID.String())
 }
 
 func TestLoginRejectsInvalidCredentials(t *testing.T) {
-	ctx, client, user := scenario(t)
-	registeredUser(t, ctx, user)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
 
-	for _, tc := range []struct{ name, login, password string }{
-		{"unknown login", user.Login + "-absent", user.Password},
-		{"wrong password", user.Login, "wrong-password"},
+	c := suite.HTTP(ctx, t)
+	user := helpers.NewUser(t)
+	c.RegisterUser(ctx, t, user)
+
+	for _, tc := range []struct {
+		name     string
+		login    string
+		password string
+	}{
+		{
+			name:     "unknown login",
+			login:    user.Login + "-absent",
+			password: user.Password,
+		},
+		{
+			name:     "wrong password",
+			login:    user.Login,
+			password: "wrong-password",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			response, err := client.LoginWithResponse(ctx, authapi.LoginRequest{Login: tc.login, Password: tc.password})
+			response, err := c.Call(
+				ctx,
+				helpers.User{},
+				http.MethodPost,
+				helpers.LoginPath,
+				map[string]string{
+					"login":    tc.login,
+					"password": tc.password,
+				},
+			)
 			require.NoError(t, err)
-			require.Equal(t, http.StatusUnauthorized, response.StatusCode())
-			require.Zero(t, len(response.HTTPResponse.Cookies()))
+			require.Equal(t, http.StatusUnauthorized, response.StatusCode)
+			require.Empty(t, response.Cookies)
 		})
 	}
-	cookie := loggedIn(t, ctx, client, user.Login, user.Password)
-	require.Equal(t, http.StatusOK, profile(t, ctx, cookie).StatusCode())
+
+	actor := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
+	c.Expect(ctx, t, actor, http.MethodGet, helpers.ProfilePath, nil, http.StatusOK)
 }
 
 func TestLogoutRevokesSession(t *testing.T) {
-	ctx, client, user := scenario(t)
-	registeredUser(t, ctx, user)
-	cookie := loggedIn(t, ctx, client, user.Login, user.Password)
-	require.Equal(t, http.StatusOK, profile(t, ctx, cookie).StatusCode())
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
 
-	response, err := client.LogoutWithResponse(ctx, withCookie(cookie))
-	require.NoError(t, err)
-	require.Equal(t, http.StatusNoContent, response.StatusCode())
-	require.Equal(t, http.StatusUnauthorized, profile(t, ctx, cookie).StatusCode())
+	c := suite.HTTP(ctx, t)
+	user := helpers.NewUser(t)
+	c.RegisterUser(ctx, t, user)
+	actor := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
+	c.Expect(ctx, t, actor, http.MethodGet, helpers.ProfilePath, nil, http.StatusOK)
+
+	c.Expect(ctx, t, actor, http.MethodPost, helpers.LogoutPath, nil, http.StatusNoContent)
+
+	c.Expect(ctx, t, actor, http.MethodGet, helpers.ProfilePath, nil, http.StatusUnauthorized)
 }
 
 func TestChangePassword(t *testing.T) {
-	ctx, client, user := scenario(t)
-	id := registeredUser(t, ctx, user)
-	current := loggedIn(t, ctx, client, user.Login, user.Password)
-	other := loggedIn(t, ctx, client, user.Login, user.Password)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+
+	c := suite.HTTP(ctx, t)
+	user := helpers.NewUser(t)
+	id := c.RegisterUser(ctx, t, user)
+	current := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
+	other := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
 	const newPassword = "test-password-2"
 
-	response, err := client.ChangePasswordWithResponse(
+	c.Expect(
 		ctx,
-		authapi.ChangePasswordRequest{OldPassword: user.Password, NewPassword: newPassword},
-		withCookie(current),
+		t,
+		current,
+		http.MethodPost,
+		helpers.ChangePasswordPath,
+		map[string]string{
+			"oldPassword": user.Password,
+			"newPassword": newPassword,
+		},
+		http.StatusNoContent,
+	)
+
+	currentProfile := helpers.GetJSON[helpers.ProfileView](ctx, t, c, current, helpers.ProfilePath)
+	require.Equal(t, id, currentProfile.UserID.String())
+	c.Expect(ctx, t, other, http.MethodGet, helpers.ProfilePath, nil, http.StatusUnauthorized)
+
+	c.Expect(
+		ctx,
+		t,
+		helpers.User{},
+		http.MethodPost,
+		helpers.LoginPath,
+		map[string]string{
+			"login":    user.Login,
+			"password": user.Password,
+		},
+		http.StatusUnauthorized,
+	)
+
+	response, err := c.Call(
+		ctx,
+		helpers.User{},
+		http.MethodPost,
+		helpers.LoginPath,
+		map[string]string{
+			"login":    user.Login,
+			"password": newPassword,
+		},
 	)
 	require.NoError(t, err)
-	require.Equal(t, http.StatusNoContent, response.StatusCode())
-
-	currentProfile := profile(t, ctx, current)
-	require.Equal(t, http.StatusOK, currentProfile.StatusCode())
-	require.Equal(t, id, currentProfile.JSON200.UserId.String())
-	require.Equal(t, http.StatusUnauthorized, profile(t, ctx, other).StatusCode())
-	oldLogin, err := client.LoginWithResponse(ctx, authapi.LoginRequest{Login: user.Login, Password: user.Password})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusUnauthorized, oldLogin.StatusCode())
-	newLogin, err := client.LoginWithResponse(ctx, authapi.LoginRequest{Login: user.Login, Password: newPassword})
-	require.NoError(t, err)
-	newCookie := loginCookie(t, newLogin)
-	newProfile := profile(t, ctx, newCookie)
-	require.Equal(t, http.StatusOK, newProfile.StatusCode())
-	require.Equal(t, id, newProfile.JSON200.UserId.String())
+	newActor := helpers.User{
+		Cookie: helpers.LoginCookie(t, response),
+	}
+	newProfile := helpers.GetJSON[helpers.ProfileView](ctx, t, c, newActor, helpers.ProfilePath)
+	require.Equal(t, id, newProfile.UserID.String())
 }
 
 func TestIncorrectCurrentPasswordPreservesSession(t *testing.T) {
-	ctx, client, user := scenario(t)
-	id := registeredUser(t, ctx, user)
-	cookie := loggedIn(t, ctx, client, user.Login, user.Password)
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
 
-	response, err := client.ChangePasswordWithResponse(
+	c := suite.HTTP(ctx, t)
+	user := helpers.NewUser(t)
+	id := c.RegisterUser(ctx, t, user)
+	actor := helpers.User{
+		Cookie: c.Login(ctx, t, user.Login, user.Password),
+	}
+
+	c.Expect(
 		ctx,
-		authapi.ChangePasswordRequest{OldPassword: "wrong-password", NewPassword: "new-password-123"},
-		withCookie(cookie),
+		t,
+		actor,
+		http.MethodPost,
+		helpers.ChangePasswordPath,
+		map[string]string{
+			"oldPassword": "wrong-password",
+			"newPassword": "new-password-123",
+		},
+		http.StatusUnprocessableEntity,
 	)
 
-	require.NoError(t, err)
-	require.Equal(t, http.StatusUnprocessableEntity, response.StatusCode())
-	result := profile(t, ctx, cookie)
-	require.Equal(t, http.StatusOK, result.StatusCode())
-	require.Equal(t, id, result.JSON200.UserId.String())
+	profile := helpers.GetJSON[helpers.ProfileView](ctx, t, c, actor, helpers.ProfilePath)
+	require.Equal(t, id, profile.UserID.String())
 }

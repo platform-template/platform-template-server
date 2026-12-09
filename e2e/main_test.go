@@ -3,36 +3,17 @@
 package e2e
 
 import (
-	"context"
-	"fmt"
 	"os"
 	"testing"
-	"time"
 
-	"e2e/internal/testenv"
+	"e2e/internal/helpers"
 )
 
-var env *testenv.Environment
+var suite *helpers.Suite
 
 func TestMain(m *testing.M) {
-	os.Exit(run(m))
-}
-
-func run(m *testing.M) (result int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-
-	var err error
-	env, err = testenv.Start(ctx, "compose.yaml")
-	cancel()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer func() {
-		if err := env.Close(); err != nil {
-			fmt.Fprintln(os.Stderr, "cleanup:", err)
-			result = 1
-		}
-	}()
-	return m.Run()
+	os.Exit(helpers.Run("compose.yaml", func(s *helpers.Suite) int {
+		suite = s
+		return m.Run()
+	}))
 }

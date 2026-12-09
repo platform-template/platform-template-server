@@ -19,9 +19,12 @@ func (e *Environment) removeProjectVolumes(ctx context.Context) (result error) {
 	}
 	defer func() { result = errors.Join(result, docker.Close()) }()
 
-	volumes, err := docker.VolumeList(ctx, client.VolumeListOptions{
-		Filters: make(client.Filters).Add("label", "com.docker.compose.project="+e.project),
-	})
+	volumes, err := docker.VolumeList(
+		ctx,
+		client.VolumeListOptions{
+			Filters: make(client.Filters).Add("label", "com.docker.compose.project="+e.project),
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -29,7 +32,10 @@ func (e *Environment) removeProjectVolumes(ctx context.Context) (result error) {
 	for _, volume := range volumes.Items {
 		if volume.Labels["com.docker.compose.project"] != e.project ||
 			!strings.HasPrefix(volume.Name, e.project+"_") {
-			errs = append(errs, fmt.Errorf("unexpected volume %q has the test project label", volume.Name))
+			errs = append(
+				errs,
+				fmt.Errorf("unexpected volume %q has the test project label", volume.Name),
+			)
 			continue
 		}
 		retryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)

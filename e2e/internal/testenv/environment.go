@@ -10,17 +10,15 @@ import (
 	"time"
 
 	"github.com/testcontainers/testcontainers-go/modules/compose"
-	"google.golang.org/grpc"
 )
 
 type Environment struct {
 	stack   *compose.DockerCompose
 	project string
 
-	mu          sync.Mutex
-	closed      bool
-	closeErr    error
-	connections map[string]*grpc.ClientConn
+	mu       sync.Mutex
+	closed   bool
+	closeErr error
 }
 
 func Start(ctx context.Context, composeFile string) (_ *Environment, err error) {
@@ -37,9 +35,8 @@ func Start(ctx context.Context, composeFile string) (_ *Environment, err error) 
 		return nil, fmt.Errorf("create compose stack: %w", err)
 	}
 	env := &Environment{
-		stack:       stack,
-		project:     project,
-		connections: make(map[string]*grpc.ClientConn),
+		stack:   stack,
+		project: project,
 	}
 	defer func() {
 		if err != nil {
@@ -62,11 +59,6 @@ func (e *Environment) Close() error {
 	e.closed = true
 
 	var errs []error
-	for name, conn := range e.connections {
-		if err := conn.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("close %s gRPC: %w", name, err))
-		}
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	logCtx, cancelLogs := context.WithTimeout(ctx, 10*time.Second)
@@ -74,7 +66,11 @@ func (e *Environment) Close() error {
 		fmt.Fprintf(os.Stderr, "E2E: could not collect failed container logs: %v\n", err)
 	}
 	cancelLogs()
-	if err := e.stack.Down(ctx, compose.RemoveOrphans(true), compose.RemoveVolumes(true)); err != nil {
+	if err := e.stack.Down(
+		ctx,
+		compose.RemoveOrphans(true),
+		compose.RemoveVolumes(true),
+	); err != nil {
 		errs = append(errs, fmt.Errorf("remove compose stack: %w", err))
 	}
 	if err := e.removeProjectVolumes(ctx); err != nil {

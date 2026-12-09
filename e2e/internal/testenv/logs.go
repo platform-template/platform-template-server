@@ -29,10 +29,13 @@ func (e *Environment) reportFailedContainers(ctx context.Context, out io.Writer)
 	}
 	defer docker.Close()
 
-	containers, err := docker.ContainerList(ctx, client.ContainerListOptions{
-		All:     true,
-		Filters: make(client.Filters).Add("label", "com.docker.compose.project="+e.project),
-	})
+	containers, err := docker.ContainerList(
+		ctx,
+		client.ContainerListOptions{
+			All:     true,
+			Filters: make(client.Filters).Add("label", "com.docker.compose.project="+e.project),
+		},
+	)
 	if err != nil {
 		return fmt.Errorf("list test containers: %w", err)
 	}
@@ -68,16 +71,23 @@ func (e *Environment) reportFailedContainers(ctx context.Context, out io.Writer)
 		service := info.Config.Labels["com.docker.compose.service"]
 		fmt.Fprintf(out, "\n--- E2E container %s (state=%s, exit=%d, unhealthy=%t, oom=%t) ---\n",
 			service, state.Status, state.ExitCode, unhealthy, state.OOMKilled)
-		logs, err := docker.ContainerLogs(ctx, info.ID, client.ContainerLogsOptions{
-			ShowStdout: true,
-			ShowStderr: true,
-			Tail:       "100",
-		})
+		logs, err := docker.ContainerLogs(
+			ctx,
+			info.ID,
+			client.ContainerLogsOptions{
+				ShowStdout: true,
+				ShowStderr: true,
+				Tail:       "100",
+			},
+		)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("read logs for service %q: %w", service, err))
 			continue
 		}
-		limited := &io.LimitedReader{R: logs, N: maxContainerLogBytes + 1}
+		limited := &io.LimitedReader{
+			R: logs,
+			N: maxContainerLogBytes + 1,
+		}
 		var output bytes.Buffer
 		if info.Config.Tty {
 			_, err = io.Copy(&output, limited)
@@ -127,7 +137,12 @@ func secretsFromEnv(env []string) []string {
 		if parsed, err := url.Parse(value); err == nil && parsed.Scheme != "" && parsed.Host != "" {
 			if parsed.User != nil {
 				if password, ok := parsed.User.Password(); ok && password != "" {
-					secrets = append(secrets, password, url.QueryEscape(password), url.PathEscape(password))
+					secrets = append(
+						secrets,
+						password,
+						url.QueryEscape(password),
+						url.PathEscape(password),
+					)
 				}
 			}
 			for name, values := range parsed.Query() {
