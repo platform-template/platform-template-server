@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"uuid"
+
+	"github.com/distributed-programming-2026/lib/requestid"
 )
 
 var (
@@ -44,11 +46,8 @@ func RestoreAuditEntry(data AuditEntryData) (*AuditEntry, error) {
 		data.OccurredAt.IsZero() || data.RecordedAt.IsZero() {
 		return nil, ErrInvalidAuditEntry
 	}
-	if data.RequestID != "" {
-		id, err := uuid.Parse(data.RequestID)
-		if err != nil || id == uuid.Nil() || id.String() != data.RequestID {
-			return nil, ErrInvalidAuditEntry
-		}
+	if data.RequestID != "" && !requestid.Valid(data.RequestID) {
+		return nil, ErrInvalidAuditEntry
 	}
 	if len(data.Metadata) == 0 {
 		data.Metadata = json.RawMessage(`{}`)

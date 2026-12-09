@@ -34,7 +34,7 @@ func testMessage(t *testing.T) *dynamicpb.Message {
 
 func TestRequestIDSurvivesEventSerializationAndRedispatch(t *testing.T) {
 	message := testMessage(t)
-	id := requestid.New()
+	id := "client-42"
 	field := message.Descriptor().Fields().ByName(requestIDField)
 	var envelope sdk.Envelope
 	dispatcher := sdk.DispatcherFunc(func(_ context.Context, item sdk.Envelope) error {

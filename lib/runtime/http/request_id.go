@@ -13,7 +13,7 @@ func withRequestID(next http.Handler) http.Handler {
 			id = requestid.New()
 		}
 
-		ctx := requestid.WithToken(r.Context(), id, singleValue(r.Header, requestid.InternalHeader))
+		ctx := requestid.With(r.Context(), id)
 		w.Header().Set(requestid.Header, id)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

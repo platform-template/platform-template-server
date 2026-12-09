@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -16,6 +17,7 @@ func TestAuditEntryValidation(t *testing.T) {
 		Action:     "user.registered",
 		OccurredAt: time.Now(),
 		Metadata:   json.RawMessage(`{"source":"web"}`),
+		RequestID:  "client-42",
 	}
 	tests := []struct {
 		name   string
@@ -49,6 +51,18 @@ func TestAuditEntryValidation(t *testing.T) {
 			name: "invalid JSON",
 			change: func(data *AuditEntryData) {
 				data.Metadata = []byte(`{`)
+			},
+		},
+		{
+			name: "oversized request ID",
+			change: func(data *AuditEntryData) {
+				data.RequestID = strings.Repeat("x", 256)
+			},
+		},
+		{
+			name: "invalid request ID characters",
+			change: func(data *AuditEntryData) {
+				data.RequestID = "bad\nvalue"
 			},
 		},
 		{

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/requestid"
 	openapitypes "github.com/oapi-codegen/runtime/types"
 
 	publicapi "audit/api/server/publicapi"
@@ -30,7 +31,10 @@ func (h handler) ListAuditEntries(
 	params := req.Params
 	filter := domain.AuditFilter{From: params.From, To: params.To}
 	if params.RequestId != nil {
-		filter.RequestID = params.RequestId.String()
+		if !requestid.Valid(*params.RequestId) {
+			return publicapi.ListAuditEntries400Response{}, nil
+		}
+		filter.RequestID = *params.RequestId
 	}
 	if params.ActorId != nil {
 		actor := uuid.UUID(*params.ActorId)

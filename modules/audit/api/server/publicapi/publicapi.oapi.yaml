@@ -13,9 +13,11 @@ paths:
       parameters:
         - name: requestId
           in: query
+          description: Case-sensitive opaque request identifier.
           schema:
             type: string
-            format: uuid
+            minLength: 1
+            maxLength: 255
         - name: actorId
           in: query
           schema:
@@ -131,6 +133,8 @@ components:
           type: string
         requestId:
           type: string
+          minLength: 1
+          maxLength: 255
         metadata: {}
         occurredAt:
           type: string

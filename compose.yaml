@@ -37,7 +37,6 @@ services:
     image: ${LOCAL_GATEWAY_IMAGE:-distributed-programming-gateway:local}
     platform: linux/amd64
     environment:
-      REQUEST_ID_SIGNING_KEY: ${REQUEST_ID_SIGNING_KEY:-}
       LOCAL_GATEWAY_CONFIG_HASH: ${LOCAL_GATEWAY_CONFIG_HASH:-}
     ports:
       - "${LOCAL_GATEWAY_PORT:-80}:80"

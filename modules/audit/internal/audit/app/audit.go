@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/distributed-programming-2026/lib/requestid"
+
 	"audit/internal/audit/domain"
 	"audit/internal/audit/infra/mysql"
 )
@@ -67,6 +69,7 @@ func (s *Service) GetAuditEntry(ctx context.Context, eventID string) (*domain.Au
 
 func (s *Service) ListAuditEntries(ctx context.Context, filter domain.AuditFilter) ([]*domain.AuditEntry, error) {
 	if filter.Limit < 0 || filter.Limit > 100 || filter.Offset < 0 ||
+		(filter.RequestID != "" && !requestid.Valid(filter.RequestID)) ||
 		(filter.ActorID != nil && *filter.ActorID == uuid.Nil()) ||
 		(filter.From != nil && filter.From.IsZero()) || (filter.To != nil && filter.To.IsZero()) ||
 		(filter.From != nil && filter.To != nil && filter.From.After(*filter.To)) {

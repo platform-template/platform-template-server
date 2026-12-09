@@ -41,7 +41,7 @@ func outgoingRequestID(
 func incomingRequestID(ctx context.Context, req any, _ *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
 	var id string
 	if interceptor, ok := req.(*api.InterceptRequest); ok {
-		id = requestid.SingleHeader(interceptor.GetContext().GetRequest().GetHeaders(), requestid.Header)
+		id = interceptor.GetContext().GetRequestId()
 	} else if md, ok := metadata.FromIncomingContext(ctx); ok {
 		values := md.Get(requestid.MetadataKey)
 		if len(values) == 1 {

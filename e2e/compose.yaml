@@ -365,8 +365,6 @@ services:
 
   gateway:
     image: distributed-programming-gateway:e2e
-    environment:
-      REQUEST_ID_SIGNING_KEY: ${REQUEST_ID_SIGNING_KEY:-}
     ports: ["127.0.0.1::80", "127.0.0.1::15000"]
     healthcheck:
       <<: *healthcheck

@@ -47,7 +47,7 @@ func TestUnaryRequestIDAcrossGRPC(t *testing.T) {
 		}))
 	require.NoError(t, err)
 	defer client.Close()
-	id := requestid.New()
+	id := "client-42"
 	ctx := metadata.NewOutgoingContext(t.Context(), metadata.Pairs(requestid.MetadataKey, requestid.New()))
 	_, err = healthpb.NewHealthClient(client).Check(requestid.With(ctx, id), &healthpb.HealthCheckRequest{})
 	require.NoError(t, err)
@@ -58,10 +58,20 @@ func TestUnaryRequestIDAcrossGRPC(t *testing.T) {
 }
 
 func TestGatewayInterceptorContext(t *testing.T) {
-	id := requestid.New()
-	req := &api.InterceptRequest{Context: &api.ProcessingContext{Request: &api.HttpRequest{
-		Headers: []*api.Header{{Key: requestid.Header, Value: id}},
-	}}}
+	id := "gateway-client-42"
+	req := &api.InterceptRequest{
+		Context: &api.ProcessingContext{
+			RequestId: id,
+			Request: &api.HttpRequest{
+				Headers: []*api.Header{
+					{
+						Key:   requestid.Header,
+						Value: id,
+					},
+				},
+			},
+		},
+	}
 	_, err := incomingRequestID(t.Context(), req, nil, func(ctx context.Context, _ any) (any, error) {
 		require.Equal(t, id, requestid.ID(ctx))
 		return nil, nil

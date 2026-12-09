@@ -102,26 +102,55 @@ func TestClientRejectsInvalidResponses(t *testing.T) {
 	}
 }
 
-func TestClientPreservesRequestContext(t *testing.T) {
-	id := requestid.New()
-	for _, valid := range []bool{true, false} {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			require.Equal(t, "signed-context", r.Header.Get(requestid.ForwardHeader))
-			require.Empty(t, r.Header.Get(requestid.Header))
-			if valid {
-				w.Header().Set(requestid.Header, id)
-			}
-			_, _ = fmt.Fprint(w, `{"count":7}`)
-		}))
-		client, err := gateway.NewClient(server.URL)
-		require.NoError(t, err)
-		count, err := client.UnreadCount(requestid.WithToken(t.Context(), id, "signed-context"), "token")
-		server.Close()
-		if valid {
+func TestClientPreservesRequestID(t *testing.T) {
+	const id = "client-42"
+	for _, tc := range []struct {
+		name       string
+		responseID string
+		status     int
+		want       error
+	}{
+		{
+			name:       "matching ID",
+			responseID: id,
+			status:     http.StatusOK,
+		},
+		{
+			name:   "missing ID",
+			status: http.StatusOK,
+			want:   app.ErrUnavailable,
+		},
+		{
+			name:       "different ID",
+			responseID: "different",
+			status:     http.StatusOK,
+			want:       app.ErrUnavailable,
+		},
+		{
+			name:   "gateway authorization error",
+			status: http.StatusUnauthorized,
+			want:   app.ErrUnauthenticated,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, id, r.Header.Get(requestid.Header))
+				if tc.responseID != "" {
+					w.Header().Set(requestid.Header, tc.responseID)
+				}
+				w.WriteHeader(tc.status)
+				_, _ = fmt.Fprint(w, `{"count":7}`)
+			}))
+			defer server.Close()
+			client, err := gateway.NewClient(server.URL)
 			require.NoError(t, err)
-			require.EqualValues(t, 7, count)
-		} else {
-			require.ErrorIs(t, err, app.ErrUnavailable)
-		}
+			count, err := client.UnreadCount(requestid.With(t.Context(), id), "token")
+			if tc.want == nil {
+				require.NoError(t, err)
+				require.EqualValues(t, 7, count)
+			} else {
+				require.ErrorIs(t, err, tc.want)
+			}
+		})
 	}
 }

@@ -3,6 +3,7 @@ package mysql_tests
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -23,7 +24,7 @@ func TestAuditEventInboxAtomicity(t *testing.T) {
 	service := app.NewService(unit)
 	business := auditevents.NewHandler(service)
 	actor, inventoryID := uuid.New(), uuid.New()
-	id := requestid.New()
+	id := strings.Repeat("A", requestid.MaxLength)
 	envelope, err := event.New(t.Context(), "example", "AuditRecordRequested", &auditcontract.AuditRecordRequested{
 		TargetId:     inventoryID.String(),
 		TargetType:   "object",

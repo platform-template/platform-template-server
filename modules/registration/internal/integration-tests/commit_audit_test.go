@@ -3,6 +3,7 @@ package integration_tests
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -17,7 +18,7 @@ import (
 
 func TestCommittedRegistrationAuditIsAtomic(t *testing.T) {
 	ctx := t.Context()
-	origin := requestid.New()
+	origin := strings.Repeat("R", requestid.MaxLength)
 	userID := uuid.New()
 	journal, leases := newRegistrationJournal(t)
 	lease, err := leases.Begin(requestid.With(ctx, origin), uuid.New(), userID, time.Minute)

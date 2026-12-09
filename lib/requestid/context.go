@@ -2,51 +2,42 @@ package requestid
 
 import (
 	"context"
-
-	"github.com/google/uuid"
+	"crypto/rand"
+	"strings"
 )
 
 const (
 	Header      = "X-Request-ID"
 	MetadataKey = "x-request-id"
-
-	ForwardHeader  = "X-Request-Context"
-	InternalHeader = "X-Internal-Request-Context"
+	MaxLength   = 255
 )
 
 type contextKey struct{}
 
-type requestContext struct {
-	id    string
-	token string
-}
-
 func Valid(id string) bool {
-	parsed, err := uuid.Parse(id)
-	return err == nil && parsed != uuid.Nil && parsed.String() == id
+	if id == "" || len(id) > MaxLength || strings.TrimSpace(id) != id {
+		return false
+	}
+	for i := range len(id) {
+		if id[i] < 0x20 || id[i] > 0x7e {
+			return false
+		}
+	}
+	return true
 }
 
 func With(ctx context.Context, id string) context.Context {
-	return WithToken(ctx, id, "")
-}
-
-func WithToken(ctx context.Context, id, token string) context.Context {
 	if !Valid(id) {
 		return ctx
 	}
-	return context.WithValue(ctx, contextKey{}, requestContext{id: id, token: token})
+	return context.WithValue(ctx, contextKey{}, id)
 }
 
 func ID(ctx context.Context) string {
-	value, _ := ctx.Value(contextKey{}).(requestContext)
-	return value.id
-}
-
-func Token(ctx context.Context) string {
-	value, _ := ctx.Value(contextKey{}).(requestContext)
-	return value.token
+	id, _ := ctx.Value(contextKey{}).(string)
+	return id
 }
 
 func New() string {
-	return uuid.NewString()
+	return rand.Text()
 }

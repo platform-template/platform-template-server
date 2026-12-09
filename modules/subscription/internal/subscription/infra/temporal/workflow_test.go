@@ -44,14 +44,14 @@ func TestSubscriptionWorkflow(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			env := suite.NewTestWorkflowEnvironment()
 			input := app.WorkflowInput{
-				Key: domain.Key{UserID: uuid.New(), ID: uuid.New()}, RequestID: uuid.New().String(),
+				Key: domain.Key{UserID: uuid.New(), ID: uuid.New()}, RequestID: "request-" + uuid.New().String(),
 				Modules: domain.PlanModules(), PaymentTimeout: time.Minute, Term: time.Hour,
 			}
-			payment := app.PaymentDecision{ActorID: uuid.New(), RequestID: uuid.New().String()}
+			payment := app.PaymentDecision{ActorID: uuid.New(), RequestID: "request-" + uuid.New().String()}
 			var states []domain.Status
 			var grantCalls, revokeCalls, notifyCalls int
 			var grantInput, revokeInput app.EntitlementInput
-			cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: uuid.New().String()}
+			cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: "request-" + uuid.New().String()}
 			env.RegisterActivityWithOptions(func(_ context.Context, _ app.CreateInput) (bool, error) {
 				return !tc.existing, nil
 			}, activity.RegisterOptions{Name: createActivity})
@@ -126,7 +126,7 @@ func TestCancellationDuringGrantRetry(t *testing.T) {
 		Term:           time.Hour,
 		Modules:        domain.PlanModules(),
 	}
-	cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: uuid.New().String()}
+	cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: "request-" + uuid.New().String()}
 	var sequence []string
 	var grants int
 	env.RegisterActivityWithOptions(func(context.Context, app.CreateInput) (bool, error) {
@@ -181,7 +181,7 @@ func TestCancellationWaitsForSuccessfulRevoke(t *testing.T) {
 		Term:           time.Hour,
 		Modules:        domain.PlanModules(),
 	}
-	cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: uuid.New().String()}
+	cancellation := app.Cancellation{ActorID: input.Key.UserID, RequestID: "request-" + uuid.New().String()}
 	var sequence []string
 	var revokes []app.EntitlementInput
 	env.RegisterActivityWithOptions(func(context.Context, app.CreateInput) (bool, error) {

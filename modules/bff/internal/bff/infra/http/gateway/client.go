@@ -62,21 +62,23 @@ func (c *Client) get(ctx context.Context, token, path string, result any) error 
 	}
 	req.AddCookie(cookie)
 	req.Header.Set("Accept", "application/json")
-	if token := requestid.Token(ctx); token != "" {
-		req.Header.Set(requestid.ForwardHeader, token)
+	id := requestid.ID(ctx)
+	if id != "" {
+		req.Header.Set(requestid.Header, id)
 	}
 	response, err := c.http.Do(req)
 	if err != nil {
 		return app.ErrUnavailable
 	}
 	defer response.Body.Close()
-	if requestid.Token(ctx) != "" && response.Header.Get(requestid.Header) != requestid.ID(ctx) {
-		return app.ErrUnavailable
-	}
 	if response.StatusCode == http.StatusUnauthorized {
 		return app.ErrUnauthenticated
 	}
 	if response.StatusCode != http.StatusOK {
+		return app.ErrUnavailable
+	}
+
+	if id != "" && response.Header.Get(requestid.Header) != id {
 		return app.ErrUnavailable
 	}
 

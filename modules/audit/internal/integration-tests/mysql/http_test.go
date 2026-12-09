@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -33,6 +34,7 @@ func TestAuditHTTP(t *testing.T) {
 		TargetType:    "account",
 		TargetID:      "account:123",
 		CorrelationID: "request:123",
+		RequestID:     "Client/" + uuid.New().String(),
 		Metadata:      []byte(`{"ok":true}`),
 		OccurredAt:    time.Now(),
 	}
@@ -75,7 +77,7 @@ func TestAuditHTTP(t *testing.T) {
 			require.Equal(t, test.status, statusCode)
 		}
 	}
-	for _, query := range []string{"?actorId=bad", "?from=bad", "?limit=101", "?offset=-1"} {
+	for _, query := range []string{"?requestId=" + strings.Repeat("x", 256), "?requestId=bad%09value", "?actorId=bad", "?from=bad", "?limit=101", "?offset=-1"} {
 		statusCode, _ := request(base+query, actor.String())
 		require.Equal(t, http.StatusBadRequest, statusCode)
 	}
@@ -99,6 +101,16 @@ func TestAuditHTTP(t *testing.T) {
 	require.Equal(t, input.TargetType, entry["targetType"])
 	require.Equal(t, input.TargetID, entry["targetId"])
 	require.Equal(t, input.CorrelationID, entry["correlationId"])
+	require.Equal(t, input.RequestID, entry["requestId"])
+	statusCode, body = request(base+"?requestId="+url.QueryEscape(input.RequestID), actor.String())
+	require.Equal(t, http.StatusOK, statusCode)
+	require.NoError(t, json.Unmarshal(body, &result))
+	require.Len(t, result.Entries, 1)
+	require.Equal(t, input.EventID, result.Entries[0].EventID)
+	statusCode, body = request(base+"?requestId="+url.QueryEscape(strings.ToLower(input.RequestID)), actor.String())
+	require.Equal(t, http.StatusOK, statusCode)
+	require.NoError(t, json.Unmarshal(body, &result))
+	require.Empty(t, result.Entries)
 
 	emptyInput := app.RecordAuditEntryInput{
 		EventID:    "http/" + uuid.New().String(),

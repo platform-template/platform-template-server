@@ -118,7 +118,7 @@ func TestRegistrationJournal(t *testing.T) {
 	})
 
 	t.Run("unfinished transaction survives journal recreation", func(t *testing.T) {
-		id := requestid.New()
+		id := "registration-recovery/client-42"
 		ctx := requestid.With(t.Context(), id)
 
 		transactionID := uuid.New()
