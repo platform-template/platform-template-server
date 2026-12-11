@@ -74,7 +74,8 @@ func authorizeSubscriptions(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/public/v1/subscriptions" ||
 			strings.HasPrefix(r.URL.Path, "/api/public/v1/subscriptions/") ||
-			strings.HasPrefix(r.URL.Path, "/api/public/v1/users/") {
+			strings.HasPrefix(r.URL.Path, "/api/public/v1/users/") ||
+			r.URL.Path == "/api/public/v1/admin/subscription-requests" {
 			actor, status := runtimehttp.GatewayUser(r)
 			if status != 0 {
 				http.Error(w, http.StatusText(status), status)

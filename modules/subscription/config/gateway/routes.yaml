@@ -21,3 +21,14 @@ routes:
       - id: session
       - id: authz
         parameters: {module_key: subscription, superuser: "true"}
+  - pattern: '^/subscription/api/public/v1/admin/subscription-requests$'
+    allowedMethods: [GET]
+    rewrite:
+      old: '^/subscription/(.*)$'
+      new: '/$1'
+    target: subscription-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: subscription, superuser: "true"}

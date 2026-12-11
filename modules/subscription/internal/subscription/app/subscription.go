@@ -48,7 +48,12 @@ func NewSubscriptionService(
 	engine WorkflowEngine,
 	paymentTimeout, term time.Duration,
 ) *SubscriptionService {
-	return &SubscriptionService{store: store, engine: engine, paymentTimeout: paymentTimeout, term: term}
+	return &SubscriptionService{
+		store:          store,
+		engine:         engine,
+		paymentTimeout: paymentTimeout,
+		term:           term,
+	}
 }
 
 func (s *SubscriptionService) Start(ctx context.Context, key domain.Key) error {
@@ -60,8 +65,11 @@ func (s *SubscriptionService) Start(ctx context.Context, key domain.Key) error {
 		return err
 	}
 	return s.engine.Start(ctx, WorkflowInput{
-		Key: key, RequestID: requestid.ID(ctx), PaymentTimeout: s.paymentTimeout,
-		Term: s.term, Modules: domain.PlanModules(),
+		Key:            key,
+		RequestID:      requestid.ID(ctx),
+		PaymentTimeout: s.paymentTimeout,
+		Term:           s.term,
+		Modules:        domain.PlanModules(),
 	})
 }
 
@@ -87,7 +95,11 @@ func (s *SubscriptionService) Decide(ctx context.Context, key domain.Key, actor 
 	if record.Status != domain.PendingPayment {
 		return domain.ErrInvalidTransition
 	}
-	return s.engine.Decide(ctx, key, PaymentDecision{Approved: approved, ActorID: actor, RequestID: requestid.ID(ctx)})
+	return s.engine.Decide(ctx, key, PaymentDecision{
+		Approved:  approved,
+		ActorID:   actor,
+		RequestID: requestid.ID(ctx),
+	})
 }
 
 func (s *Service) FindSubscription(ctx context.Context, key domain.Key) (*domain.Subscription, error) {
@@ -107,13 +119,30 @@ type History struct {
 }
 
 func (s *SubscriptionService) List(ctx context.Context, userID uuid.UUID, limit, offset int) (History, error) {
-	if userID == uuid.Nil() || limit < 1 || limit > 100 || offset < 0 || offset > 2147483647 {
+	return s.list(ctx, userID, limit, offset, false)
+}
+
+func (s *SubscriptionService) ListCurrent(ctx context.Context, userID uuid.UUID, limit, offset int) (History, error) {
+	return s.list(ctx, userID, limit, offset, true)
+}
+
+func (s *SubscriptionService) list(
+	ctx context.Context,
+	userID uuid.UUID,
+	limit, offset int,
+	current bool,
+) (History, error) {
+	if userID == uuid.Nil() || !validPage(limit, offset) {
 		return History{}, domain.ErrInvalidSubscription
 	}
 	var records []domain.Subscription
 	err := s.store.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		var err error
-		records, err = p.Subscription(ctx).List(userID, limit, offset)
+		if current {
+			records, err = p.Subscription(ctx).ListCurrent(userID, limit, offset)
+		} else {
+			records, err = p.Subscription(ctx).List(userID, limit, offset)
+		}
 		return err
 	})
 	return History{
@@ -121,6 +150,23 @@ func (s *SubscriptionService) List(ctx context.Context, userID uuid.UUID, limit,
 		TermSeconds:           int64((s.term-1)/time.Second) + 1,
 		PaymentTimeoutSeconds: int64((s.paymentTimeout-1)/time.Second) + 1,
 	}, err
+}
+
+func validPage(limit, offset int) bool {
+	return limit >= 1 && limit <= 100 && offset >= 0 && offset <= 2147483647
+}
+
+func (s *SubscriptionService) ListPending(ctx context.Context, limit, offset int) ([]domain.Subscription, error) {
+	if !validPage(limit, offset) {
+		return nil, domain.ErrInvalidSubscription
+	}
+	var records []domain.Subscription
+	err := s.store.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		var err error
+		records, err = p.Subscription(ctx).ListPending(limit, offset)
+		return err
+	})
+	return records, err
 }
 
 func (s *SubscriptionService) Cancel(ctx context.Context, key domain.Key) error {
@@ -132,7 +178,10 @@ func (s *SubscriptionService) Cancel(ctx context.Context, key domain.Key) error 
 	case domain.Cancelling, domain.Cancelled:
 		return nil
 	case domain.PendingPayment, domain.Activating, domain.Active:
-		return s.engine.Cancel(ctx, key, Cancellation{ActorID: key.UserID, RequestID: requestid.ID(ctx)})
+		return s.engine.Cancel(ctx, key, Cancellation{
+			ActorID:   key.UserID,
+			RequestID: requestid.ID(ctx),
+		})
 	default:
 		return domain.ErrInvalidTransition
 	}

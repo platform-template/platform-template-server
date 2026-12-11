@@ -106,6 +106,8 @@ type Repository interface {
 	Create(Subscription) (bool, error)
 	Find(Key) (*Subscription, error)
 	List(uuid.UUID, int, int) ([]Subscription, error)
+	ListCurrent(uuid.UUID, int, int) ([]Subscription, error)
+	ListPending(int, int) ([]Subscription, error)
 	Lock(Key) (*Subscription, error)
 	Update(Subscription) error
 }

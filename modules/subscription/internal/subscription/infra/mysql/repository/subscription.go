@@ -21,7 +21,10 @@ type subscriptionRepository struct {
 }
 
 func NewSubscriptionRepository(ctx context.Context, client mysql.ClientContext) domain.Repository {
-	return &subscriptionRepository{ctx: ctx, client: client}
+	return &subscriptionRepository{
+		ctx:    ctx,
+		client: client,
+	}
 }
 
 func (r *subscriptionRepository) Create(s domain.Subscription) (bool, error) {
@@ -53,7 +56,9 @@ func (r *subscriptionRepository) find(key domain.Key, lock bool) (*domain.Subscr
 	if lock {
 		query += " FOR UPDATE"
 	}
-	s := domain.Subscription{Key: key}
+	s := domain.Subscription{
+		Key: key,
+	}
 	var expiresAt, createdAt sql.NullTime
 	var modules []byte
 	err := r.client.QueryRowContext(r.ctx, "subscription.find", query, key.UserID.String(), key.ID.String()).
@@ -89,7 +94,30 @@ WHERE user_id = ? AND id = ?
 }
 
 func (r *subscriptionRepository) List(userID uuid.UUID, limit, offset int) ([]domain.Subscription, error) {
+	return r.list("user_id = ?", limit, offset, userID.String())
+}
+
+func (r *subscriptionRepository) ListCurrent(userID uuid.UUID, limit, offset int) ([]domain.Subscription, error) {
+	return r.list(
+		"user_id = ? AND status IN (?, ?, ?, ?, ?)",
+		limit,
+		offset,
+		userID.String(),
+		domain.PendingPayment,
+		domain.Activating,
+		domain.Active,
+		domain.Compensating,
+		domain.Cancelling,
+	)
+}
+
+func (r *subscriptionRepository) ListPending(limit, offset int) ([]domain.Subscription, error) {
+	return r.list("status = ?", limit, offset, domain.PendingPayment)
+}
+
+func (r *subscriptionRepository) list(condition string, limit, offset int, args ...any) ([]domain.Subscription, error) {
 	var rows []struct {
+		UserID             string        `db:"user_id"`
 		ID                 string        `db:"id"`
 		Status             domain.Status `db:"status"`
 		ExpiresAt          sql.NullTime  `db:"expires_at"`
@@ -97,10 +125,11 @@ func (r *subscriptionRepository) List(userID uuid.UUID, limit, offset int) ([]do
 		NotificationQueued bool          `db:"notification_queued"`
 		Modules            []byte        `db:"modules"`
 	}
-	err := r.client.SelectContext(r.ctx, "subscription.list", &rows, `
-SELECT id, status, expires_at, created_at, notification_queued, modules
-FROM subscriptions WHERE user_id = ?
-ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, userID.String(), limit, offset)
+	args = append(args, limit, offset)
+	query := `SELECT user_id, id, status, expires_at, created_at, notification_queued, modules
+FROM subscriptions WHERE ` + condition + `
+ORDER BY created_at DESC, id DESC, user_id DESC LIMIT ? OFFSET ?`
+	err := r.client.SelectContext(r.ctx, "subscription.list", &rows, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -110,8 +139,15 @@ ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, userID.String(), limit, off
 		if err != nil {
 			return nil, err
 		}
+		userID, err := uuid.Parse(row.UserID)
+		if err != nil {
+			return nil, err
+		}
 		record := domain.Subscription{
-			Key:                domain.Key{UserID: userID, ID: id},
+			Key: domain.Key{
+				UserID: userID,
+				ID:     id,
+			},
 			Status:             row.Status,
 			NotificationQueued: row.NotificationQueued,
 		}
