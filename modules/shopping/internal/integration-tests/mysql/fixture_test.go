@@ -56,7 +56,9 @@ func runTests(m *testing.M) (exitCode int) {
 		return 1
 	}
 	connector := mysql.NewConnector()
-	if err := connector.Open(dsn, mysql.Config{MaxConnections: 10}); err != nil {
+	if err := connector.Open(dsn, mysql.Config{
+		MaxConnections: 10,
+	}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -76,9 +78,18 @@ func runTests(m *testing.M) (exitCode int) {
 		name string
 		all  []migrator.Migration
 	}{
-		{"shopping", migrations.Database(testClient)},
-		{"event-outbox", outbox.Migrations(testClient)},
-		{"event-inbox", inbox.Migrations(testClient)},
+		{
+			"shopping",
+			migrations.Database(testClient),
+		},
+		{
+			"event-outbox",
+			outbox.Migrations(testClient),
+		},
+		{
+			"event-inbox",
+			inbox.Migrations(testClient),
+		},
 	} {
 		if err := runner.Migrate(ctx, migration.name, migration.all...); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -103,6 +114,7 @@ func newFixture(t *testing.T) fixture {
 		"DELETE FROM event_outbox",
 		"DELETE FROM shopping_list_members",
 		"DELETE FROM shopping_purchases",
+		"DELETE FROM shopping_manual_additions",
 		"DELETE FROM shopping_demands",
 		"DELETE FROM shopping_source_states",
 		"DELETE FROM shopping_allocation_results",
@@ -115,7 +127,9 @@ func newFixture(t *testing.T) fixture {
 	dispatcher, _, err := outbox.Decorate(
 		event.DispatcherFunc(func(context.Context, event.Envelope) error { return nil }),
 		uow.NewLockableUnitOfWork(unit),
-		outbox.Config{Transport: "test"},
+		outbox.Config{
+			Transport: "test",
+		},
 	)
 	require.NoError(t, err)
 	service := app.NewService(unit, eventfactory.NewDispatcherFactory("shopping", dispatcher))
@@ -124,7 +138,12 @@ func newFixture(t *testing.T) fixture {
 	app.NewUserCheckingService(service, existingUser{})
 	app.NewInventoryAccessCheckingService(service, allowedInventory{})
 
-	return fixture{client: testClient, unit: unit, dispatcher: dispatcher, service: service}
+	return fixture{
+		client:     testClient,
+		unit:       unit,
+		dispatcher: dispatcher,
+		service:    service,
+	}
 }
 
 func (f fixture) createList(t *testing.T, owner uuid.UUID) uuid.UUID {

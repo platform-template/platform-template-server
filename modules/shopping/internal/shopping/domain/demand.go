@@ -49,7 +49,9 @@ func NewDemand(data DemandData) (*Demand, error) {
 		shortage := data.Required
 		data.AllocationShortage = &shortage
 	}
-	return &Demand{data: data}, nil
+	return &Demand{
+		data: data,
+	}, nil
 }
 func RestoreDemand(data DemandData) (*Demand, error) {
 	if data.Purchased < 0 || data.Pending < 0 || data.Pending > data.Purchased ||
@@ -111,6 +113,17 @@ func (d *Demand) ChangeManualQuantity(quantity int64) error {
 	d.data.Required = quantity
 	return nil
 }
+
+func (d *Demand) AddManualQuantity(quantity int64) error {
+	if d.data.Source != nil {
+		return ErrAutomaticDemand
+	}
+	base := max(d.data.Required, d.data.Purchased)
+	if !ValidQuantity(quantity) || base > MaxQuantity-quantity {
+		return ErrInvalidDemand
+	}
+	return d.ChangeManualQuantity(base + quantity)
+}
 func (d *Demand) CancelSource(source Source) bool {
 	if d.data.Source == nil || *d.data.Source != source || d.data.Cancelled {
 		return false
@@ -143,6 +156,9 @@ func (d *Demand) ApplyPurchase(purchase *Purchase) (bool, error) {
 
 type DemandRepository interface {
 	CreateManual(*Demand) error
+	LockManualByProduct(listID, productID uuid.UUID) (*Demand, error)
+	FindManualAddition(listID, actorID, operationID, productID uuid.UUID, quantity int64) (uuid.UUID, error)
+	RecordManualAddition(listID, actorID, operationID, demandID, productID uuid.UUID, quantity int64) error
 	List(listID uuid.UUID) ([]*Demand, error)
 	Get(listID, demandID uuid.UUID) (*Demand, error)
 	Lock(listID, demandID uuid.UUID) (*Demand, error)

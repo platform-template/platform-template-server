@@ -19,7 +19,10 @@ func authenticatedUser(ctx context.Context) (uuid.UUID, error) {
 	return user, nil
 }
 func listOutput(list *domain.List) publicapi.ShoppingList {
-	return publicapi.ShoppingList{Id: list.ID().String(), Name: list.Name()}
+	return publicapi.ShoppingList{
+		Id:   list.ID().String(),
+		Name: list.Name(),
+	}
 }
 
 func demandOutput(demand *domain.Demand) (publicapi.ShoppingDemand, error) {
@@ -61,9 +64,13 @@ func (h handler) ListLists(
 		output := listOutput(list)
 		role := roles[list.ID()]
 		output.Role = &role
+		completed := list.Completed()
+		output.Completed = &completed
 		result = append(result, output)
 	}
-	return publicapi.ListLists200JSONResponse{Lists: result}, nil
+	return publicapi.ListLists200JSONResponse{
+		Lists: result,
+	}, nil
 }
 
 func (h handler) CreateList(
@@ -150,11 +157,18 @@ func (h handler) CreateManualDemand(
 	if err != nil || productID == uuid.Nil() || !domain.ValidQuantity(req.Body.Quantity) {
 		return publicapi.CreateManualDemand400Response{}, nil
 	}
-	demand, err := h.svc.CreateManualDemand(ctx, owner, listID, productID, req.Body.Quantity)
+	operationID := uuid.New()
+	if req.Body.OperationId != nil {
+		operationID, err = uuid.Parse(*req.Body.OperationId)
+		if err != nil || operationID == uuid.Nil() {
+			return publicapi.CreateManualDemand400Response{}, nil
+		}
+	}
+	demand, err := h.svc.AddManualDemand(ctx, owner, listID, productID, operationID, req.Body.Quantity)
 	if errors.Is(err, domain.ErrListNotFound) {
 		return publicapi.CreateManualDemand404Response{}, nil
 	}
-	if errors.Is(err, domain.ErrInvalidDemand) {
+	if errors.Is(err, domain.ErrInvalidDemand) || errors.Is(err, domain.ErrDemandConflict) {
 		return publicapi.CreateManualDemand400Response{}, nil
 	}
 	if err != nil {
@@ -187,14 +201,24 @@ func (h handler) ListDemands(
 		return nil, err
 	}
 	result := make([]publicapi.ShoppingDemand, 0, len(demands))
+	waiting := make(map[uuid.UUID]struct{})
 	for _, demand := range demands {
 		output, err := demandOutput(demand)
 		if err != nil {
 			return nil, err
 		}
 		result = append(result, output)
+		data := demand.Data()
+		if data.Source != nil && !data.Cancelled &&
+			(data.Pending > 0 || data.AllocationShortage == nil || demand.Remaining() > 0) {
+			waiting[data.Source.MealItemID] = struct{}{}
+		}
 	}
-	return publicapi.ListDemands200JSONResponse{Demands: result}, nil
+	count := len(waiting)
+	return publicapi.ListDemands200JSONResponse{
+		Demands:          result,
+		WaitingMealItems: &count,
+	}, nil
 }
 
 func (h handler) UpdateManualDemand(

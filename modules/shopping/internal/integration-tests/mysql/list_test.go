@@ -231,3 +231,35 @@ func TestShoppingListAccessGRPC(t *testing.T) {
 type existingUser struct{}
 
 func (existingUser) UserExists(context.Context, uuid.UUID) (bool, error) { return true, nil }
+
+func TestShoppingListCompletionFollowsDemandAndReplenishment(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	owner := uuid.New()
+	listID := f.createList(t, owner)
+	product, inventory, operation := uuid.New(), uuid.New(), uuid.New()
+	check := func(completed bool) {
+		lists, err := f.service.ListLists(ctx, owner)
+		require.NoError(t, err)
+		require.Len(t, lists, 1)
+		require.Equal(t, completed, lists[0].Completed())
+	}
+	check(false)
+	demand, err := f.service.CreateManualDemand(ctx, owner, listID, product, 5)
+	require.NoError(t, err)
+	check(false)
+	require.NoError(t, f.service.ConfirmPurchase(ctx, owner, listID, operation, demand.Data().ID, inventory, 5))
+	check(false)
+	require.NoError(t, f.service.ConfirmReplenishment(ctx, domain.Replenishment{
+		OperationID: operation,
+		InventoryID: inventory,
+		ProductID:   product,
+		Quantity:    5,
+	}))
+	check(true)
+	next, err := f.service.CreateManualDemand(ctx, owner, listID, uuid.New(), 2)
+	require.NoError(t, err)
+	check(false)
+	require.NoError(t, f.service.DeleteManualDemand(ctx, owner, listID, next.Data().ID))
+	check(true)
+}

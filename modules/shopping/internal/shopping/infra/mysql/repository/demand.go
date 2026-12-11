@@ -20,7 +20,10 @@ type demandRepository struct {
 }
 
 func NewDemandRepository(ctx context.Context, client mysql.ClientContext) domain.DemandRepository {
-	return &demandRepository{ctx: ctx, client: client}
+	return &demandRepository{
+		ctx:    ctx,
+		client: client,
+	}
 }
 
 func (r *demandRepository) CreateManual(demand *domain.Demand) error {
@@ -39,6 +42,70 @@ func (r *demandRepository) CreateManual(demand *domain.Demand) error {
 	)
 	if err != nil {
 		return fmt.Errorf("create manual demand: %w", err)
+	}
+	return nil
+}
+
+// The caller holds the shopping list lock. Existing legacy duplicates remain intact;
+// prefer an outstanding manual demand and otherwise reuse a completed one.
+func (r *demandRepository) LockManualByProduct(listID, productID uuid.UUID) (*domain.Demand, error) {
+	var rawID []byte
+	err := r.client.QueryRowContext(
+		r.ctx,
+		"demand.lock_manual_by_product",
+		`SELECT id FROM shopping_demands
+		WHERE list_id = ? AND product_id = ? AND meal_plan_id IS NULL AND meal_item_id IS NULL
+			AND revision IS NULL AND NOT cancelled
+		ORDER BY (required > purchased) DESC, id LIMIT 1`,
+		listID[:], productID[:],
+	).Scan(&rawID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lock manual demand: %w", err)
+	}
+	id, err := parseBinaryUUID(rawID)
+	if err != nil {
+		return nil, err
+	}
+	return r.Lock(listID, id)
+}
+
+func (r *demandRepository) FindManualAddition(
+	listID, actorID, operationID, productID uuid.UUID, quantity int64,
+) (uuid.UUID, error) {
+	var rawDemand, rawProduct []byte
+	var savedQuantity int64
+	err := r.client.QueryRowContext(
+		r.ctx, "demand.manual_addition.get",
+		`SELECT demand_id, product_id, quantity FROM shopping_manual_additions
+		WHERE list_id = ? AND actor_id = ? AND operation_id = ?`,
+		listID[:], actorID[:], operationID[:],
+	).Scan(&rawDemand, &rawProduct, &savedQuantity)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil(), nil
+	}
+	if err != nil {
+		return uuid.Nil(), fmt.Errorf("get manual addition: %w", err)
+	}
+	if !bytes.Equal(rawProduct, productID[:]) || savedQuantity != quantity {
+		return uuid.Nil(), domain.ErrDemandConflict
+	}
+	return parseBinaryUUID(rawDemand)
+}
+
+func (r *demandRepository) RecordManualAddition(
+	listID, actorID, operationID, demandID, productID uuid.UUID, quantity int64,
+) error {
+	_, err := r.client.ExecContext(
+		r.ctx, "demand.manual_addition.record",
+		`INSERT INTO shopping_manual_additions (list_id, actor_id, operation_id, demand_id, product_id, quantity)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		listID[:], actorID[:], operationID[:], demandID[:], productID[:], quantity,
+	)
+	if err != nil {
+		return fmt.Errorf("record manual addition: %w", err)
 	}
 	return nil
 }
@@ -113,7 +180,11 @@ func (r *demandRepository) List(listID uuid.UUID) ([]*domain.Demand, error) {
 			if err != nil {
 				return nil, err
 			}
-			data.Source = &domain.Source{MealPlanID: plan, MealItemID: item, Revision: rev}
+			data.Source = &domain.Source{
+				MealPlanID: plan,
+				MealItemID: item,
+				Revision:   rev,
+			}
 		}
 		demand, err := domain.RestoreDemand(data)
 		if err != nil {
@@ -130,17 +201,24 @@ func (r *demandRepository) Lock(listID, demandID uuid.UUID) (*domain.Demand, err
 
 func (r *demandRepository) get(listID, demandID uuid.UUID, lock string) (*domain.Demand, error) {
 	var productID []byte
-	var required, purchased int64
+	var required, purchased, pending int64
 	var allocationShortage *int64
 	var cancelled bool
 	var planID, itemID, revision []byte
+	pendingProjection := "0"
+	if lock == "" {
+		pendingProjection = `COALESCE((SELECT SUM(p.quantity) FROM shopping_purchases p
+			WHERE p.demand_id = shopping_demands.id AND p.confirmed AND NOT p.replenished), 0)`
+	}
+	query := `SELECT product_id,required,purchased,cancelled,meal_plan_id,meal_item_id,revision,allocation_shortage,` +
+		pendingProjection + ` FROM shopping_demands WHERE id = ? AND list_id = ?` + lock
 	err := r.client.QueryRowContext(
 		r.ctx,
 		"demand.get",
-		`SELECT product_id,required,purchased,cancelled,meal_plan_id,meal_item_id,revision,allocation_shortage FROM shopping_demands WHERE id = ? AND list_id = ?`+lock,
+		query,
 		demandID[:],
 		listID[:],
-	).Scan(&productID, &required, &purchased, &cancelled, &planID, &itemID, &revision, &allocationShortage)
+	).Scan(&productID, &required, &purchased, &cancelled, &planID, &itemID, &revision, &allocationShortage, &pending)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -157,6 +235,7 @@ func (r *demandRepository) get(listID, demandID uuid.UUID, lock string) (*domain
 		ProductID:          product,
 		Required:           required,
 		Purchased:          purchased,
+		Pending:            pending,
 		AllocationShortage: allocationShortage,
 		Cancelled:          cancelled,
 	}
@@ -173,7 +252,11 @@ func (r *demandRepository) get(listID, demandID uuid.UUID, lock string) (*domain
 		if err != nil {
 			return nil, err
 		}
-		data.Source = &domain.Source{MealPlanID: plan, MealItemID: item, Revision: rev}
+		data.Source = &domain.Source{
+			MealPlanID: plan,
+			MealItemID: item,
+			Revision:   rev,
+		}
 	}
 	return domain.RestoreDemand(data)
 }

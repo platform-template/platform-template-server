@@ -59,7 +59,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/manualDemandInput'}
       responses:
-        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/shoppingDemand'}}}}
+        '201': {description: Manual demand created or increased; exact operation replay returns current demand, content: {application/json: {schema: {$ref: '#/components/schemas/shoppingDemand'}}}}
         '400': {description: Invalid input}
         '404': {description: List not found}
     get:
@@ -77,6 +77,10 @@ paths:
                   demands:
                     type: array
                     items: {$ref: '#/components/schemas/shoppingDemand'}
+                  waitingMealItems:
+                    type: integer
+                    minimum: 0
+                    description: Distinct active meal-plan source items with outstanding or unknown shortages or pending replenishment.
         '400': {description: Invalid identifier}
         '404': {description: List not found}
         '500': {description: Internal error or stored numeric value outside the safe JSON integer range}
@@ -233,6 +237,7 @@ components:
         id: {type: string}
         name: {type: string}
         role: {type: string, description: "Caller's resource role in list responses."}
+        completed: {type: boolean, description: "Derived completion state in list responses; empty lists remain current."}
     listInput:
       type: object
       required: [name]
@@ -243,6 +248,7 @@ components:
       properties:
         productId: {type: string}
         quantity: {type: integer, format: int64, minimum: 1, maximum: 1000000000}
+        operationId: {type: string, description: Optional UUID for idempotent additive requests scoped to caller and list.}
     manualDemandUpdateInput:
       type: object
       required: [quantity]

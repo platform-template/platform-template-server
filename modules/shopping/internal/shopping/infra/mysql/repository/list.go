@@ -19,7 +19,10 @@ type listRepository struct {
 }
 
 func NewListRepository(ctx context.Context, client mysql.ClientContext) domain.ListRepository {
-	return &listRepository{ctx: ctx, client: client}
+	return &listRepository{
+		ctx:    ctx,
+		client: client,
+	}
 }
 func (r *listRepository) Create(plan *domain.List) error {
 	id := plan.ID()
@@ -65,7 +68,22 @@ func (r *listRepository) ListByIDs(ids []uuid.UUID) ([]*domain.List, error) {
 	rows, err := r.client.QueryContext(
 		r.ctx,
 		"shopping.list.list_accessible",
-		`SELECT id, name FROM shopping_lists WHERE id IN (`+placeholders+`) ORDER BY id`,
+		`SELECT l.id, l.name,
+		    EXISTS (SELECT 1 FROM shopping_demands d WHERE d.list_id = l.id)
+		    AND NOT EXISTS (
+		        SELECT 1 FROM shopping_demands d
+		        WHERE d.list_id = l.id AND (
+		            (NOT d.cancelled AND (
+		                (d.meal_plan_id IS NOT NULL AND (d.allocation_shortage IS NULL OR d.allocation_shortage > 0))
+		                OR (d.meal_plan_id IS NULL AND d.required > d.purchased)
+		            ))
+		            OR EXISTS (
+		                SELECT 1 FROM shopping_purchases p
+		                WHERE p.demand_id = d.id AND p.confirmed AND NOT p.replenished
+		            )
+		        )
+		    ) AS completed
+		 FROM shopping_lists l WHERE l.id IN (`+placeholders+`) ORDER BY l.id`,
 		args...,
 	)
 	if err != nil {
@@ -76,14 +94,15 @@ func (r *listRepository) ListByIDs(ids []uuid.UUID) ([]*domain.List, error) {
 	for rows.Next() {
 		var rawID []byte
 		var name string
-		if err := rows.Scan(&rawID, &name); err != nil {
+		var completed bool
+		if err := rows.Scan(&rawID, &name, &completed); err != nil {
 			return nil, err
 		}
 		id, err := parseBinaryUUID(rawID)
 		if err != nil {
 			return nil, err
 		}
-		plan, err := domain.NewList(id, name)
+		plan, err := domain.RestoreList(id, name, completed)
 		if err != nil {
 			return nil, err
 		}

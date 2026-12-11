@@ -21,6 +21,17 @@ func (s *Service) CreateManualDemand(
 	owner, listID, productID uuid.UUID,
 	quantity int64,
 ) (*domain.Demand, error) {
+	return s.AddManualDemand(ctx, owner, listID, productID, uuid.New(), quantity)
+}
+
+func (s *Service) AddManualDemand(
+	ctx context.Context,
+	owner, listID, productID, operationID uuid.UUID,
+	quantity int64,
+) (*domain.Demand, error) {
+	if productID == uuid.Nil() || operationID == uuid.Nil() || !domain.ValidQuantity(quantity) {
+		return nil, domain.ErrInvalidDemand
+	}
 	if err := s.requireListEditor(ctx, owner, listID); err != nil {
 		return nil, err
 	}
@@ -34,12 +45,7 @@ func (s *Service) CreateManualDemand(
 	if !exists {
 		return nil, domain.ErrInvalidDemand
 	}
-	demand, err := domain.NewDemand(
-		domain.DemandData{ID: uuid.New(), ListID: listID, ProductID: productID, Required: quantity},
-	)
-	if err != nil {
-		return nil, err
-	}
+	var demand *domain.Demand
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		list, err := s.getList(ctx, p, owner, listID, domain.Editor)
 		if err != nil {
@@ -48,15 +54,74 @@ func (s *Service) CreateManualDemand(
 		if list == nil {
 			return domain.ErrListNotFound
 		}
-		if err := p.Demand(ctx).CreateManual(demand); err != nil {
+		repo := p.Demand(ctx)
+		previous, err := repo.FindManualAddition(listID, owner, operationID, productID, quantity)
+		if err != nil {
 			return err
 		}
-		return s.recordDemandAudit(ctx, owner, demand, "shopping_demand.created")
+		if previous != uuid.Nil() {
+			demand, err = repo.Get(listID, previous)
+			return err
+		}
+		var auditAction string
+		demand, auditAction, err = addManualQuantity(repo, listID, productID, quantity)
+		if err != nil {
+			return err
+		}
+		demandID := demand.Data().ID
+		if err := repo.RecordManualAddition(
+			listID, owner, operationID, demandID, productID, quantity,
+		); err != nil {
+			return err
+		}
+		if err := s.recordDemandAudit(ctx, owner, demand, auditAction); err != nil {
+			return err
+		}
+		demand, err = repo.Get(listID, demandID)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create manual demand: %w", err)
 	}
 	return demand, nil
+}
+
+func addManualQuantity(
+	repo domain.DemandRepository, listID, productID uuid.UUID, quantity int64,
+) (*domain.Demand, string, error) {
+	demand, err := repo.LockManualByProduct(listID, productID)
+	if err != nil {
+		return nil, "", err
+	}
+	if demand != nil && demand.Remaining() == 0 {
+		data := demand.Data()
+		if max(data.Required, data.Purchased) > domain.MaxQuantity-quantity {
+			// A completed line can remain in history when its cumulative total no longer fits.
+			demand = nil
+		}
+	}
+	if demand != nil {
+		if err := demand.AddManualQuantity(quantity); err != nil {
+			return nil, "", err
+		}
+		if err := repo.Update(demand); err != nil {
+			return nil, "", err
+		}
+		return demand, "shopping_demand.updated", nil
+	}
+	demand, err = domain.NewDemand(domain.DemandData{
+		ID:        uuid.New(),
+		ListID:    listID,
+		ProductID: productID,
+		Required:  quantity,
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	if err := repo.CreateManual(demand); err != nil {
+		return nil, "", err
+	}
+	return demand, "shopping_demand.created", nil
 }
 
 func (s *Service) ListDemands(ctx context.Context, owner, listID uuid.UUID) ([]*domain.Demand, error) {

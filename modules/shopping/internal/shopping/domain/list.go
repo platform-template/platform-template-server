@@ -12,16 +12,33 @@ var (
 )
 
 type List struct {
-	id   uuid.UUID
-	name string
+	id        uuid.UUID
+	name      string
+	completed bool
 }
 
 func NewList(id uuid.UUID, name string) (*List, error) {
 	if id == uuid.Nil() || strings.TrimSpace(name) == "" {
 		return nil, ErrInvalidList
 	}
-	return &List{id: id, name: name}, nil
+	return &List{
+		id:   id,
+		name: name,
+	}, nil
 }
+func RestoreList(id uuid.UUID, name string, completed bool) (*List, error) {
+	list, err := NewList(id, name)
+	if err != nil {
+		return nil, err
+	}
+	list.completed = completed
+	return list, nil
+}
+
+func (l *List) Completed() bool {
+	return l.completed
+}
+
 func (l *List) ID() uuid.UUID { return l.id }
 func (l *List) Name() string  { return l.name }
 func (l *List) Rename(name string) error {
@@ -34,6 +51,7 @@ func (l *List) Rename(name string) error {
 
 type ListRepository interface {
 	Create(*List) error
+	EnsureWeekly(candidate *List, planID uuid.UUID, weekStart string) (uuid.UUID, error)
 	GetByID(listID uuid.UUID) (*List, error)
 	ListByIDs([]uuid.UUID) ([]*List, error)
 	Update(*List) error
