@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,7 +21,10 @@ type recipeRepository struct {
 }
 
 func NewRecipeRepository(ctx context.Context, client mysql.ClientContext) domain.RecipeRepository {
-	return &recipeRepository{ctx: ctx, client: client}
+	return &recipeRepository{
+		ctx:    ctx,
+		client: client,
+	}
 }
 
 func (r *recipeRepository) Create(recipe *domain.Recipe) error {
@@ -31,9 +35,13 @@ func (r *recipeRepository) Create(recipe *domain.Recipe) error {
 	if err := validateStorage(data); err != nil {
 		return err
 	}
-	_, err := r.client.ExecContext(r.ctx, "recipe.create", `INSERT INTO recipes
-		(id, name, description, instructions, servings, archived) VALUES (?, ?, ?, ?, ?, ?)`,
-		data.ID[:], data.Name, data.Description, data.Instructions, data.Servings, data.Archived)
+	steps, err := encodeSteps(data.Steps)
+	if err != nil {
+		return err
+	}
+	_, err = r.client.ExecContext(r.ctx, "recipe.create", `INSERT INTO recipes
+		(id, name, description, instructions, steps, servings, archived) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		data.ID[:], data.Name, data.Description, data.Instructions, steps, data.Servings, data.Archived)
 	if err != nil {
 		return fmt.Errorf("create recipe: %w", err)
 	}
@@ -48,8 +56,12 @@ func (r *recipeRepository) Update(recipe *domain.Recipe) error {
 	if err := validateStorage(data); err != nil {
 		return err
 	}
+	steps, err := encodeSteps(data.Steps)
+	if err != nil {
+		return err
+	}
 	var archived bool
-	err := r.client.QueryRowContext(r.ctx, "recipe.lock", `SELECT archived FROM recipes WHERE id = ? FOR UPDATE`, data.ID[:]).
+	err = r.client.QueryRowContext(r.ctx, "recipe.lock", `SELECT archived FROM recipes WHERE id = ? FOR UPDATE`, data.ID[:]).
 		Scan(&archived)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ErrRecipeNotFound
@@ -61,8 +73,8 @@ func (r *recipeRepository) Update(recipe *domain.Recipe) error {
 		return domain.ErrRecipeArchived
 	}
 	_, err = r.client.ExecContext(r.ctx, "recipe.update", `UPDATE recipes SET name = ?, description = ?,
-		instructions = ?, servings = ?, archived = ? WHERE id = ?`, data.Name, data.Description,
-		data.Instructions, data.Servings, data.Archived, data.ID[:])
+		instructions = ?, steps = ?, servings = ?, archived = ? WHERE id = ?`, data.Name, data.Description,
+		data.Instructions, steps, data.Servings, data.Archived, data.ID[:])
 	if err != nil {
 		return fmt.Errorf("update recipe: %w", err)
 	}
@@ -91,14 +103,24 @@ func (r *recipeRepository) insertIngredients(data domain.RecipeData) error {
 
 func (r *recipeRepository) GetByID(id uuid.UUID) (*domain.Recipe, error) {
 	var data domain.RecipeData
+	var steps []byte
 	data.ID = id
-	err := r.client.QueryRowContext(r.ctx, "recipe.get", `SELECT name, description, instructions, servings, archived
-		FROM recipes WHERE id = ?`, id[:]).Scan(&data.Name, &data.Description, &data.Instructions, &data.Servings, &data.Archived)
+	err := r.client.QueryRowContext(
+		r.ctx,
+		"recipe.get",
+		`SELECT name, description, instructions, steps, servings, archived FROM recipes WHERE id = ?`,
+		id[:],
+	).Scan(
+		&data.Name, &data.Description, &data.Instructions, &steps, &data.Servings, &data.Archived,
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get recipe: %w", err)
+	}
+	if err := decodeSteps(&data, steps); err != nil {
+		return nil, err
 	}
 	recipes, err := r.restoreAll([]domain.RecipeData{data})
 	if err != nil {
@@ -132,7 +154,7 @@ func (r *recipeRepository) ListByIDs(ids []uuid.UUID, filter domain.RecipeFilter
 		args = append(args, id[:])
 	}
 	args = append(args, "%"+escaped+"%", filter.Limit, filter.Offset)
-	query := `SELECT r.id, r.name, r.description, r.instructions, r.servings, r.archived FROM recipes r
+	query := `SELECT r.id, r.name, r.description, r.instructions, r.steps, r.servings, r.archived FROM recipes r
 		WHERE r.id IN (` + placeholders + `) AND r.archived = FALSE AND r.name COLLATE utf8mb4_0900_ai_ci LIKE ? ESCAPE '!'
 		ORDER BY r.name COLLATE utf8mb4_0900_ai_ci, r.id LIMIT ? OFFSET ?`
 	return r.queryRecipes("recipe.list_accessible", query, args...)
@@ -143,7 +165,7 @@ func (r *recipeRepository) list(filter domain.RecipeFilter, ownerID *uuid.UUID) 
 		return nil, domain.ErrInvalidRecipe
 	}
 	escaped := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(filter.Search)
-	query := `SELECT r.id, r.name, r.description, r.instructions, r.servings, r.archived FROM recipes r`
+	query := `SELECT r.id, r.name, r.description, r.instructions, r.steps, r.servings, r.archived FROM recipes r`
 	args := make([]any, 0, 4)
 	if ownerID != nil {
 		query += ` JOIN recipe_members o ON o.recipe_id = r.id AND o.user_id = ?`
@@ -164,12 +186,14 @@ func (r *recipeRepository) queryRecipes(operation, query string, args ...any) ([
 	var dataList []domain.RecipeData
 	for rows.Next() {
 		var id []byte
+		var steps []byte
 		var data domain.RecipeData
 		if err := rows.Scan(
 			&id,
 			&data.Name,
 			&data.Description,
 			&data.Instructions,
+			&steps,
 			&data.Servings,
 			&data.Archived,
 		); err != nil {
@@ -179,6 +203,9 @@ func (r *recipeRepository) queryRecipes(operation, query string, args ...any) ([
 			return nil, errors.New("invalid recipe ID")
 		}
 		copy(data.ID[:], id)
+		if err := decodeSteps(&data, steps); err != nil {
+			return nil, err
+		}
 		dataList = append(dataList, data)
 	}
 	if err := rows.Err(); err != nil {
@@ -240,6 +267,30 @@ func (r *recipeRepository) restoreAll(dataList []domain.RecipeData) ([]*domain.R
 		recipes = append(recipes, recipe)
 	}
 	return recipes, nil
+}
+
+func encodeSteps(steps []string) (sql.NullString, error) {
+	if steps == nil {
+		return sql.NullString{}, nil
+	}
+	encoded, err := json.Marshal(steps)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("encode preparation steps: %w", err)
+	}
+	return sql.NullString{
+		String: string(encoded),
+		Valid:  true,
+	}, nil
+}
+
+func decodeSteps(data *domain.RecipeData, encoded []byte) error {
+	if encoded == nil {
+		return nil
+	}
+	if err := json.Unmarshal(encoded, &data.Steps); err != nil {
+		return fmt.Errorf("decode preparation steps: %w", err)
+	}
+	return nil
 }
 
 func validateStorage(data domain.RecipeData) error {

@@ -35,11 +35,16 @@ func testRecipeSnapshot(t *testing.T, service *app.Service, owner, stranger, rec
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	client := recipesapi.NewRecipesServiceClient(conn)
-	request := &recipesapi.GetRecipeSnapshotRequest{UserId: owner.String(), RecipeId: recipeID.String(), Servings: 3}
+	request := &recipesapi.GetRecipeSnapshotRequest{
+		UserId:   owner.String(),
+		RecipeId: recipeID.String(),
+		Servings: 3,
+	}
 	snapshot, err := client.GetRecipeSnapshot(t.Context(), request)
 	require.NoError(t, err)
 	require.Equal(t, recipeID.String(), snapshot.GetRecipeId())
 	require.Equal(t, "Каша", snapshot.GetName())
+	require.Equal(t, "Вскипятить воду\n\nДобавить крупу", snapshot.GetInstructions())
 	require.EqualValues(t, 3, snapshot.GetServings())
 	require.Len(t, snapshot.GetIngredients(), 1)
 	require.Equal(t, product.String(), snapshot.GetIngredients()[0].GetProductId())
@@ -56,15 +61,23 @@ func testRecipeSnapshot(t *testing.T, service *app.Service, owner, stranger, rec
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
 	request.Servings = 3
 	revised := domain.RecipeData{
-		Name:        "Другая",
-		Servings:    1,
-		Ingredients: []domain.Ingredient{{ProductID: product, Quantity: 2}},
+		Name:     "Другая",
+		Servings: 1,
+		Ingredients: []domain.Ingredient{
+			{
+				ProductID: product,
+				Quantity:  2,
+			},
+		},
+		Steps: []string{"Разогреть", "Подать"},
 	}
 	require.NoError(t, service.ReviseRecipe(t.Context(), owner, recipeID, revised))
 	require.Equal(t, "Каша", snapshot.GetName())
+	require.Equal(t, "Вскипятить воду\n\nДобавить крупу", snapshot.GetInstructions())
 	require.EqualValues(t, 11, snapshot.GetIngredients()[0].GetQuantity())
 	current, err := client.GetRecipeSnapshot(t.Context(), request)
 	require.NoError(t, err)
 	require.Equal(t, "Другая", current.GetName())
+	require.Equal(t, "Разогреть\n\nПодать", current.GetInstructions())
 	require.EqualValues(t, 6, current.GetIngredients()[0].GetQuantity())
 }

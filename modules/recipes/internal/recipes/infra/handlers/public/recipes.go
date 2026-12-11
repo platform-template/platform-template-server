@@ -24,12 +24,20 @@ func recipeInput(input *publicapi.RecipeInput) (domain.RecipeData, error) {
 		if err != nil || !domain.ValidQuantity(item.Quantity) {
 			return domain.RecipeData{}, domain.ErrInvalidRecipe
 		}
-		ingredients = append(ingredients, domain.Ingredient{ProductID: id, Quantity: item.Quantity})
+		ingredients = append(ingredients, domain.Ingredient{
+			ProductID: id,
+			Quantity:  item.Quantity,
+		})
+	}
+	var steps []string
+	if input.Steps != nil {
+		steps = *input.Steps
 	}
 	return domain.RecipeData{
 		Name:         input.Name,
 		Description:  input.Description,
 		Instructions: input.Instructions,
+		Steps:        steps,
 		Servings:     input.Servings,
 		Ingredients:  ingredients,
 	}, nil
@@ -43,11 +51,13 @@ func recipeOutput(recipe *domain.Recipe) (publicapi.Recipe, error) {
 	if err != nil {
 		return publicapi.Recipe{}, err
 	}
+	steps := recipe.PreparationSteps()
 	return publicapi.Recipe{
 		Id:           data.ID.String(),
 		Name:         data.Name,
 		Description:  data.Description,
 		Instructions: data.Instructions,
+		Steps:        &steps,
 		Servings:     data.Servings,
 		Ingredients:  ingredients,
 	}, nil
@@ -58,7 +68,10 @@ func ingredientsOutput(items []domain.Ingredient) ([]publicapi.Ingredient, error
 		if !jsonnumber.SafeNonnegative(item.Quantity) {
 			return nil, jsonnumber.ErrUnsafeInteger
 		}
-		result = append(result, publicapi.Ingredient{ProductId: item.ProductID.String(), Quantity: item.Quantity})
+		result = append(result, publicapi.Ingredient{
+			ProductId: item.ProductID.String(),
+			Quantity:  item.Quantity,
+		})
 	}
 	return result, nil
 }
@@ -111,7 +124,9 @@ func (h handler) ListRecipes(
 		output.Role = &role
 		result = append(result, output)
 	}
-	return publicapi.ListRecipes200JSONResponse{Recipes: result}, nil
+	return publicapi.ListRecipes200JSONResponse{
+		Recipes: result,
+	}, nil
 }
 
 func (h handler) CreateRecipe(
@@ -256,5 +271,7 @@ func (h handler) ScaleIngredients(
 	if err != nil {
 		return nil, err
 	}
-	return publicapi.ScaleIngredients200JSONResponse{Ingredients: output}, nil
+	return publicapi.ScaleIngredients200JSONResponse{
+		Ingredients: output,
+	}, nil
 }

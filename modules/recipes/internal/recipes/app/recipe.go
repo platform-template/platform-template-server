@@ -50,7 +50,9 @@ func (s *Service) CreateRecipe(ctx context.Context, ownerID uuid.UUID, data doma
 			return errors.New("recipe event dispatcher is not configured")
 		}
 		return s.dispatch(ctx, &recipesevents.RecipeCreated{
-			RecipeId: data.ID.String(), ActorId: ownerID.String(), Name: data.Name,
+			RecipeId: data.ID.String(),
+			ActorId:  ownerID.String(),
+			Name:     data.Name,
 		})
 	})
 	if err != nil {
@@ -153,13 +155,7 @@ func (s *Service) ReviseRecipe(ctx context.Context, ownerID, recipeID uuid.UUID,
 		if current == nil || current.Data().Archived {
 			return domain.ErrRecipeNotFound
 		}
-		if err := current.Revise(
-			data.Name,
-			data.Description,
-			data.Instructions,
-			data.Servings,
-			data.Ingredients,
-		); err != nil {
+		if err := current.ReviseData(data); err != nil {
 			return err
 		}
 		if err := p.Recipe(ctx).Update(current); err != nil {
@@ -169,7 +165,9 @@ func (s *Service) ReviseRecipe(ctx context.Context, ownerID, recipeID uuid.UUID,
 			return errors.New("recipe event dispatcher is not configured")
 		}
 		return s.dispatch(ctx, &recipesevents.RecipeRevised{
-			RecipeId: recipeID.String(), ActorId: ownerID.String(), Name: data.Name,
+			RecipeId: recipeID.String(),
+			ActorId:  ownerID.String(),
+			Name:     data.Name,
 		})
 	})
 	if err != nil {
@@ -203,7 +201,8 @@ func (s *Service) ArchiveRecipe(ctx context.Context, ownerID, recipeID uuid.UUID
 			return errors.New("recipe event dispatcher is not configured")
 		}
 		return s.dispatch(ctx, &recipesevents.RecipeArchived{
-			RecipeId: recipeID.String(), ActorId: ownerID.String(),
+			RecipeId: recipeID.String(),
+			ActorId:  ownerID.String(),
 		})
 	})
 	if err != nil {

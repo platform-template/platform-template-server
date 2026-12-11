@@ -36,7 +36,9 @@ func newRecipeDatabase(
 	dsn, err := container.ConnectionString(ctx, "parseTime=true")
 	require.NoError(t, err)
 	connector := mysql.NewConnector()
-	require.NoError(t, connector.Open(dsn, mysql.Config{MaxConnections: 10}))
+	require.NoError(t, connector.Open(dsn, mysql.Config{
+		MaxConnections: 10,
+	}))
 	t.Cleanup(func() { require.NoError(t, connector.Close()) })
 	client := connector.TransactionalClient()
 	runner, err := migrator.New(client, slog.Default())
@@ -70,9 +72,23 @@ type repositoryRecipeFixture struct {
 func createRepositoryRecipe(t *testing.T, execute recipeTransaction) repositoryRecipeFixture {
 	t.Helper()
 	id, first, second, owner := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	recipe, err := domain.NewRecipe(domain.RecipeData{ID: id, Name: "Греча 100%", Servings: 2,
-		Ingredients: []domain.Ingredient{{ProductID: first, Quantity: 100}, {ProductID: second, Quantity: 20}},
-		Description: "Еда", Instructions: "Варить"})
+	recipe, err := domain.NewRecipe(domain.RecipeData{
+		ID:       id,
+		Name:     "Греча 100%",
+		Servings: 2,
+		Ingredients: []domain.Ingredient{
+			{
+				ProductID: first,
+				Quantity:  100,
+			},
+			{
+				ProductID: second,
+				Quantity:  20,
+			},
+		},
+		Description:  "Еда",
+		Instructions: "Варить",
+	})
 	require.NoError(t, err)
 	require.NoError(
 		t,
@@ -87,7 +103,12 @@ func createRepositoryRecipe(t *testing.T, execute recipeTransaction) repositoryR
 			return p.Grant(c).Create(grant)
 		}),
 	)
-	return repositoryRecipeFixture{recipe: recipe, owner: owner, first: first, second: second}
+	return repositoryRecipeFixture{
+		recipe: recipe,
+		owner:  owner,
+		first:  first,
+		second: second,
+	}
 }
 
 func TestRecipeRepositoryRoundTripAndIngredientReplacement(t *testing.T) {
@@ -105,7 +126,12 @@ func TestRecipeRepositoryRoundTripAndIngredientReplacement(t *testing.T) {
 	require.Equal(t, recipe.Data(), snapshot.Data())
 	require.NoError(
 		t,
-		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{{ProductID: first, Quantity: 60}}),
+		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{
+			{
+				ProductID: first,
+				Quantity:  60,
+			},
+		}),
 	)
 	require.NoError(
 		t,
@@ -130,7 +156,12 @@ func TestRecipeRepositoryRollback(t *testing.T) {
 	id := recipe.Data().ID
 	require.NoError(
 		t,
-		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{{ProductID: first, Quantity: 60}}),
+		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{
+			{
+				ProductID: first,
+				Quantity:  60,
+			},
+		}),
 	)
 	require.NoError(
 		t,
@@ -145,7 +176,12 @@ func TestRecipeRepositoryRollback(t *testing.T) {
 			"",
 			"",
 			1,
-			[]domain.Ingredient{{ProductID: second, Quantity: 1}},
+			[]domain.Ingredient{
+				{
+					ProductID: second,
+					Quantity:  1,
+				},
+			},
 		); err != nil {
 			return err
 		}
@@ -168,13 +204,20 @@ func TestRecipeRepositorySearchAndOwnerFiltering(t *testing.T) {
 	execute := recipeTransactions(ctx, unit)
 	owner := createRepositoryRecipe(t, execute).owner
 	require.NoError(t, execute(func(c context.Context, p *recipesmysql.RepositoryProvider) error {
-		found, err := p.Recipe(c).List(domain.RecipeFilter{Search: "ГРЕЧ", Limit: 10})
+		found, err := p.Recipe(c).List(domain.RecipeFilter{
+			Search: "ГРЕЧ",
+			Limit:  10,
+		})
 		require.NoError(t, err)
 		require.Len(t, found, 1)
-		owned, err := p.Recipe(c).ListByMember(owner, domain.RecipeFilter{Limit: 1})
+		owned, err := p.Recipe(c).ListByMember(owner, domain.RecipeFilter{
+			Limit: 1,
+		})
 		require.NoError(t, err)
 		require.Len(t, owned, 1)
-		foreign, err := p.Recipe(c).ListByMember(uuid.New(), domain.RecipeFilter{Limit: 1})
+		foreign, err := p.Recipe(c).ListByMember(uuid.New(), domain.RecipeFilter{
+			Limit: 1,
+		})
 		require.NoError(t, err)
 		require.Empty(t, foreign)
 		return nil
@@ -188,7 +231,12 @@ func TestAccessibleRecipePageLoadsOnlyItsOwnIngredients(t *testing.T) {
 	recipe, first, second := fixture.recipe, fixture.first, fixture.second
 	require.NoError(
 		t,
-		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{{ProductID: first, Quantity: 60}}),
+		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{
+			{
+				ProductID: first,
+				Quantity:  60,
+			},
+		}),
 	)
 	require.NoError(
 		t,
@@ -197,10 +245,15 @@ func TestAccessibleRecipePageLoadsOnlyItsOwnIngredients(t *testing.T) {
 		),
 	)
 	other, err := domain.NewRecipe(domain.RecipeData{
-		ID:          uuid.New(),
-		Name:        "Яичница",
-		Servings:    1,
-		Ingredients: []domain.Ingredient{{ProductID: second, Quantity: 9}},
+		ID:       uuid.New(),
+		Name:     "Яичница",
+		Servings: 1,
+		Ingredients: []domain.Ingredient{
+			{
+				ProductID: second,
+				Quantity:  9,
+			},
+		},
 	})
 	require.NoError(t, err)
 	require.NoError(t, execute(func(c context.Context, p *recipesmysql.RepositoryProvider) error {
@@ -209,16 +262,23 @@ func TestAccessibleRecipePageLoadsOnlyItsOwnIngredients(t *testing.T) {
 	require.NoError(t, execute(func(c context.Context, p *recipesmysql.RepositoryProvider) error {
 		repo := p.Recipe(c)
 		ids := []uuid.UUID{other.Data().ID, recipe.Data().ID}
-		page, err := repo.ListByIDs(ids, domain.RecipeFilter{Limit: 2})
+		page, err := repo.ListByIDs(ids, domain.RecipeFilter{
+			Limit: 2,
+		})
 		require.NoError(t, err)
 		require.Len(t, page, 2)
 		require.Equal(t, recipe.Data(), page[0].Data())
 		require.Equal(t, other.Data(), page[1].Data())
-		page, err = repo.ListByIDs(ids, domain.RecipeFilter{Limit: 1, Offset: 1})
+		page, err = repo.ListByIDs(ids, domain.RecipeFilter{
+			Limit:  1,
+			Offset: 1,
+		})
 		require.NoError(t, err)
 		require.Len(t, page, 1)
 		require.Equal(t, other.Data(), page[0].Data())
-		page, err = repo.ListByIDs([]uuid.UUID{other.Data().ID}, domain.RecipeFilter{Limit: 2})
+		page, err = repo.ListByIDs([]uuid.UUID{other.Data().ID}, domain.RecipeFilter{
+			Limit: 2,
+		})
 		require.NoError(t, err)
 		require.Len(t, page, 1)
 		require.Equal(t, other.Data(), page[0].Data())
@@ -237,7 +297,12 @@ func TestArchivedRecipeCannotBeUpdatedOrListed(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(
 		t,
-		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{{ProductID: first, Quantity: 60}}),
+		recipe.Revise("Греча по-новому", "", "Смешать", 3, []domain.Ingredient{
+			{
+				ProductID: first,
+				Quantity:  60,
+			},
+		}),
 	)
 	require.NoError(
 		t,
@@ -256,7 +321,9 @@ func TestArchivedRecipeCannotBeUpdatedOrListed(t *testing.T) {
 		return p.Recipe(c).Update(snapshot)
 	}), domain.ErrRecipeArchived)
 	require.NoError(t, execute(func(c context.Context, p *recipesmysql.RepositoryProvider) error {
-		found, err := p.Recipe(c).List(domain.RecipeFilter{Limit: 10})
+		found, err := p.Recipe(c).List(domain.RecipeFilter{
+			Limit: 10,
+		})
 		require.NoError(t, err)
 		require.Empty(t, found)
 		loaded, err := p.Recipe(c).GetByID(id)
@@ -282,9 +349,15 @@ func TestRecipeSnapshot(t *testing.T) {
 		ctx,
 		owner,
 		domain.RecipeData{
-			Name:        "Каша",
-			Servings:    2,
-			Ingredients: []domain.Ingredient{{ProductID: product, Quantity: 7}},
+			Name:     "Каша",
+			Servings: 2,
+			Ingredients: []domain.Ingredient{
+				{
+					ProductID: product,
+					Quantity:  7,
+				},
+			},
+			Steps: []string{"Вскипятить воду", "Добавить крупу"},
 		},
 	)
 	require.NoError(t, err)
@@ -325,12 +398,16 @@ func newRecipeService(
 		catalog[product] = true
 	}
 	transport := event.DispatcherFunc(func(context.Context, event.Envelope) error { return nil })
-	dispatcher, _, err := outbox.Decorate(transport, uow.NewLockableUnitOfWork(unit), outbox.Config{Transport: "test"})
+	dispatcher, _, err := outbox.Decorate(transport, uow.NewLockableUnitOfWork(unit), outbox.Config{
+		Transport: "test",
+	})
 	require.NoError(t, err)
 	return app.NewService(
 		unit,
 		eventfactory.NewDispatcherFactory("recipes", dispatcher),
-		fakeCatalog{products: catalog},
+		fakeCatalog{
+			products: catalog,
+		},
 	)
 }
 
@@ -340,9 +417,14 @@ func testRecipeApplication(ctx context.Context, t *testing.T, client mysql.Trans
 	service := newRecipeService(t, unit, first, second)
 	owner, stranger := uuid.New(), uuid.New()
 	input := domain.RecipeData{
-		Name:        "Каша",
-		Servings:    2,
-		Ingredients: []domain.Ingredient{{ProductID: first, Quantity: 5}},
+		Name:     "Каша",
+		Servings: 2,
+		Ingredients: []domain.Ingredient{
+			{
+				ProductID: first,
+				Quantity:  5,
+			},
+		},
 	}
 	recipe, err := service.CreateRecipe(ctx, owner, input)
 	require.NoError(t, err)
@@ -352,10 +434,20 @@ func testRecipeApplication(ctx context.Context, t *testing.T, client mysql.Trans
 	require.NoError(t, err)
 	require.Empty(t, listed)
 	bad := input
-	bad.Ingredients = []domain.Ingredient{{ProductID: uuid.New(), Quantity: 1}}
+	bad.Ingredients = []domain.Ingredient{
+		{
+			ProductID: uuid.New(),
+			Quantity:  1,
+		},
+	}
 	_, err = service.CreateRecipe(ctx, owner, bad)
 	require.ErrorIs(t, err, domain.ErrProductNotFound)
-	input.Ingredients = []domain.Ingredient{{ProductID: second, Quantity: 7}}
+	input.Ingredients = []domain.Ingredient{
+		{
+			ProductID: second,
+			Quantity:  7,
+		},
+	}
 	require.NoError(t, service.ReviseRecipe(ctx, owner, recipe.Data().ID, input))
 	loaded, err := service.GetRecipe(ctx, owner, recipe.Data().ID)
 	require.NoError(t, err)

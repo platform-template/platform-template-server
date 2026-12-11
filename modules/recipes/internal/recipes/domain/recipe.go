@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"math/big"
+	"slices"
 	"sort"
 	"strings"
 	"uuid"
@@ -29,6 +30,7 @@ type RecipeData struct {
 	Servings     int64
 	Ingredients  []Ingredient
 	Instructions string
+	Steps        []string
 	Archived     bool
 }
 
@@ -55,28 +57,63 @@ func RestoreRecipe(data RecipeData) (*Recipe, error) {
 			return nil, ErrInvalidRecipe
 		}
 	}
-	return &Recipe{data: data}, nil
+	if data.Steps != nil {
+		for _, step := range data.Steps {
+			if strings.TrimSpace(step) == "" {
+				return nil, ErrInvalidRecipe
+			}
+		}
+		data.Steps = slices.Clone(data.Steps)
+		data.Instructions = strings.Join(data.Steps, "\n\n")
+	}
+	return &Recipe{
+		data: data,
+	}, nil
 }
 
 func (r *Recipe) Data() RecipeData {
 	data := r.data
 	data.Ingredients = append([]Ingredient(nil), data.Ingredients...)
+	data.Steps = slices.Clone(data.Steps)
 	return data
 }
 
 func (r *Recipe) Revise(name, description, instructions string, servings int64, ingredients []Ingredient) error {
+	return r.ReviseData(RecipeData{
+		Name:         name,
+		Description:  description,
+		Instructions: instructions,
+		Servings:     servings,
+		Ingredients:  ingredients,
+	})
+}
+
+func (r *Recipe) ReviseData(data RecipeData) error {
 	if r.data.Archived {
 		return ErrRecipeArchived
 	}
-	updated, err := NewRecipe(RecipeData{
-		ID: r.data.ID, Name: name, Description: description, Instructions: instructions,
-		Servings: servings, Ingredients: ingredients,
-	})
+	data.ID = r.data.ID
+	data.Archived = false
+	// Older clients only send the text projection. Keep step boundaries when that text is unchanged.
+	if data.Steps == nil && data.Instructions == r.data.Instructions {
+		data.Steps = r.data.Steps
+	}
+	updated, err := NewRecipe(data)
 	if err != nil {
 		return err
 	}
 	r.data = updated.data
 	return nil
+}
+
+func (r *Recipe) PreparationSteps() []string {
+	if r.data.Steps != nil {
+		return slices.Clone(r.data.Steps)
+	}
+	if strings.TrimSpace(r.data.Instructions) != "" {
+		return []string{r.data.Instructions}
+	}
+	return []string{}
 }
 
 func (r *Recipe) Archive() bool {
@@ -102,7 +139,10 @@ func (r *Recipe) ScaledIngredients(servings int64) ([]Ingredient, error) {
 		if !quantity.IsInt64() {
 			return nil, ErrQuantityOverflow
 		}
-		scaled = append(scaled, Ingredient{ProductID: ingredient.ProductID, Quantity: quantity.Int64()})
+		scaled = append(scaled, Ingredient{
+			ProductID: ingredient.ProductID,
+			Quantity:  quantity.Int64(),
+		})
 	}
 	return scaled, nil
 }
