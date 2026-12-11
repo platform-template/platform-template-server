@@ -25,6 +25,8 @@ func newDispatcher(
 	connection amqp.Connection,
 ) (event.Dispatcher, *outbox.Relay, error) {
 	domainevent.DeclareSubscriber(connection, conf.AMQP.MealPlannerQueue, "shopping.ShortagesCancelled")
+	domainevent.DeclareSubscriber(connection, conf.AMQP.MealPlannerQueue, "shopping.WeeklyShortagesRecorded")
+	domainevent.DeclareSubscriber(connection, conf.AMQP.MealPlannerQueue, "shopping.WeeklyShortagesRejected")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.InventoryQueue, "shopping.PurchaseConfirmed")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AuditQueue, "*.AuditRecordRequested")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.NotificationsQueue, "*.NotificationRequested")

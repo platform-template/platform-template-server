@@ -15,7 +15,8 @@ import (
 
 func (s *Service) CompleteMealAllocation(ctx context.Context, identity domain.AllocationIdentity) error {
 	if identity.Revision == uuid.Nil() || identity.ActorID == uuid.Nil() || identity.PlanID == uuid.Nil() ||
-		identity.ItemID == uuid.Nil() || identity.ShoppingListID == uuid.Nil() || len(identity.InventoryIDs) == 0 {
+		identity.ItemID == uuid.Nil() || len(identity.InventoryIDs) == 0 ||
+		!domain.ValidAllocationRoute(identity.ShoppingListID, identity.WeekStart, false) {
 		return domain.ErrInvalidAllocation
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
@@ -36,21 +37,31 @@ func (s *Service) CompleteMealAllocation(ctx context.Context, identity domain.Al
 			return errors.New("inventory event dispatcher is not configured")
 		}
 		metadata, err := json.Marshal(
-			map[string]string{"planId": identity.PlanID.String(), "revision": identity.Revision.String()},
+			map[string]string{
+				"planId":   identity.PlanID.String(),
+				"revision": identity.Revision.String(),
+			},
 		)
 		if err != nil {
 			return err
 		}
 		dispatcher := s.dispatcherFactory.NewDispatcher(ctx)
 		if err := dispatcher.Dispatch(&inventoryevents.AllocationConsumed{
-			PlanId: identity.PlanID.String(), ItemId: identity.ItemID.String(), Revision: identity.Revision.String(),
-			ActorId: identity.ActorID.String(), ShoppingListId: identity.ShoppingListID.String(),
+			PlanId:         identity.PlanID.String(),
+			ItemId:         identity.ItemID.String(),
+			Revision:       identity.Revision.String(),
+			ActorId:        identity.ActorID.String(),
+			ShoppingListId: identity.EventShoppingListID(),
+			WeekStart:      identity.WeekStart,
 		}); err != nil {
 			return err
 		}
 		return dispatcher.Dispatch(&auditevents.AuditRecordRequested{
-			ActorId: identity.ActorID.String(), Action: "allocation.consumed", TargetType: auditMealItemTarget,
-			TargetId: identity.ItemID.String(), MetadataJson: metadata,
+			ActorId:      identity.ActorID.String(),
+			Action:       "allocation.consumed",
+			TargetType:   auditMealItemTarget,
+			TargetId:     identity.ItemID.String(),
+			MetadataJson: metadata,
 		})
 	})
 	if err != nil {

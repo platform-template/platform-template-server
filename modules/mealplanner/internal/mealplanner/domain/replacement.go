@@ -9,7 +9,8 @@ func (i *Item) SameDefinition(next *Item) bool {
 	a, b := i.data, next.data
 	return a.Kind == b.Kind && a.RecipeID == b.RecipeID && a.RecipeName == b.RecipeName &&
 		a.RecipeDescription == b.RecipeDescription && a.RecipeInstructions == b.RecipeInstructions &&
-		a.Servings == b.Servings && a.ShoppingListID == b.ShoppingListID &&
+		a.Servings == b.Servings && a.WeekStart == b.WeekStart &&
+		(a.WeekStart != "" || a.ShoppingListID == b.ShoppingListID) &&
 		slices.Equal(a.InventoryIDs, b.InventoryIDs) && sameIngredients(a.Ingredients, b.Ingredients)
 }
 
@@ -35,7 +36,9 @@ func (i *Item) RequestReplacement(actor uuid.UUID, next *Item) (bool, error) {
 		return false, ErrInvalidItem
 	}
 	if i.data.State == Cancelling && i.data.PendingReplacement != nil {
-		pending := &Item{data: i.data.PendingReplacement.Data}
+		pending := &Item{
+			data: i.data.PendingReplacement.Data,
+		}
 		if pending.SameDefinition(next) && pending.data.ScheduledAt.Equal(next.data.ScheduledAt) {
 			return false, nil
 		}
@@ -47,7 +50,10 @@ func (i *Item) RequestReplacement(actor uuid.UUID, next *Item) (bool, error) {
 	data := next.Data()
 	data.ID = i.data.ID
 	i.data.RetryRequested = true
-	i.data.PendingReplacement = &ItemReplacement{ActorID: actor, Data: data}
+	i.data.PendingReplacement = &ItemReplacement{
+		ActorID: actor,
+		Data:    data,
+	}
 	return true, nil
 }
 
@@ -66,7 +72,10 @@ func (i *Item) restoreReplacement(data ItemData) error {
 		if err != nil {
 			return err
 		}
-		i.data.PendingReplacement = &ItemReplacement{ActorID: replacement.ActorID, Data: prepared.Data()}
+		i.data.PendingReplacement = &ItemReplacement{
+			ActorID: replacement.ActorID,
+			Data:    prepared.Data(),
+		}
 	}
 	return nil
 }

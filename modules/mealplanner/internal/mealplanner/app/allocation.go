@@ -18,6 +18,7 @@ type AllocationResult struct {
 	Revision       uuid.UUID
 	ActorID        uuid.UUID
 	ShoppingListID uuid.UUID
+	WeekStart      string
 	Version        uint64
 	Allocations    []domain.AllocationLine
 	Shortages      []domain.Ingredient
@@ -26,7 +27,7 @@ type AllocationResult struct {
 func (s *Service) ApplyAllocation(ctx context.Context, result AllocationResult) error {
 	if result.PlanID == uuid.Nil() || result.ItemID == uuid.Nil() || result.Revision == uuid.Nil() ||
 		result.ActorID == uuid.Nil() ||
-		result.ShoppingListID == uuid.Nil() ||
+		!validEventRoute(result.WeekStart, result.ShoppingListID) ||
 		result.Version == 0 {
 		return domain.ErrInvalidItem
 	}
@@ -38,7 +39,7 @@ func (s *Service) ApplyAllocation(ctx context.Context, result AllocationResult) 
 		if plan == nil {
 			return domain.ErrPlanNotFound
 		}
-		item, version, err := p.Item(ctx).Get(result.PlanID, result.ItemID)
+		item, version, err := p.Item(ctx).GetForUpdate(result.PlanID, result.ItemID)
 		if err != nil {
 			return err
 		}
@@ -48,7 +49,7 @@ func (s *Service) ApplyAllocation(ctx context.Context, result AllocationResult) 
 		if item.Data().Revision != result.Revision {
 			return nil
 		}
-		if item.Data().ShoppingListID != result.ShoppingListID {
+		if !item.Data().MatchesShoppingRoute(result.WeekStart, result.ShoppingListID) {
 			return domain.ErrInvalidItem
 		}
 		changed, err := item.ApplyAllocation(result.Revision, result.Version, result.Allocations, result.Shortages)
@@ -95,7 +96,7 @@ func (s *Service) ApplyAllocation(ctx context.Context, result AllocationResult) 
 			result.ActorID,
 			"meal_item.shortage_detected",
 			"Не хватает ингредиентов",
-			"Недостающие ингредиенты добавлены в список покупок.",
+			"Некоторые ингредиенты не удалось зарезервировать.",
 			result.Revision.String()+":shortage",
 		)
 	})

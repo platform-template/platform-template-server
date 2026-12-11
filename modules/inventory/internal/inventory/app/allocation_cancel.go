@@ -16,7 +16,7 @@ import (
 func (s *Service) CancelMealAllocation(ctx context.Context, identity domain.AllocationIdentity) error {
 	if identity.Revision == uuid.Nil() || identity.ActorID == uuid.Nil() || identity.PlanID == uuid.Nil() ||
 		identity.ItemID == uuid.Nil() ||
-		identity.ShoppingListID == uuid.Nil() ||
+		!domain.ValidAllocationRoute(identity.ShoppingListID, identity.WeekStart, false) ||
 		len(identity.InventoryIDs) == 0 {
 		return domain.ErrInvalidAllocation
 	}
@@ -35,7 +35,10 @@ func (s *Service) CancelMealAllocation(ctx context.Context, identity domain.Allo
 			return errors.New("inventory event dispatcher is not configured")
 		}
 		metadata, err := json.Marshal(
-			map[string]string{"planId": identity.PlanID.String(), "revision": identity.Revision.String()},
+			map[string]string{
+				"planId":   identity.PlanID.String(),
+				"revision": identity.Revision.String(),
+			},
 		)
 		if err != nil {
 			return err
@@ -47,7 +50,8 @@ func (s *Service) CancelMealAllocation(ctx context.Context, identity domain.Allo
 				ItemId:         identity.ItemID.String(),
 				Revision:       identity.Revision.String(),
 				ActorId:        identity.ActorID.String(),
-				ShoppingListId: identity.ShoppingListID.String(),
+				ShoppingListId: identity.EventShoppingListID(),
+				WeekStart:      identity.WeekStart,
 			},
 		); err != nil {
 			return err

@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"sort"
+	"time"
 	"uuid"
 )
 
@@ -62,7 +63,10 @@ func DistributePartial(
 	}
 	available := make(map[stockKey]int64, len(stocks))
 	for _, stock := range stocks {
-		key := stockKey{stock.InventoryID, stock.ProductID}
+		key := stockKey{
+			stock.InventoryID,
+			stock.ProductID,
+		}
 		if !allowed[key.inventory] || !required[key.product] {
 			return AllocationResult{}, ErrInvalidAllocation
 		}
@@ -74,15 +78,25 @@ func DistributePartial(
 		}
 		available[key] = stock.Available()
 	}
-	result := AllocationResult{Lines: make([]AllocationLine, 0), Shortages: make([]ReservationItem, 0)}
+	result := AllocationResult{
+		Lines:     make([]AllocationLine, 0),
+		Shortages: make([]ReservationItem, 0),
+	}
 	for _, item := range requested {
 		remaining := item.Quantity
 		for _, inventoryID := range inventories {
-			quantity := min(remaining, available[stockKey{inventoryID, item.ProductID}])
+			quantity := min(remaining, available[stockKey{
+				inventoryID,
+				item.ProductID,
+			}])
 			if quantity > 0 {
 				result.Lines = append(
 					result.Lines,
-					AllocationLine{InventoryID: inventoryID, ProductID: item.ProductID, Quantity: quantity},
+					AllocationLine{
+						InventoryID: inventoryID,
+						ProductID:   item.ProductID,
+						Quantity:    quantity,
+					},
 				)
 				remaining -= quantity
 			}
@@ -91,7 +105,10 @@ func DistributePartial(
 			}
 		}
 		if remaining > 0 {
-			result.Shortages = append(result.Shortages, ReservationItem{ProductID: item.ProductID, Quantity: remaining})
+			result.Shortages = append(result.Shortages, ReservationItem{
+				ProductID: item.ProductID,
+				Quantity:  remaining,
+			})
 		}
 	}
 	return result, nil
@@ -104,6 +121,28 @@ type AllocationIdentity struct {
 	ItemID         uuid.UUID
 	ShoppingListID uuid.UUID
 	InventoryIDs   []uuid.UUID
+	WeekStart      string `json:",omitempty"`
+}
+
+// ValidAllocationRoute requires an explicit list for legacy allocations. A
+// weekly allocation carries the actual list only when attributing a purchase.
+func ValidAllocationRoute(listID uuid.UUID, weekStart string, purchase bool) bool {
+	if weekStart == "" {
+		return listID != uuid.Nil()
+	}
+	week, err := time.Parse(time.DateOnly, weekStart)
+	if err != nil || week.Format(time.DateOnly) != weekStart || week.Year() < 1000 || week.Weekday() != time.Monday ||
+		week.AddDate(0, 0, 6).Year() > 9999 {
+		return false
+	}
+	return (listID != uuid.Nil()) == purchase
+}
+
+func (i AllocationIdentity) EventShoppingListID() string {
+	if i.WeekStart != "" {
+		return ""
+	}
+	return i.ShoppingListID.String()
 }
 
 type AllocationRepository interface {

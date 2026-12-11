@@ -35,7 +35,9 @@ type handler struct {
 }
 
 func NewHandler(_ *slog.Logger, allocator allocator) event.Handler {
-	return &handler{allocator: allocator}
+	return &handler{
+		allocator: allocator,
+	}
 }
 func eventID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
@@ -77,7 +79,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	if err != nil {
 		return err
 	}
-	shopping, err := eventID(payload.ShoppingListId)
+	shopping, err := optionalEventID(payload.ShoppingListId)
 	if err != nil {
 		return err
 	}
@@ -87,6 +89,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		Revision:                    revision,
 		ActorID:                     actor,
 		ShoppingListID:              shopping,
+		WeekStart:                   payload.WeekStart,
 		Extend:                      payload.ExtendReservation,
 		SkipReplenishmentAllocation: payload.SkipReplenishmentAllocation,
 	}
@@ -95,6 +98,9 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		if err != nil || !request.Extend {
 			return domain.ErrInvalidAllocation
 		}
+	}
+	if !request.ValidRoute() {
+		return domain.ErrInvalidAllocation
 	}
 	for _, raw := range payload.InventoryIds {
 		id, err := eventID(raw)
@@ -108,7 +114,10 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		if err != nil {
 			return err
 		}
-		request.Items = append(request.Items, domain.ReservationItem{ProductID: id, Quantity: line.GetQuantity()})
+		request.Items = append(request.Items, domain.ReservationItem{
+			ProductID: id,
+			Quantity:  line.GetQuantity(),
+		})
 	}
 	return h.allocator.AllocateMeal(ctx, request)
 }
@@ -174,7 +183,10 @@ func mealPurchaseSource(payload *shoppingevents.PurchaseConfirmed) (*app.MealPur
 		if err != nil {
 			return nil, err
 		}
-		return &app.MealPurchaseSource{ShoppingListID: list, DemandID: demand}, nil
+		return &app.MealPurchaseSource{
+			ShoppingListID: list,
+			DemandID:       demand,
+		}, nil
 	}
 
 	planID, err := eventID(payload.MealPlanId)
@@ -218,7 +230,8 @@ func (h *handler) complete(ctx context.Context, envelope event.Envelope) error {
 		return err
 	}
 	identity, err := allocationIdentity(
-		payload.PlanId, payload.ItemId, payload.Revision, payload.ActorId, payload.ShoppingListId, payload.InventoryIds,
+		payload.PlanId, payload.ItemId, payload.Revision, payload.ActorId, payload.ShoppingListId,
+		payload.WeekStart, payload.InventoryIds,
 	)
 	if err != nil {
 		return err
@@ -232,7 +245,8 @@ func (h *handler) cancel(ctx context.Context, envelope event.Envelope) error {
 		return err
 	}
 	identity, err := allocationIdentity(
-		payload.PlanId, payload.ItemId, payload.Revision, payload.ActorId, payload.ShoppingListId, payload.InventoryIds,
+		payload.PlanId, payload.ItemId, payload.Revision, payload.ActorId, payload.ShoppingListId,
+		payload.WeekStart, payload.InventoryIds,
 	)
 	if err != nil {
 		return err
@@ -241,7 +255,7 @@ func (h *handler) cancel(ctx context.Context, envelope event.Envelope) error {
 }
 
 func allocationIdentity(
-	planRaw, itemRaw, revisionRaw, actorRaw, shoppingRaw string,
+	planRaw, itemRaw, revisionRaw, actorRaw, shoppingRaw, weekStart string,
 	inventoryRaw []string,
 ) (domain.AllocationIdentity, error) {
 	plan, err := eventID(planRaw)
@@ -260,9 +274,12 @@ func allocationIdentity(
 	if err != nil {
 		return domain.AllocationIdentity{}, err
 	}
-	shopping, err := eventID(shoppingRaw)
+	shopping, err := optionalEventID(shoppingRaw)
 	if err != nil {
 		return domain.AllocationIdentity{}, err
+	}
+	if !domain.ValidAllocationRoute(shopping, weekStart, false) {
+		return domain.AllocationIdentity{}, domain.ErrInvalidAllocation
 	}
 	identity := domain.AllocationIdentity{
 		PlanID:         plan,
@@ -270,6 +287,7 @@ func allocationIdentity(
 		Revision:       revision,
 		ActorID:        actor,
 		ShoppingListID: shopping,
+		WeekStart:      weekStart,
 	}
 	for _, raw := range inventoryRaw {
 		id, err := eventID(raw)
@@ -279,4 +297,11 @@ func allocationIdentity(
 		identity.InventoryIDs = append(identity.InventoryIDs, id)
 	}
 	return identity, nil
+}
+
+func optionalEventID(raw string) (uuid.UUID, error) {
+	if raw == "" {
+		return uuid.Nil(), nil
+	}
+	return eventID(raw)
 }

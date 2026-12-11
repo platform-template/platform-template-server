@@ -34,7 +34,7 @@ func (s *Service) ReviseItem(
 		if !samePlanSettings(plan, settings) {
 			return domain.ErrConcurrentUpdate
 		}
-		item, version, err := p.Item(ctx).Get(input.PlanID, itemID)
+		item, version, err := p.Item(ctx).GetForUpdate(input.PlanID, itemID)
 		if err != nil {
 			return err
 		}
@@ -109,7 +109,8 @@ func (s *Service) requestReplacement(
 		ItemId:         data.ID.String(),
 		Revision:       data.Revision.String(),
 		ActorId:        actor.String(),
-		ShoppingListId: data.ShoppingListID.String(),
+		ShoppingListId: data.EventShoppingListID(),
+		WeekStart:      data.WeekStart,
 	}
 	for _, id := range data.InventoryIDs {
 		request.InventoryIds = append(request.InventoryIds, id.String())

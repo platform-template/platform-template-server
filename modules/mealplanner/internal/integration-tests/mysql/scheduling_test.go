@@ -24,16 +24,11 @@ func (f fakeInventory) CheckEditors(context.Context, uuid.UUID, []uuid.UUID) err
 func (f fakeInventory) ValidateProduct(context.Context, uuid.UUID) error           { return f.err }
 
 type fakeShopping struct {
-	err    error
-	listID uuid.UUID
+	err error
 }
 
 func (f fakeShopping) CheckEditor(context.Context, uuid.UUID, uuid.UUID) error {
 	return f.err
-}
-
-func (f fakeShopping) EnsureWeeklyList(context.Context, uuid.UUID, uuid.UUID, string) (uuid.UUID, error) {
-	return f.listID, f.err
 }
 
 type fakeRecipes struct {

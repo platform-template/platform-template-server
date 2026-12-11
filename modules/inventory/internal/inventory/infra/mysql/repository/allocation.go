@@ -23,13 +23,21 @@ type allocationRepository struct {
 }
 
 func NewAllocationRepository(ctx context.Context, client mysql.ClientContext) domain.AllocationRepository {
-	return &allocationRepository{ctx: ctx, client: client}
+	return &allocationRepository{
+		ctx:    ctx,
+		client: client,
+	}
 }
 
 func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) error {
+	// Weekly identity is bound before Shopping creates a list. A purchase retry
+	// supplies the real list for provenance checks, but it is not part of this hash.
+	if identity.WeekStart != "" {
+		identity.ShoppingListID = uuid.Nil()
+	}
 	if identity.Revision == uuid.Nil() || identity.ActorID == uuid.Nil() || identity.PlanID == uuid.Nil() ||
 		identity.ItemID == uuid.Nil() ||
-		identity.ShoppingListID == uuid.Nil() ||
+		!domain.ValidAllocationRoute(identity.ShoppingListID, identity.WeekStart, false) ||
 		len(identity.InventoryIDs) == 0 {
 		return domain.ErrInvalidAllocation
 	}

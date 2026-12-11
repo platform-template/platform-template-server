@@ -14,20 +14,27 @@ import (
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
 )
 
-const inventoryProducer = "inventory"
+const (
+	inventoryProducer = "inventory"
+	shoppingProducer  = "shopping"
+)
 
 type allocationHandler interface {
 	ApplyAllocation(context.Context, app.AllocationResult) error
 	ConfirmCancellation(context.Context, app.CancellationConfirmation) error
 	ConfirmCompletion(context.Context, app.CompletionConfirmation) error
 	RetryAfterPurchase(context.Context, app.PurchaseConfirmation) error
+	BindWeeklyShortages(context.Context, app.WeeklyShortageConfirmation) error
+	RejectWeeklyShortages(context.Context, app.WeeklyShortageConfirmation) error
 }
 type handler struct {
 	service allocationHandler
 }
 
 func NewHandler(_ *slog.Logger, service allocationHandler) event.Handler {
-	return &handler{service: service}
+	return &handler{
+		service: service,
+	}
 }
 func parseID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
@@ -40,7 +47,11 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	switch {
 	case envelope.Producer() == inventoryProducer && envelope.Type() == "AllocationCancelled":
 		return h.confirmInventoryCancellation(ctx, envelope)
-	case envelope.Producer() == "shopping" && envelope.Type() == "ShortagesCancelled":
+	case envelope.Producer() == shoppingProducer && envelope.Type() == "WeeklyShortagesRecorded":
+		return h.weeklyRecorded(ctx, envelope)
+	case envelope.Producer() == shoppingProducer && envelope.Type() == "WeeklyShortagesRejected":
+		return h.weeklyRejected(ctx, envelope)
+	case envelope.Producer() == shoppingProducer && envelope.Type() == "ShortagesCancelled":
 		return h.confirmShoppingCancellation(ctx, envelope)
 	case envelope.Producer() == inventoryProducer && envelope.Type() == "AllocationConsumed":
 		return h.confirmConsumption(ctx, envelope)
@@ -48,7 +59,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 		return h.applyAllocation(ctx, envelope)
 	case envelope.Producer() == inventoryProducer && envelope.Type() == "StockReplenished":
 		return h.retryAfterPurchase(ctx, envelope)
-	case envelope.Producer() == "shopping" && envelope.Type() == "PurchaseConfirmed":
+	case envelope.Producer() == shoppingProducer && envelope.Type() == "PurchaseConfirmed":
 		return nil
 	default:
 		return fmt.Errorf("unsupported event %s.%s", envelope.Producer(), envelope.Type())
@@ -99,8 +110,12 @@ func (h *handler) retryAfterPurchase(ctx context.Context, envelope event.Envelop
 	return h.service.RetryAfterPurchase(
 		ctx,
 		app.PurchaseConfirmation{
-			ActorID: actor, PlanID: plan, ItemID: item, Revision: revision, ShoppingListID: list,
-			OperationID: operation,
+			ActorID:        actor,
+			PlanID:         plan,
+			ItemID:         item,
+			Revision:       revision,
+			ShoppingListID: list,
+			OperationID:    operation,
 		},
 	)
 }
@@ -117,6 +132,7 @@ func (h *handler) confirmInventoryCancellation(ctx context.Context, envelope eve
 		payload.ItemId,
 		payload.Revision,
 		payload.ShoppingListId,
+		payload.WeekStart,
 		domain.InventoryParticipant,
 	)
 }
@@ -133,6 +149,7 @@ func (h *handler) confirmShoppingCancellation(ctx context.Context, envelope even
 		payload.ItemId,
 		payload.Revision,
 		payload.ShoppingListId,
+		payload.WeekStart,
 		domain.ShoppingParticipant,
 	)
 }
@@ -142,7 +159,15 @@ func (h *handler) confirmConsumption(ctx context.Context, envelope event.Envelop
 	if err := envelope.UnmarshalPayload(&payload); err != nil {
 		return err
 	}
-	return h.complete(ctx, payload.ActorId, payload.PlanId, payload.ItemId, payload.Revision, payload.ShoppingListId)
+	return h.complete(
+		ctx,
+		payload.ActorId,
+		payload.PlanId,
+		payload.ItemId,
+		payload.Revision,
+		payload.ShoppingListId,
+		payload.WeekStart,
+	)
 }
 
 func (h *handler) applyAllocation(ctx context.Context, envelope event.Envelope) error {
@@ -166,7 +191,7 @@ func (h *handler) applyAllocation(ctx context.Context, envelope event.Envelope) 
 	if err != nil {
 		return err
 	}
-	shopping, err := parseID(payload.ShoppingListId)
+	shopping, err := parseShoppingRoute(payload.ShoppingListId, payload.WeekStart)
 	if err != nil {
 		return err
 	}
@@ -176,6 +201,7 @@ func (h *handler) applyAllocation(ctx context.Context, envelope event.Envelope) 
 		Revision:       revision,
 		ActorID:        actor,
 		ShoppingListID: shopping,
+		WeekStart:      payload.WeekStart,
 		Version:        payload.ResultVersion,
 	}
 	for _, line := range payload.Allocations {
@@ -206,12 +232,15 @@ func (h *handler) applyAllocation(ctx context.Context, envelope event.Envelope) 
 		if err != nil {
 			return err
 		}
-		result.Shortages = append(result.Shortages, domain.Ingredient{ProductID: product, Quantity: line.GetQuantity()})
+		result.Shortages = append(result.Shortages, domain.Ingredient{
+			ProductID: product,
+			Quantity:  line.GetQuantity(),
+		})
 	}
 	return h.service.ApplyAllocation(ctx, result)
 }
 
-func (h *handler) complete(ctx context.Context, actorRaw, planRaw, itemRaw, revisionRaw, listRaw string) error {
+func (h *handler) complete(ctx context.Context, actorRaw, planRaw, itemRaw, revisionRaw, listRaw, week string) error {
 	actor, err := parseID(actorRaw)
 	if err != nil {
 		return err
@@ -228,7 +257,7 @@ func (h *handler) complete(ctx context.Context, actorRaw, planRaw, itemRaw, revi
 	if err != nil {
 		return err
 	}
-	list, err := parseID(listRaw)
+	list, err := parseShoppingRoute(listRaw, week)
 	if err != nil {
 		return err
 	}
@@ -240,13 +269,14 @@ func (h *handler) complete(ctx context.Context, actorRaw, planRaw, itemRaw, revi
 			ItemID:         item,
 			Revision:       revision,
 			ShoppingListID: list,
+			WeekStart:      week,
 		},
 	)
 }
 
 func (h *handler) confirm(
 	ctx context.Context,
-	actorRaw, planRaw, itemRaw, revisionRaw, listRaw string,
+	actorRaw, planRaw, itemRaw, revisionRaw, listRaw, week string,
 	participant domain.CancellationParticipant,
 ) error {
 	actor, err := parseID(actorRaw)
@@ -265,7 +295,7 @@ func (h *handler) confirm(
 	if err != nil {
 		return err
 	}
-	list, err := parseID(listRaw)
+	list, err := parseShoppingRoute(listRaw, week)
 	if err != nil {
 		return err
 	}
@@ -277,7 +307,94 @@ func (h *handler) confirm(
 			ItemID:         item,
 			Revision:       revision,
 			ShoppingListID: list,
+			WeekStart:      week,
 			Participant:    participant,
 		},
 	)
+}
+
+func parseShoppingRoute(raw, week string) (uuid.UUID, error) {
+	if week == "" {
+		return parseID(raw)
+	}
+	if raw != "" || !domain.ValidWeekStart(week) {
+		return uuid.Nil(), fmt.Errorf("invalid weekly shopping route")
+	}
+	return uuid.Nil(), nil
+}
+
+func (h *handler) weeklyRecorded(ctx context.Context, envelope event.Envelope) error {
+	var payload shoppingevents.WeeklyShortagesRecorded
+	if err := envelope.UnmarshalPayload(&payload); err != nil {
+		return err
+	}
+	input, err := parseWeeklyConfirmation(
+		payload.ActorId,
+		payload.PlanId,
+		payload.ItemId,
+		payload.Revision,
+		payload.WeekStart,
+	)
+	if err != nil {
+		return err
+	}
+	input.ListID, err = parseID(payload.ShoppingListId)
+	if err != nil {
+		return err
+	}
+	return h.service.BindWeeklyShortages(ctx, input)
+}
+
+func (h *handler) weeklyRejected(ctx context.Context, envelope event.Envelope) error {
+	var payload shoppingevents.WeeklyShortagesRejected
+	if err := envelope.UnmarshalPayload(&payload); err != nil {
+		return err
+	}
+	input, err := parseWeeklyConfirmation(
+		payload.ActorId,
+		payload.PlanId,
+		payload.ItemId,
+		payload.Revision,
+		payload.WeekStart,
+	)
+	if err != nil {
+		return err
+	}
+	return h.service.RejectWeeklyShortages(ctx, input)
+}
+
+func parseWeeklyConfirmation(actor, plan, item, revision, week string) (app.WeeklyShortageConfirmation, error) {
+	var input app.WeeklyShortageConfirmation
+	if !domain.ValidWeekStart(week) {
+		return input, fmt.Errorf("invalid weekly shopping confirmation")
+	}
+	input.WeekStart = week
+	for _, field := range []struct {
+		raw string
+		id  *uuid.UUID
+	}{
+		{
+			raw: actor,
+			id:  &input.ActorID,
+		},
+		{
+			raw: plan,
+			id:  &input.PlanID,
+		},
+		{
+			raw: item,
+			id:  &input.ItemID,
+		},
+		{
+			raw: revision,
+			id:  &input.Revision,
+		},
+	} {
+		id, err := parseID(field.raw)
+		if err != nil {
+			return input, err
+		}
+		*field.id = id
+	}
+	return input, nil
 }

@@ -24,6 +24,7 @@ type AllocationResult struct {
 	Source    domain.Source
 	Version   uint64
 	Shortages []Shortage
+	WeekStart string `json:",omitempty"`
 }
 
 func (s *Service) RecordShortages(ctx context.Context, result AllocationResult) error {
@@ -41,41 +42,45 @@ func (s *Service) RecordShortages(ctx context.Context, result AllocationResult) 
 	}
 	hash := sha256.Sum256(encoded)
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if result.WeekStart != "" {
+			return s.recordWeeklyShortages(ctx, p, result, hash)
+		}
 		created, changed, err := recordAllocationShortages(ctx, p, result, hash)
 		if err != nil {
 			return err
 		}
-		if created == 0 && changed == 0 {
-			return nil
-		}
-		if s.dispatcherFactory == nil {
-			return errors.New("event dispatcher is not configured")
-		}
-		metadata, err := json.Marshal(
-			map[string]any{
-				"planId":       result.Source.MealPlanID.String(),
-				"itemId":       result.Source.MealItemID.String(),
-				"revision":     result.Source.Revision.String(),
-				"demandCount":  created,
-				"updatedCount": changed,
-			},
-		)
-		if err != nil {
-			return err
-		}
-		return s.dispatcherFactory.NewDispatcher(ctx).
-			Dispatch(&auditevents.AuditRecordRequested{
-				ActorId:      result.ActorID.String(),
-				Action:       "shopping_list.shortages_added",
-				TargetType:   auditListTarget,
-				TargetId:     result.ListID.String(),
-				MetadataJson: metadata,
-			})
+		return s.recordShortageAudit(ctx, result, created, changed)
 	})
 	if err != nil {
 		return fmt.Errorf("record shortages: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) recordShortageAudit(ctx context.Context, result AllocationResult, created, changed int) error {
+	if created == 0 && changed == 0 {
+		return nil
+	}
+	if s.dispatcherFactory == nil {
+		return errors.New("event dispatcher is not configured")
+	}
+	metadata, err := json.Marshal(map[string]any{
+		"planId":       result.Source.MealPlanID.String(),
+		"itemId":       result.Source.MealItemID.String(),
+		"revision":     result.Source.Revision.String(),
+		"demandCount":  created,
+		"updatedCount": changed,
+	})
+	if err != nil {
+		return err
+	}
+	return s.dispatcherFactory.NewDispatcher(ctx).Dispatch(&auditevents.AuditRecordRequested{
+		ActorId:      result.ActorID.String(),
+		Action:       "shopping_list.shortages_added",
+		TargetType:   auditListTarget,
+		TargetId:     result.ListID.String(),
+		MetadataJson: metadata,
+	})
 }
 
 func recordAllocationShortages(
@@ -155,11 +160,23 @@ func reconcileAutomaticDemands(
 }
 
 func validateAllocationResult(result AllocationResult) error {
-	if result.ActorID == uuid.Nil() || result.ListID == uuid.Nil() || result.Source.MealPlanID == uuid.Nil() ||
+	if result.ActorID == uuid.Nil() || result.Source.MealPlanID == uuid.Nil() ||
 		result.Source.MealItemID == uuid.Nil() ||
 		result.Source.Revision == uuid.Nil() ||
 		result.Version == 0 {
 		return domain.ErrInvalidDemand
+	}
+	if result.WeekStart == "" {
+		if result.ListID == uuid.Nil() {
+			return domain.ErrInvalidDemand
+		}
+	} else {
+		if result.ListID != uuid.Nil() {
+			return domain.ErrInvalidDemand
+		}
+		if _, err := domain.WeeklyListName(result.WeekStart); err != nil {
+			return domain.ErrInvalidDemand
+		}
 	}
 	seen := make(map[uuid.UUID]bool, len(result.Shortages))
 	for _, shortage := range result.Shortages {

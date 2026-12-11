@@ -22,12 +22,13 @@ type MealAllocation struct {
 	Extend                      bool
 	ReplenishmentOperationID    uuid.UUID
 	SkipReplenishmentAllocation bool
+	WeekStart                   string `json:",omitempty"`
 }
 
 func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) error {
 	if request.PlanID == uuid.Nil() || request.ItemID == uuid.Nil() || request.Revision == uuid.Nil() ||
 		request.ActorID == uuid.Nil() ||
-		request.ShoppingListID == uuid.Nil() {
+		!request.ValidRoute() {
 		return domain.ErrInvalidAllocation
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
@@ -38,6 +39,7 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 			ItemID:         request.ItemID,
 			ShoppingListID: request.ShoppingListID,
 			InventoryIDs:   request.InventoryIDs,
+			WeekStart:      request.WeekStart,
 		}
 		result, changed, err := s.allocate(ctx, p, request, identity)
 		if errors.Is(err, domain.ErrAllocationCancelled) ||
@@ -55,7 +57,8 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 			ItemId:         request.ItemID.String(),
 			Revision:       request.Revision.String(),
 			ActorId:        request.ActorID.String(),
-			ShoppingListId: request.ShoppingListID.String(),
+			ShoppingListId: identity.EventShoppingListID(),
+			WeekStart:      identity.WeekStart,
 			ResultVersion:  result.ResultVersion,
 		}
 		for _, line := range result.Lines {
@@ -72,7 +75,10 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		for _, shortage := range result.Shortages {
 			payload.Shortages = append(
 				payload.Shortages,
-				&inventoryevents.ReservationLine{ProductId: shortage.ProductID.String(), Quantity: shortage.Quantity},
+				&inventoryevents.ReservationLine{
+					ProductId: shortage.ProductID.String(),
+					Quantity:  shortage.Quantity,
+				},
 			)
 		}
 		return s.dispatch(ctx, payload)
@@ -81,6 +87,14 @@ func (s *Service) AllocateMeal(ctx context.Context, request MealAllocation) erro
 		return fmt.Errorf("allocate meal: %w", err)
 	}
 	return nil
+}
+
+func (r MealAllocation) ValidRoute() bool {
+	purchase := r.ReplenishmentOperationID != uuid.Nil()
+	if (purchase && !r.Extend) || (r.SkipReplenishmentAllocation && (!purchase || r.WeekStart != "")) {
+		return false
+	}
+	return domain.ValidAllocationRoute(r.ShoppingListID, r.WeekStart, purchase)
 }
 
 func (s *Service) allocate(

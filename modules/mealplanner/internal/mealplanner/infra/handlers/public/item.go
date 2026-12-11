@@ -25,10 +25,13 @@ func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 		State:              string(data.State),
 		Revision:           data.Revision.String(),
 		ReservationVersion: data.ReservationVersion,
-		ShoppingListId:     data.ShoppingListID.String(),
 		InventoryIds:       make([]string, 0, len(data.InventoryIDs)),
 		Ingredients:        make([]publicapi.Ingredient, 0, len(data.Ingredients)),
 		Allocations:        make([]publicapi.AllocationLine, 0, len(data.Allocations)),
+	}
+	if data.ShoppingListID != uuid.Nil() {
+		listID := data.ShoppingListID.String()
+		result.ShoppingListId = &listID
 	}
 	if data.Kind == domain.Dish {
 		recipeID := data.RecipeID.String()

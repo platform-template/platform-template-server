@@ -10,6 +10,7 @@ message ShortagesCancelled {
  string actor_id = 4;
  string shopping_list_id = 5;
   string request_id = 100;
+ string week_start = 6;
 }
 message PurchaseConfirmed {
  string purchase_id = 1;
@@ -23,4 +24,23 @@ message PurchaseConfirmed {
  string meal_item_id = 9;
  string revision = 10;
   string request_id = 100;
+}
+
+message WeeklyShortagesRecorded {
+ string plan_id = 1;
+ string item_id = 2;
+ string revision = 3;
+ string actor_id = 4;
+ string week_start = 5;
+ string shopping_list_id = 6;
+ string request_id = 100;
+}
+
+message WeeklyShortagesRejected {
+ string plan_id = 1;
+ string item_id = 2;
+ string revision = 3;
+ string actor_id = 4;
+ string week_start = 5;
+ string request_id = 100;
 }

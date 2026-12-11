@@ -23,7 +23,6 @@ type InventoryAccess interface {
 }
 type ShoppingAccess interface {
 	CheckEditor(context.Context, uuid.UUID, uuid.UUID) error
-	EnsureWeeklyList(context.Context, uuid.UUID, uuid.UUID, string) (uuid.UUID, error)
 }
 type RecipeSnapshots interface {
 	Snapshot(context.Context, uuid.UUID, uuid.UUID, int64) (domain.RecipeSnapshot, error)
@@ -83,7 +82,8 @@ func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleI
 			ItemId:         data.ID.String(),
 			Revision:       data.Revision.String(),
 			ActorId:        owner.String(),
-			ShoppingListId: data.ShoppingListID.String(),
+			ShoppingListId: data.EventShoppingListID(),
+			WeekStart:      data.WeekStart,
 		}
 		for _, id := range data.InventoryIDs {
 			event.InventoryIds = append(event.InventoryIds, id.String())
@@ -204,10 +204,7 @@ func (s *Service) prepareAuthorizedItem(
 		if err != nil {
 			return nil, nil, err
 		}
-		data.ShoppingListID, err = s.planning.Shopping.EnsureWeeklyList(checkCtx, owner, plan.ID(), week)
-		if err != nil {
-			return nil, nil, fmt.Errorf("ensure weekly shopping list: %w", err)
-		}
+		data.WeekStart = week
 	}
 	item, err := domain.NewItem(data)
 	return item, plan, err

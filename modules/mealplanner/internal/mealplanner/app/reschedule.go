@@ -28,7 +28,7 @@ func (s *Service) RescheduleItem(ctx context.Context, actor, planID, itemID uuid
 			}
 			return domain.ErrPlanNotFound
 		}
-		item, version, err := p.Item(ctx).Get(planID, itemID)
+		item, version, err := p.Item(ctx).GetForUpdate(planID, itemID)
 		if err != nil {
 			return err
 		}
@@ -109,7 +109,7 @@ func (s *Service) rescheduleAcrossWeeks(
 	scheduledAt time.Time,
 	week string,
 ) error {
-	if s.planning == nil || s.planning.Inventory == nil || s.planning.Shopping == nil {
+	if s.planning == nil || s.planning.Inventory == nil {
 		return errors.New("planning dependencies are not configured")
 	}
 	data := item.Data()
@@ -118,12 +118,9 @@ func (s *Service) rescheduleAcrossWeeks(
 	if err := s.planning.Inventory.CheckEditors(checkCtx, actor, data.InventoryIDs); err != nil {
 		return fmt.Errorf("check meal inventories: %w", err)
 	}
-	listID, err := s.planning.Shopping.EnsureWeeklyList(checkCtx, actor, data.PlanID, week)
-	if err != nil {
-		return fmt.Errorf("ensure destination weekly list: %w", err)
-	}
 	data.ScheduledAt = scheduledAt
-	data.ShoppingListID = listID
+	data.ShoppingListID = uuid.Nil()
+	data.WeekStart = week
 	data.Revision = uuid.New()
 	next, err := domain.NewItem(data)
 	if err != nil {

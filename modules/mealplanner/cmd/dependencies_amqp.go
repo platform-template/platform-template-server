@@ -39,6 +39,8 @@ func eventBinding(conf config.Env) *amqp.BindConfig {
 			"inventory.AllocationCancelled",
 			"inventory.AllocationConsumed",
 			"shopping.ShortagesCancelled",
+			"shopping.WeeklyShortagesRecorded",
+			"shopping.WeeklyShortagesRejected",
 			"inventory.StockReplenished",
 		},
 	}

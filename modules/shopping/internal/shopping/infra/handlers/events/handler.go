@@ -19,6 +19,7 @@ const inventoryProducer = "inventory"
 type shortageRecorder interface {
 	RecordShortages(context.Context, app.AllocationResult) error
 	CancelShortages(context.Context, uuid.UUID, uuid.UUID, domain.Source) error
+	CancelWeeklyShortages(context.Context, uuid.UUID, string, domain.Source) error
 	ConfirmReplenishment(context.Context, domain.Replenishment) error
 	ResolvePurchaseAllocation(context.Context, domain.PurchaseResolution) error
 }
@@ -27,7 +28,9 @@ type handler struct {
 }
 
 func NewHandler(_ *slog.Logger, service shortageRecorder) event.Handler {
-	return &handler{service: service}
+	return &handler{
+		service: service,
+	}
 }
 func parseID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
@@ -35,6 +38,16 @@ func parseID(raw string) (uuid.UUID, error) {
 		return uuid.Nil(), fmt.Errorf("invalid event identifier %q", raw)
 	}
 	return id, nil
+}
+
+func parseListRoute(listID, weekStart string) (uuid.UUID, error) {
+	if weekStart == "" {
+		return parseID(listID)
+	}
+	if listID != "" {
+		return uuid.Nil(), domain.ErrInvalidDemand
+	}
+	return uuid.Nil(), nil
 }
 func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	if envelope.Producer() == "mealplanner" && envelope.Type() == "MealCancellationRequested" {
@@ -60,7 +73,7 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	if err != nil {
 		return err
 	}
-	list, err := parseID(payload.ShoppingListId)
+	list, err := parseListRoute(payload.ShoppingListId, payload.WeekStart)
 	if err != nil {
 		return err
 	}
@@ -79,15 +92,23 @@ func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
 	result := app.AllocationResult{
 		ActorID: actor,
 		ListID:  list,
-		Source:  domain.Source{MealPlanID: plan, MealItemID: item, Revision: revision},
-		Version: payload.ResultVersion,
+		Source: domain.Source{
+			MealPlanID: plan,
+			MealItemID: item,
+			Revision:   revision,
+		},
+		Version:   payload.ResultVersion,
+		WeekStart: payload.WeekStart,
 	}
 	for _, shortage := range payload.Shortages {
 		product, err := parseID(shortage.GetProductId())
 		if err != nil {
 			return err
 		}
-		result.Shortages = append(result.Shortages, app.Shortage{ProductID: product, Quantity: shortage.GetQuantity()})
+		result.Shortages = append(result.Shortages, app.Shortage{
+			ProductID: product,
+			Quantity:  shortage.GetQuantity(),
+		})
 	}
 	return h.service.RecordShortages(ctx, result)
 }
@@ -101,7 +122,7 @@ func (h *handler) cancel(ctx context.Context, envelope event.Envelope) error {
 	if err != nil {
 		return err
 	}
-	list, err := parseID(payload.ShoppingListId)
+	list, err := parseListRoute(payload.ShoppingListId, payload.WeekStart)
 	if err != nil {
 		return err
 	}
@@ -117,10 +138,13 @@ func (h *handler) cancel(ctx context.Context, envelope event.Envelope) error {
 	if err != nil {
 		return err
 	}
-	return h.service.CancelShortages(
-		ctx,
-		actor,
-		list,
-		domain.Source{MealPlanID: plan, MealItemID: item, Revision: revision},
-	)
+	source := domain.Source{
+		MealPlanID: plan,
+		MealItemID: item,
+		Revision:   revision,
+	}
+	if payload.WeekStart != "" {
+		return h.service.CancelWeeklyShortages(ctx, actor, payload.WeekStart, source)
+	}
+	return h.service.CancelShortages(ctx, actor, list, source)
 }

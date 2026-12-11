@@ -29,29 +29,61 @@ func (s *Service) RetryAfterPurchase(ctx context.Context, input PurchaseConfirma
 		if plan == nil {
 			return domain.ErrPlanNotFound
 		}
-		item, _, err := p.Item(ctx).Get(input.PlanID, input.ItemID)
+		item, version, err := p.Item(ctx).GetForUpdate(input.PlanID, input.ItemID)
 		if err != nil {
 			return err
 		}
 		if item == nil {
 			return domain.ErrInvalidItem
 		}
-		data := item.Data()
-		if data.Revision != input.Revision || data.ShoppingListID != input.ShoppingListID ||
-			(data.State != domain.Missing && data.State != domain.Planning && data.State != domain.Ready) {
-			if input.OperationID == uuid.Nil() {
-				return nil
-			}
-			return s.skipPurchaseAllocation(ctx, input)
-		}
-		if data.State == domain.Ready && input.OperationID == uuid.Nil() {
+		return s.retryLoadedItem(ctx, p, item, version, input)
+	})
+}
+
+func (s *Service) retryLoadedItem(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	item *domain.Item,
+	version uint64,
+	input PurchaseConfirmation,
+) error {
+	data := item.Data()
+	if !matchesPurchase(data, input) {
+		if input.OperationID == uuid.Nil() {
 			return nil
 		}
-		if s.dispatcherFactory == nil {
-			return errors.New("event dispatcher is not configured")
+		return s.skipPurchaseAllocation(ctx, input)
+	}
+	if input.OperationID == uuid.Nil() && (data.WeekStart != "" || data.State == domain.Ready) {
+		return nil
+	}
+	if data.WeekStart != "" && data.ShoppingListID == uuid.Nil() {
+		// StockReplenished may arrive before the binding event from Shopping.
+		changed, err := item.BindShoppingList(data.WeekStart, input.ShoppingListID)
+		if err != nil {
+			return err
 		}
-		return s.dispatchPlanningRequest(ctx, input.ActorID, item, true, input.OperationID)
-	})
+		if changed {
+			if err := p.Item(ctx).Update(item, version); err != nil {
+				return err
+			}
+		}
+	}
+	if s.dispatcherFactory == nil {
+		return errors.New("event dispatcher is not configured")
+	}
+	return s.dispatchPlanningRequest(ctx, input.ActorID, item, true, input.OperationID)
+}
+
+func matchesPurchase(data domain.ItemData, input PurchaseConfirmation) bool {
+	if data.Revision != input.Revision {
+		return false
+	}
+	if data.ShoppingListID != input.ShoppingListID &&
+		(data.WeekStart == "" || data.ShoppingListID != uuid.Nil()) {
+		return false
+	}
+	return data.State == domain.Missing || data.State == domain.Planning || data.State == domain.Ready
 }
 
 func (s *Service) skipPurchaseAllocation(ctx context.Context, input PurchaseConfirmation) error {
@@ -83,11 +115,16 @@ func (s *Service) dispatchPlanningRequest(
 ) error {
 	data := item.Data()
 	request := &mealplannerevents.MealPlanningRequested{
-		PlanId: data.PlanID.String(), ItemId: data.ID.String(), Revision: data.Revision.String(),
-		ActorId: actor.String(), ShoppingListId: data.ShoppingListID.String(),
+		PlanId:            data.PlanID.String(),
+		ItemId:            data.ID.String(),
+		Revision:          data.Revision.String(),
+		ActorId:           actor.String(),
+		ShoppingListId:    data.EventShoppingListID(),
+		WeekStart:         data.WeekStart,
 		ExtendReservation: extend,
 	}
 	if operationID != uuid.Nil() {
+		request.ShoppingListId = data.ShoppingListID.String()
 		request.ReplenishmentOperationId = operationID.String()
 	}
 	for _, id := range data.InventoryIDs {
@@ -96,7 +133,10 @@ func (s *Service) dispatchPlanningRequest(
 	for _, ingredient := range data.Ingredients {
 		request.Ingredients = append(
 			request.Ingredients,
-			&mealplannerevents.MealIngredient{ProductId: ingredient.ProductID.String(), Quantity: ingredient.Quantity},
+			&mealplannerevents.MealIngredient{
+				ProductId: ingredient.ProductID.String(),
+				Quantity:  ingredient.Quantity,
+			},
 		)
 	}
 	if err := s.dispatcherFactory.NewDispatcher(ctx).Dispatch(request); err != nil {

@@ -56,10 +56,21 @@ func decodeItem(raw []byte, planID, itemID uuid.UUID) (*domain.Item, error) {
 	return domain.RestoreItem(data)
 }
 func (r *itemRepository) Get(planID, itemID uuid.UUID) (*domain.Item, uint64, error) {
+	return r.get(planID, itemID, false)
+}
+
+func (r *itemRepository) GetForUpdate(planID, itemID uuid.UUID) (*domain.Item, uint64, error) {
+	return r.get(planID, itemID, true)
+}
+
+func (r *itemRepository) get(planID, itemID uuid.UUID, lock bool) (*domain.Item, uint64, error) {
 	var raw []byte
 	var version uint64
-	err := r.client.QueryRowContext(r.ctx, "mealitem.get", `SELECT payload, row_version FROM meal_items WHERE id = ? AND plan_id = ?`, itemID[:], planID[:]).
-		Scan(&raw, &version)
+	query := `SELECT payload, row_version FROM meal_items WHERE id = ? AND plan_id = ?`
+	if lock {
+		query += " FOR UPDATE"
+	}
+	err := r.client.QueryRowContext(r.ctx, "mealitem.get", query, itemID[:], planID[:]).Scan(&raw, &version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, 0, nil
 	}

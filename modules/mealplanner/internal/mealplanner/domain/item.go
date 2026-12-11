@@ -69,6 +69,7 @@ type ItemData struct {
 	Ingredients                    []Ingredient
 	InventoryIDs                   []uuid.UUID
 	ShoppingListID                 uuid.UUID
+	WeekStart                      string `json:",omitempty"`
 	Revision                       uuid.UUID
 	ReservationVersion             uint64
 	State                          ItemState
@@ -89,8 +90,11 @@ type Item struct{ data ItemData }
 
 func NewItem(data ItemData) (*Item, error) {
 	if data.ID == uuid.Nil() || data.PlanID == uuid.Nil() || data.Revision == uuid.Nil() ||
-		data.ShoppingListID == uuid.Nil() || data.ScheduledAt.IsZero() || len(data.InventoryIDs) == 0 ||
+		(data.WeekStart == "" && data.ShoppingListID == uuid.Nil()) || data.ScheduledAt.IsZero() || len(data.InventoryIDs) == 0 ||
 		!validIngredients(data.Ingredients) {
+		return nil, ErrInvalidItem
+	}
+	if data.WeekStart != "" && !ValidWeekStart(data.WeekStart) {
 		return nil, ErrInvalidItem
 	}
 	switch data.Kind {
@@ -130,7 +134,9 @@ func NewItem(data ItemData) (*Item, error) {
 	data.PendingReplacement = nil
 	data.ReservationVersion = 0
 	data.ScheduledAt = data.ScheduledAt.UTC()
-	return &Item{data: data}, nil
+	return &Item{
+		data: data,
+	}, nil
 }
 
 func RestoreItem(data ItemData) (*Item, error) {
@@ -214,7 +220,9 @@ func (i *Item) Data() ItemData {
 	data.Allocations = append([]AllocationLine(nil), data.Allocations...)
 	if data.PendingReplacement != nil {
 		replacement := *data.PendingReplacement
-		replacement.Data = (&Item{data: replacement.Data}).Data()
+		replacement.Data = (&Item{
+			data: replacement.Data,
+		}).Data()
 		data.PendingReplacement = &replacement
 	}
 	return data
@@ -307,6 +315,9 @@ func (i *Item) RestartAfterCancellation(nextRevision uuid.UUID) bool {
 		return true
 	}
 	i.data.Revision = nextRevision
+	if i.data.WeekStart != "" {
+		i.data.ShoppingListID = uuid.Nil()
+	}
 	i.data.State = Planning
 	i.data.ReservationVersion = 0
 	i.data.Shortages = nil
@@ -375,7 +386,10 @@ func (i *Item) ApplyAllocation(
 	seen := make(map[reservationLine]AllocationLine)
 	reservationInventories := make(map[uuid.UUID]uuid.UUID)
 	for _, line := range allocations {
-		key := reservationLine{line.ReservationID, line.ProductID}
+		key := reservationLine{
+			line.ReservationID,
+			line.ProductID,
+		}
 		quantity, ok := remaining[line.ProductID]
 		_, duplicate := seen[key]
 		inventory, bound := reservationInventories[line.ReservationID]
@@ -389,7 +403,10 @@ func (i *Item) ApplyAllocation(
 	}
 
 	for _, previous := range i.data.Allocations {
-		if seen[reservationLine{previous.ReservationID, previous.ProductID}] != previous {
+		if seen[reservationLine{
+			previous.ReservationID,
+			previous.ProductID,
+		}] != previous {
 			return false, ErrInvalidItem
 		}
 	}

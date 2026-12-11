@@ -335,7 +335,7 @@ components:
         shoppingListId: {type: string, description: 'Legacy plans only; omit for configured plans.'}
     mealItem:
       type: object
-      required: [id, planId, kind, scheduledAt, state, revision, reservationVersion, ingredients, allocations, inventoryIds, shoppingListId]
+      required: [id, planId, kind, scheduledAt, state, revision, reservationVersion, ingredients, allocations, inventoryIds]
       properties:
         id: {type: string}
         planId: {type: string}
@@ -350,7 +350,7 @@ components:
         recipeInstructions: {type: string}
         servings: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
         inventoryIds: {type: array, items: {type: string}}
-        shoppingListId: {type: string}
+        shoppingListId: {type: string, description: "Assigned shopping list; absent until a weekly shortage is recorded."}
         ingredients: {type: array, items: {$ref: '#/components/schemas/ingredient'}}
         allocations: {type: array, items: {$ref: '#/components/schemas/allocationLine'}}
         shortages:

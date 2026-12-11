@@ -25,7 +25,7 @@ func (s *Service) CompleteItem(ctx context.Context, actor, planID, itemID uuid.U
 		if plan == nil {
 			return domain.ErrPlanNotFound
 		}
-		item, version, err := p.Item(ctx).Get(planID, itemID)
+		item, version, err := p.Item(ctx).GetForUpdate(planID, itemID)
 		if err != nil {
 			return err
 		}
@@ -50,13 +50,17 @@ func (s *Service) CompleteItem(ctx context.Context, actor, planID, itemID uuid.U
 			ItemId:         itemID.String(),
 			Revision:       data.Revision.String(),
 			ActorId:        actor.String(),
-			ShoppingListId: data.ShoppingListID.String(),
+			ShoppingListId: data.EventShoppingListID(),
+			WeekStart:      data.WeekStart,
 		}
 		for _, inventoryID := range data.InventoryIDs {
 			request.InventoryIds = append(request.InventoryIds, inventoryID.String())
 		}
 		metadata, err := json.Marshal(
-			map[string]string{auditPlanIDKey: planID.String(), auditRevisionKey: data.Revision.String()},
+			map[string]string{
+				auditPlanIDKey:   planID.String(),
+				auditRevisionKey: data.Revision.String(),
+			},
 		)
 		if err != nil {
 			return err
@@ -66,8 +70,11 @@ func (s *Service) CompleteItem(ctx context.Context, actor, planID, itemID uuid.U
 			return err
 		}
 		return dispatcher.Dispatch(&auditevents.AuditRecordRequested{
-			ActorId: actor.String(), Action: "meal_item.completion_requested", TargetType: auditMealItemTarget,
-			TargetId: itemID.String(), MetadataJson: metadata,
+			ActorId:      actor.String(),
+			Action:       "meal_item.completion_requested",
+			TargetType:   auditMealItemTarget,
+			TargetId:     itemID.String(),
+			MetadataJson: metadata,
 		})
 	})
 	if err != nil {
@@ -78,11 +85,12 @@ func (s *Service) CompleteItem(ctx context.Context, actor, planID, itemID uuid.U
 
 type CompletionConfirmation struct {
 	ActorID, PlanID, ItemID, Revision, ShoppingListID uuid.UUID
+	WeekStart                                         string
 }
 
 func (s *Service) ConfirmCompletion(ctx context.Context, input CompletionConfirmation) error {
 	if input.ActorID == uuid.Nil() || input.PlanID == uuid.Nil() || input.ItemID == uuid.Nil() ||
-		input.Revision == uuid.Nil() || input.ShoppingListID == uuid.Nil() {
+		input.Revision == uuid.Nil() || !validEventRoute(input.WeekStart, input.ShoppingListID) {
 		return domain.ErrInvalidItem
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
@@ -93,7 +101,7 @@ func (s *Service) ConfirmCompletion(ctx context.Context, input CompletionConfirm
 		if plan == nil {
 			return domain.ErrPlanNotFound
 		}
-		item, version, err := p.Item(ctx).Get(input.PlanID, input.ItemID)
+		item, version, err := p.Item(ctx).GetForUpdate(input.PlanID, input.ItemID)
 		if err != nil {
 			return err
 		}
@@ -104,7 +112,7 @@ func (s *Service) ConfirmCompletion(ctx context.Context, input CompletionConfirm
 		if data.Revision != input.Revision {
 			return nil
 		}
-		if data.ShoppingListID != input.ShoppingListID {
+		if !data.MatchesShoppingRoute(input.WeekStart, input.ShoppingListID) {
 			return domain.ErrInvalidItem
 		}
 		if !item.ConfirmCompletion(input.Revision) {
@@ -117,14 +125,20 @@ func (s *Service) ConfirmCompletion(ctx context.Context, input CompletionConfirm
 			return errors.New("event dispatcher is not configured")
 		}
 		metadata, err := json.Marshal(
-			map[string]string{auditPlanIDKey: input.PlanID.String(), auditRevisionKey: input.Revision.String()},
+			map[string]string{
+				auditPlanIDKey:   input.PlanID.String(),
+				auditRevisionKey: input.Revision.String(),
+			},
 		)
 		if err != nil {
 			return err
 		}
 		if err := s.dispatcherFactory.NewDispatcher(ctx).Dispatch(&auditevents.AuditRecordRequested{
-			ActorId: input.ActorID.String(), Action: "meal_item.completed", TargetType: auditMealItemTarget,
-			TargetId: input.ItemID.String(), MetadataJson: metadata,
+			ActorId:      input.ActorID.String(),
+			Action:       "meal_item.completed",
+			TargetType:   auditMealItemTarget,
+			TargetId:     input.ItemID.String(),
+			MetadataJson: metadata,
 		}); err != nil {
 			return err
 		}

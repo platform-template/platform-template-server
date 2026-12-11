@@ -16,6 +16,7 @@ message MealPlanningRequested {
  string replenishment_operation_id = 9;
  bool skip_replenishment_allocation = 10;
   string request_id = 100;
+ string week_start = 11;
 }
 
 message MealCancellationRequested {
@@ -26,6 +27,7 @@ message MealCancellationRequested {
  string shopping_list_id = 5;
  repeated string inventory_ids = 6;
   string request_id = 100;
+ string week_start = 7;
 }
 
 message MealCompletionRequested {
@@ -36,4 +38,5 @@ message MealCompletionRequested {
  string shopping_list_id = 5;
  repeated string inventory_ids = 6;
   string request_id = 100;
+ string week_start = 7;
 }

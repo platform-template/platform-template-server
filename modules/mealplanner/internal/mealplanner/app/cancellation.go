@@ -25,7 +25,7 @@ func (s *Service) CancelItem(ctx context.Context, actor, planID, itemID uuid.UUI
 		if plan == nil {
 			return domain.ErrPlanNotFound
 		}
-		item, version, err := p.Item(ctx).Get(planID, itemID)
+		item, version, err := p.Item(ctx).GetForUpdate(planID, itemID)
 		if err != nil {
 			return err
 		}
@@ -42,49 +42,64 @@ func (s *Service) CancelItem(ctx context.Context, actor, planID, itemID uuid.UUI
 			}
 			return p.Item(ctx).Update(item, version)
 		}
-		if err := item.RequestCancellation(); err != nil {
-			return err
-		}
-		if err := p.Item(ctx).Update(item, version); err != nil {
-			return err
-		}
-		if s.dispatcherFactory == nil {
-			return errors.New("event dispatcher is not configured")
-		}
-		request := &mealplannerevents.MealCancellationRequested{
-			PlanId:         planID.String(),
-			ItemId:         itemID.String(),
-			Revision:       data.Revision.String(),
-			ActorId:        actor.String(),
-			ShoppingListId: data.ShoppingListID.String(),
-		}
-		for _, id := range data.InventoryIDs {
-			request.InventoryIds = append(request.InventoryIds, id.String())
-		}
-		dispatcher := s.dispatcherFactory.NewDispatcher(ctx)
-		if err := dispatcher.Dispatch(request); err != nil {
-			return err
-		}
-		metadata, err := json.Marshal(
-			map[string]string{auditPlanIDKey: planID.String(), auditRevisionKey: data.Revision.String()},
-		)
-		if err != nil {
-			return err
-		}
-		return dispatcher.Dispatch(
-			&auditevents.AuditRecordRequested{
-				ActorId:      actor.String(),
-				Action:       "meal_item.cancellation_requested",
-				TargetType:   auditMealItemTarget,
-				TargetId:     itemID.String(),
-				MetadataJson: metadata,
-			},
-		)
+		return s.requestCancellation(ctx, p, actor, item, version)
 	})
 	if err != nil {
 		return fmt.Errorf("cancel meal item: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) requestCancellation(
+	ctx context.Context,
+	p *mysql.RepositoryProvider,
+	actor uuid.UUID,
+	item *domain.Item,
+	version uint64,
+) error {
+	data := item.Data()
+	if err := item.RequestCancellation(); err != nil {
+		return err
+	}
+	if err := p.Item(ctx).Update(item, version); err != nil {
+		return err
+	}
+	if s.dispatcherFactory == nil {
+		return errors.New("event dispatcher is not configured")
+	}
+	request := &mealplannerevents.MealCancellationRequested{
+		PlanId:         data.PlanID.String(),
+		ItemId:         data.ID.String(),
+		Revision:       data.Revision.String(),
+		ActorId:        actor.String(),
+		ShoppingListId: data.EventShoppingListID(),
+		WeekStart:      data.WeekStart,
+	}
+	for _, id := range data.InventoryIDs {
+		request.InventoryIds = append(request.InventoryIds, id.String())
+	}
+	dispatcher := s.dispatcherFactory.NewDispatcher(ctx)
+	if err := dispatcher.Dispatch(request); err != nil {
+		return err
+	}
+	metadata, err := json.Marshal(
+		map[string]string{
+			auditPlanIDKey:   data.PlanID.String(),
+			auditRevisionKey: data.Revision.String(),
+		},
+	)
+	if err != nil {
+		return err
+	}
+	return dispatcher.Dispatch(
+		&auditevents.AuditRecordRequested{
+			ActorId:      actor.String(),
+			Action:       "meal_item.cancellation_requested",
+			TargetType:   auditMealItemTarget,
+			TargetId:     data.ID.String(),
+			MetadataJson: metadata,
+		},
+	)
 }
 
 func validateItemOperation(actor, planID, itemID uuid.UUID) error {
@@ -96,13 +111,14 @@ func validateItemOperation(actor, planID, itemID uuid.UUID) error {
 
 type CancellationConfirmation struct {
 	ActorID, PlanID, ItemID, Revision, ShoppingListID uuid.UUID
+	WeekStart                                         string
 	Participant                                       domain.CancellationParticipant
 }
 
 func (s *Service) ConfirmCancellation(ctx context.Context, input CancellationConfirmation) error {
 	if input.ActorID == uuid.Nil() || input.PlanID == uuid.Nil() || input.ItemID == uuid.Nil() ||
 		input.Revision == uuid.Nil() ||
-		input.ShoppingListID == uuid.Nil() {
+		!validEventRoute(input.WeekStart, input.ShoppingListID) {
 		return domain.ErrInvalidItem
 	}
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
@@ -113,7 +129,7 @@ func (s *Service) ConfirmCancellation(ctx context.Context, input CancellationCon
 		if plan == nil {
 			return domain.ErrPlanNotFound
 		}
-		item, version, err := p.Item(ctx).Get(input.PlanID, input.ItemID)
+		item, version, err := p.Item(ctx).GetForUpdate(input.PlanID, input.ItemID)
 		if err != nil {
 			return err
 		}
@@ -124,7 +140,7 @@ func (s *Service) ConfirmCancellation(ctx context.Context, input CancellationCon
 		if data.Revision != input.Revision {
 			return nil
 		}
-		if data.ShoppingListID != input.ShoppingListID {
+		if !data.MatchesShoppingRoute(input.WeekStart, input.ShoppingListID) {
 			return domain.ErrInvalidItem
 		}
 		changed, err := item.ConfirmCancellation(input.Revision, input.Participant)
@@ -148,7 +164,10 @@ func (s *Service) ConfirmCancellation(ctx context.Context, input CancellationCon
 			return errors.New("event dispatcher is not configured")
 		}
 		metadata, err := json.Marshal(
-			map[string]string{auditPlanIDKey: input.PlanID.String(), auditRevisionKey: input.Revision.String()},
+			map[string]string{
+				auditPlanIDKey:   input.PlanID.String(),
+				auditRevisionKey: input.Revision.String(),
+			},
 		)
 		if err != nil {
 			return err

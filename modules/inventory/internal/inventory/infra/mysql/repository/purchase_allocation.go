@@ -41,7 +41,9 @@ func (r *allocationRepository) checkPurchaseSource(id uuid.UUID, source *domain.
 }
 
 func (r *allocationRepository) lockPurchase(id uuid.UUID) (*domain.PurchaseAllocation, error) {
-	purchase := &domain.PurchaseAllocation{OperationID: id}
+	purchase := &domain.PurchaseAllocation{
+		OperationID: id,
+	}
 	var demand, list, plan, item, revision, inventory, product, reservation []byte
 	err := r.client.QueryRowContext(r.ctx, "purchase.lock_source", `
 		SELECT inventory_id,product_id,quantity FROM stock_replenishment_operations WHERE id = ? FOR UPDATE`, id[:]).Scan(
@@ -68,9 +70,34 @@ func (r *allocationRepository) lockPurchase(id uuid.UUID) (*domain.PurchaseAlloc
 		raw []byte
 		dst *uuid.UUID
 	}{
-		{demand, &purchase.Source.DemandID}, {list, &purchase.Source.ShoppingListID},
-		{plan, &purchase.Source.PlanID}, {item, &purchase.Source.ItemID},
-		{revision, &purchase.Source.Revision}, {inventory, &purchase.InventoryID}, {product, &purchase.ProductID},
+		{
+			demand,
+			&purchase.Source.DemandID,
+		},
+		{
+			list,
+			&purchase.Source.ShoppingListID,
+		},
+		{
+			plan,
+			&purchase.Source.PlanID,
+		},
+		{
+			item,
+			&purchase.Source.ItemID,
+		},
+		{
+			revision,
+			&purchase.Source.Revision,
+		},
+		{
+			inventory,
+			&purchase.InventoryID,
+		},
+		{
+			product,
+			&purchase.ProductID,
+		},
 	} {
 		if len(pair.raw) != 16 {
 			return nil, domain.ErrInvalidAllocation
@@ -92,6 +119,11 @@ func (r *allocationRepository) ExtendForPurchase(
 	operationID uuid.UUID,
 	skip bool,
 ) (domain.AllocationResult, *domain.PurchaseAllocation, error) {
+	if identity.ShoppingListID == uuid.Nil() ||
+		!domain.ValidAllocationRoute(identity.ShoppingListID, identity.WeekStart, true) ||
+		(skip && identity.WeekStart != "") {
+		return domain.AllocationResult{}, nil, domain.ErrInvalidAllocation
+	}
 	purchase, err := r.lockPurchase(operationID)
 	if err != nil {
 		return domain.AllocationResult{}, nil, err

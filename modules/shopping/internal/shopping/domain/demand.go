@@ -20,6 +20,12 @@ type Source struct {
 	Revision   uuid.UUID
 }
 
+type WeeklySourceState struct {
+	ListID    uuid.UUID
+	Cancelled bool
+	Rejected  bool
+}
+
 type DemandData struct {
 	ID                 uuid.UUID
 	ListID             uuid.UUID
@@ -165,6 +171,10 @@ type DemandRepository interface {
 	Update(*Demand) error
 	LockSource(listID uuid.UUID, source Source) (bool, error)
 	CancelSource(listID uuid.UUID, source Source) (bool, error)
+	LockWeeklySource(weekStart string, source Source) (WeeklySourceState, error)
+	BindWeeklySource(revision, listID uuid.UUID) error
+	RejectWeeklySource(revision uuid.UUID) error
+	CancelWeeklySource(weekStart string, source Source) (listID uuid.UUID, changed bool, err error)
 	RegisterAllocation(revision uuid.UUID, version uint64, hash [32]byte) (bool, error)
 	CreateAutomatic(*Demand) (bool, error)
 	LockBySource(listID uuid.UUID, source Source) ([]*Demand, error)
