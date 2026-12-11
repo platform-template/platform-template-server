@@ -24,7 +24,9 @@ type handler struct {
 }
 
 func NewHandler(svc *app.Service) publicapi.StrictServerInterface {
-	return &handler{svc: svc}
+	return &handler{
+		svc: svc,
+	}
 }
 
 func (h *handler) GetCurrentIdentity(
@@ -96,10 +98,18 @@ func withAuthenticatedUser(next publicapi.StrictHandlerFunc, operationID string)
 		userID, err := uuid.Parse(r.Header.Get(authUserHeader))
 		if err != nil || userID == uuid.Nil() {
 			switch operationID {
-			case "updateCurrentIdentity":
+			case "UpdateCurrentIdentity":
 				return publicapi.UpdateCurrentIdentity401Response{}, nil
-			case "getCurrentIdentity":
+			case "GetCurrentIdentity":
 				return publicapi.GetCurrentIdentity401Response{}, nil
+			case "ListUsers":
+				return publicapi.ListUsers401Response{}, nil
+			case "GetUser":
+				return publicapi.GetUser401Response{}, nil
+			case "SearchUsers":
+				return publicapi.SearchUsers401Response{}, nil
+			case "GetDirectoryUser":
+				return publicapi.GetDirectoryUser401Response{}, nil
 			default:
 				return nil, fmt.Errorf("unknown protected operation: %s", operationID)
 			}

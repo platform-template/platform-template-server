@@ -8,3 +8,17 @@ routes:
     disableHostRewrite: true
     interceptors:
       - id: session
+  - pattern: '^/api/v1/identity/users(?:/[^/]+)?$'
+    allowedMethods: [GET]
+    target: identity-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: session
+      - id: authz
+        parameters: {module_key: identity, superuser: "true"}
+  - pattern: '^/api/v1/identity/directory(?:/[^/]+)?$'
+    allowedMethods: [GET]
+    target: identity-service:8082
+    disableHostRewrite: true
+    interceptors:
+      - id: session

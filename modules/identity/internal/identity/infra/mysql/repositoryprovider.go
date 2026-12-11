@@ -22,3 +22,7 @@ type RepositoryProvider struct {
 func (p *RepositoryProvider) Identity(ctx context.Context) domain.IdentityRepository {
 	return repository.NewIdentityRepository(ctx, p.client)
 }
+
+func (p *RepositoryProvider) Directory(ctx context.Context) *repository.DirectoryRepository {
+	return repository.NewDirectoryRepository(ctx, p.client)
+}

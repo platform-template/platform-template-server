@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
@@ -16,7 +19,9 @@ type Service struct {
 }
 
 func NewService(unit uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]) *Service {
-	return &Service{unit: unit}
+	return &Service{
+		unit: unit,
+	}
 }
 
 func (s *Service) CreateWithID(
@@ -101,4 +106,33 @@ func (s *Service) Update(
 	}
 
 	return user, nil
+}
+
+var ErrInvalidSearch = errors.New("invalid user search")
+
+func (s *Service) Search(
+	ctx context.Context,
+	search string,
+	limit, offset int,
+	directory bool,
+) ([]*domain.User, bool, error) {
+	search = strings.TrimSpace(search)
+	if limit < 1 || limit > 100 || offset < 0 || offset > 2147483647 ||
+		utf8.RuneCountInString(search) > 255 || (directory && utf8.RuneCountInString(search) < 3) {
+		return nil, false, ErrInvalidSearch
+	}
+	var users []*domain.User
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		var err error
+		users, err = provider.Directory(ctx).Search(search, limit+1, offset, directory)
+		return err
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	hasNext := len(users) > limit
+	if hasNext {
+		users = users[:limit]
+	}
+	return users, hasNext, nil
 }

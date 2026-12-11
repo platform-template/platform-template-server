@@ -36,8 +36,94 @@ paths:
         "401": {description: Missing or invalid authenticated user}
         "404": {description: User not found}
         "500": {description: Internal server error}
+  /api/v1/identity/users:
+    get:
+      operationId: listUsers
+      description: Administrator user directory.
+      parameters:
+        - {name: search, in: query, schema: {type: string, maxLength: 255}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647}}
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/userPage"}
+        "400": {description: Invalid search or pagination}
+        "401": {description: Authentication required}
+        "403": {description: Superuser required}
+        "500": {description: Internal server error}
+  /api/v1/identity/users/{id}:
+    get:
+      operationId: getUser
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: User details (Superuser only)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/identity"}
+        "400": {description: Invalid ID}
+        "401": {description: Authentication required}
+        "403": {description: Superuser required}
+        "404": {description: User not found}
+        "500": {description: Internal server error}
+  /api/v1/identity/directory:
+    get:
+      operationId: searchUsers
+      description: Authenticated user search for sharing. Only display names and IDs are returned.
+      parameters:
+        - {name: search, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 255}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647}}
+      responses:
+        "200":
+          description: Matching directory entries
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/directoryPage"}
+        "400": {description: Invalid search or pagination}
+        "401": {description: Authentication required}
+        "500": {description: Internal server error}
+  /api/v1/identity/directory/{id}:
+    get:
+      operationId: getDirectoryUser
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Display name only
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/directoryUser"}
+        "400": {description: Invalid ID}
+        "401": {description: Authentication required}
+        "404": {description: User not found}
+        "500": {description: Internal server error}
 components:
   schemas:
+    userPage:
+      type: object
+      required: [users, hasNext]
+      properties:
+        users: {type: array, items: {$ref: "#/components/schemas/identity"}}
+        hasNext: {type: boolean}
+    directoryPage:
+      type: object
+      required: [users, hasNext]
+      properties:
+        users: {type: array, items: {$ref: "#/components/schemas/directoryUser"}}
+        hasNext: {type: boolean}
+    directoryUser:
+      type: object
+      required: [userId, firstName, lastName]
+      properties:
+        userId: {type: string, format: uuid}
+        firstName: {type: string}
+        lastName: {type: string}
+        middleName: {type: string}
     identity:
       type: object
       required: [userId, login, firstName, lastName, email]
