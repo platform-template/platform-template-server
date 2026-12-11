@@ -4,6 +4,23 @@ info:
   title: Mealplanner service public API
   x-api-identifier: mealplannerpublicapi
 paths:
+  /api/public/v1/meal-items/{itemId}:
+    parameters:
+      - {name: itemId, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getItemByID
+      description: Returns a meal item by ID only when the caller can view its meal plan.
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Current item state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/mealItem'}
+        '400': {description: Invalid identifier}
+        '401': {description: Invalid session}
+        '404': {description: Item not found or inaccessible}
+        '500': {description: Internal error or stored numeric value outside the safe JSON integer range}
   /api/public/v1/meal-plans:
     get:
       operationId: listPlans
@@ -25,7 +42,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/planInput'}
+            schema: {$ref: '#/components/schemas/createPlanInput'}
       responses:
         '201':
           description: Created
@@ -33,6 +50,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/plan'}
         '400': {description: Invalid input}
+        '403': {description: Linked inventory access denied}
   /api/public/v1/meal-plans/{id}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
@@ -59,6 +77,22 @@ paths:
         '204': {description: Renamed}
         '400': {description: Invalid input}
         '404': {description: Plan not found}
+  /api/public/v1/meal-plans/{id}/inventories:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put:
+      operationId: updatePlanInventories
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/planInventoriesInput'}
+      responses:
+        '204': {description: Plan inventory settings updated; existing meal item snapshots remain unchanged}
+        '400': {description: Invalid input}
+        '403': {description: Linked inventory access denied}
+        '404': {description: Plan not found or inaccessible}
   /api/public/v1/meal-plans/{planId}/items:
     parameters:
       - {name: planId, in: path, required: true, schema: {type: string}}
@@ -79,6 +113,7 @@ paths:
         '400': {description: Invalid input}
         '403': {description: Linked resource access denied}
         '404': {description: Plan not found}
+        '409': {description: Plan inventory settings changed concurrently}
     get:
       operationId: listCalendar
       security: [{sessionCookie: []}]
@@ -143,8 +178,9 @@ paths:
               properties:
                 scheduledAt: {type: string, format: date-time}
       responses:
-        '204': {description: Item rescheduled}
+        '204': {description: Item rescheduled or cross-week replacement accepted}
         '400': {description: Invalid item state or input}
+        '403': {description: Linked resource access denied}
         '404': {description: Plan or item not found}
         '409': {description: Concurrent modification}
   /api/public/v1/meal-plans/{planId}/items/{itemId}/completion:
@@ -261,11 +297,25 @@ components:
   schemas:
     plan:
       type: object
-      required: [id, name]
+      required: [id, name, inventoryIds, timeZone]
       properties:
         id: {type: string}
         name: {type: string}
         role: {type: string, description: "Caller's resource role in list responses."}
+        inventoryIds: {type: array, items: {type: string}, description: "Configured inventory IDs; empty for legacy plans."}
+        timeZone: {type: string, description: "IANA time zone; UTC for legacy plans."}
+    createPlanInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        inventoryIds: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
+        timeZone: {type: string, description: "IANA time zone; defaults to UTC when omitted."}
+    planInventoriesInput:
+      type: object
+      required: [inventoryIds]
+      properties:
+        inventoryIds: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
     planInput:
       type: object
       required: [name]
@@ -273,7 +323,7 @@ components:
         name: {type: string, minLength: 1, maxLength: 255}
     itemInput:
       type: object
-      required: [kind, scheduledAt, inventoryIds, shoppingListId]
+      required: [kind, scheduledAt]
       properties:
         kind: {type: string, enum: [dish, product]}
         recipeId: {type: string}
@@ -281,8 +331,8 @@ components:
         productId: {type: string}
         quantity: {type: integer, format: int64, minimum: 1, maximum: 1000000000}
         scheduledAt: {type: string, format: date-time}
-        inventoryIds: {type: array, minItems: 1, items: {type: string}}
-        shoppingListId: {type: string}
+        inventoryIds: {type: array, minItems: 1, uniqueItems: true, items: {type: string}, description: 'Legacy plans only; omit for configured plans.'}
+        shoppingListId: {type: string, description: 'Legacy plans only; omit for configured plans.'}
     mealItem:
       type: object
       required: [id, planId, kind, scheduledAt, state, revision, reservationVersion, ingredients, allocations, inventoryIds, shoppingListId]

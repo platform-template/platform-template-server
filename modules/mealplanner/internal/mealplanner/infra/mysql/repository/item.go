@@ -20,7 +20,10 @@ type itemRepository struct {
 }
 
 func NewItemRepository(ctx context.Context, client mysql.ClientContext) domain.ItemRepository {
-	return &itemRepository{ctx: ctx, client: client}
+	return &itemRepository{
+		ctx:    ctx,
+		client: client,
+	}
 }
 func (r *itemRepository) Create(item *domain.Item) error {
 	data := item.Data()
@@ -65,6 +68,23 @@ func (r *itemRepository) Get(planID, itemID uuid.UUID) (*domain.Item, uint64, er
 	}
 	item, err := decodeItem(raw, planID, itemID)
 	return item, version, err
+}
+
+func (r *itemRepository) FindPlanID(itemID uuid.UUID) (uuid.UUID, error) {
+	var raw []byte
+	err := r.client.QueryRowContext(
+		r.ctx,
+		"mealitem.find_plan",
+		`SELECT plan_id FROM meal_items WHERE id = ?`,
+		itemID[:],
+	).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil(), nil
+	}
+	if err != nil {
+		return uuid.Nil(), fmt.Errorf("find meal item plan: %w", err)
+	}
+	return parseBinaryUUID(raw)
 }
 func (r *itemRepository) List(planID uuid.UUID, from, to time.Time) ([]*domain.Item, error) {
 	if from.IsZero() || to.IsZero() || !from.Before(to) {

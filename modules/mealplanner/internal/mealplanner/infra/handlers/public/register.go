@@ -79,7 +79,9 @@ type userIDKey struct{}
 func authenticatePlans(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		const base = "/api/public/v1/meal-plans"
-		if r.URL.Path != base && !strings.HasPrefix(r.URL.Path, base+"/") {
+		const items = "/api/public/v1/meal-items"
+		if r.URL.Path != base && !strings.HasPrefix(r.URL.Path, base+"/") &&
+			r.URL.Path != items && !strings.HasPrefix(r.URL.Path, items+"/") {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -17,6 +17,7 @@ type PlanRepository interface {
 
 type ItemRepository interface {
 	Create(*Item) error
+	FindPlanID(itemID uuid.UUID) (uuid.UUID, error)
 	Get(planID, itemID uuid.UUID) (*Item, uint64, error)
 	List(planID uuid.UUID, from, to time.Time) ([]*Item, error)
 	Update(*Item, uint64) error

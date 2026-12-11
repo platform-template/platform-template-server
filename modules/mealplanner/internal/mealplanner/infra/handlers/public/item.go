@@ -18,12 +18,17 @@ func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 		return publicapi.MealItem{}, jsonnumber.ErrUnsafeInteger
 	}
 	result := publicapi.MealItem{
-		Id: data.ID.String(), PlanId: data.PlanID.String(), Kind: string(data.Kind), ScheduledAt: data.ScheduledAt,
-		State: string(data.State), Revision: data.Revision.String(),
-		ReservationVersion: data.ReservationVersion, ShoppingListId: data.ShoppingListID.String(),
-		InventoryIds: make([]string, 0, len(data.InventoryIDs)),
-		Ingredients:  make([]publicapi.Ingredient, 0, len(data.Ingredients)),
-		Allocations:  make([]publicapi.AllocationLine, 0, len(data.Allocations)),
+		Id:                 data.ID.String(),
+		PlanId:             data.PlanID.String(),
+		Kind:               string(data.Kind),
+		ScheduledAt:        data.ScheduledAt,
+		State:              string(data.State),
+		Revision:           data.Revision.String(),
+		ReservationVersion: data.ReservationVersion,
+		ShoppingListId:     data.ShoppingListID.String(),
+		InventoryIds:       make([]string, 0, len(data.InventoryIDs)),
+		Ingredients:        make([]publicapi.Ingredient, 0, len(data.Ingredients)),
+		Allocations:        make([]publicapi.AllocationLine, 0, len(data.Allocations)),
 	}
 	if data.Kind == domain.Dish {
 		recipeID := data.RecipeID.String()
@@ -41,7 +46,8 @@ func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 			return publicapi.MealItem{}, jsonnumber.ErrUnsafeInteger
 		}
 		result.Ingredients = append(result.Ingredients, publicapi.Ingredient{
-			ProductId: ingredient.ProductID.String(), Quantity: ingredient.Quantity,
+			ProductId: ingredient.ProductID.String(),
+			Quantity:  ingredient.Quantity,
 		})
 	}
 	for _, line := range data.Allocations {
@@ -49,8 +55,10 @@ func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 			return publicapi.MealItem{}, jsonnumber.ErrUnsafeInteger
 		}
 		result.Allocations = append(result.Allocations, publicapi.AllocationLine{
-			InventoryId: line.InventoryID.String(), ReservationId: line.ReservationID.String(),
-			ProductId: line.ProductID.String(), Quantity: line.Quantity,
+			InventoryId:   line.InventoryID.String(),
+			ReservationId: line.ReservationID.String(),
+			ProductId:     line.ProductID.String(),
+			Quantity:      line.Quantity,
 		})
 	}
 	if len(data.Shortages) > 0 {
@@ -61,7 +69,10 @@ func mealItemOutput(item *domain.Item) (publicapi.MealItem, error) {
 			}
 			*result.Shortages = append(
 				*result.Shortages,
-				publicapi.Ingredient{ProductId: shortage.ProductID.String(), Quantity: shortage.Quantity},
+				publicapi.Ingredient{
+					ProductId: shortage.ProductID.String(),
+					Quantity:  shortage.Quantity,
+				},
 			)
 		}
 	}
@@ -99,6 +110,9 @@ func (h handler) ScheduleItem(
 	if errors.Is(err, domain.ErrInvalidItem) {
 		return publicapi.ScheduleItem400Response{}, nil
 	}
+	if errors.Is(err, domain.ErrConcurrentUpdate) {
+		return publicapi.ScheduleItem409Response{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -110,22 +124,29 @@ func (h handler) ScheduleItem(
 }
 
 func parseItemInput(planID uuid.UUID, body publicapi.ItemInput) (app.ScheduleInput, bool) {
-	shoppingID, ok := parsePublicID(body.ShoppingListId)
-	if !ok {
+	var ok bool
+	input := app.ScheduleInput{
+		PlanID:      planID,
+		ScheduledAt: body.ScheduledAt,
+		Kind:        domain.ItemKind(body.Kind),
+	}
+	if (body.InventoryIds == nil) != (body.ShoppingListId == nil) {
 		return app.ScheduleInput{}, false
 	}
-	input := app.ScheduleInput{
-		PlanID:         planID,
-		ShoppingListID: shoppingID,
-		ScheduledAt:    body.ScheduledAt,
-		Kind:           domain.ItemKind(body.Kind),
-	}
-	for _, raw := range body.InventoryIds {
-		id, ok := parsePublicID(raw)
+	if body.ShoppingListId != nil {
+		input.ShoppingListID, ok = parsePublicID(*body.ShoppingListId)
 		if !ok {
 			return app.ScheduleInput{}, false
 		}
-		input.InventoryIDs = append(input.InventoryIDs, id)
+	}
+	if body.InventoryIds != nil {
+		for _, raw := range *body.InventoryIds {
+			id, ok := parsePublicID(raw)
+			if !ok {
+				return app.ScheduleInput{}, false
+			}
+			input.InventoryIDs = append(input.InventoryIDs, id)
+		}
 	}
 	if body.RecipeId != nil {
 		input.RecipeID, ok = parsePublicID(*body.RecipeId)
@@ -216,6 +237,32 @@ func (h handler) GetItem(
 	return publicapi.GetItem200JSONResponse(output), nil
 }
 
+func (h handler) GetItemByID(
+	ctx context.Context,
+	req publicapi.GetItemByIDRequestObject,
+) (publicapi.GetItemByIDResponseObject, error) {
+	owner, err := authenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	itemID, valid := parsePublicID(req.ItemId)
+	if !valid {
+		return publicapi.GetItemByID400Response{}, nil
+	}
+	item, err := h.svc.GetItemByID(ctx, owner, itemID)
+	if errors.Is(err, domain.ErrPlanNotFound) || errors.Is(err, domain.ErrItemNotFound) {
+		return publicapi.GetItemByID404Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	output, err := mealItemOutput(item)
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.GetItemByID200JSONResponse(output), nil
+}
+
 func (h handler) RescheduleItem(
 	ctx context.Context,
 	req publicapi.RescheduleItemRequestObject,
@@ -235,6 +282,9 @@ func (h handler) RescheduleItem(
 	}
 	if errors.Is(err, domain.ErrInvalidItem) || errors.Is(err, domain.ErrInvalidTransition) {
 		return publicapi.RescheduleItem400Response{}, nil
+	}
+	if errors.Is(err, domain.ErrResourceAccessDenied) {
+		return publicapi.RescheduleItem403Response{}, nil
 	}
 	if errors.Is(err, domain.ErrConcurrentUpdate) {
 		return publicapi.RescheduleItem409Response{}, nil
@@ -275,7 +325,9 @@ func (h handler) ListCalendar(
 		}
 		result = append(result, output)
 	}
-	return publicapi.ListCalendar200JSONResponse{Items: result}, nil
+	return publicapi.ListCalendar200JSONResponse{
+		Items: result,
+	}, nil
 }
 
 //nolint:dupl

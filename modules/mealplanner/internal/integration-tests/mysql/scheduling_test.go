@@ -23,10 +23,17 @@ const testRecipeName = "Soup"
 func (f fakeInventory) CheckEditors(context.Context, uuid.UUID, []uuid.UUID) error { return f.err }
 func (f fakeInventory) ValidateProduct(context.Context, uuid.UUID) error           { return f.err }
 
-type fakeShopping struct{ err error }
+type fakeShopping struct {
+	err    error
+	listID uuid.UUID
+}
 
 func (f fakeShopping) CheckEditor(context.Context, uuid.UUID, uuid.UUID) error {
 	return f.err
+}
+
+func (f fakeShopping) EnsureWeeklyList(context.Context, uuid.UUID, uuid.UUID, string) (uuid.UUID, error) {
+	return f.listID, f.err
 }
 
 type fakeRecipes struct {
@@ -45,7 +52,12 @@ func (f fixture) planningInput(
 	t.Helper()
 	planID := f.createPlan(t, owner)
 	recipe, product := uuid.New(), uuid.New()
-	ingredients := []domain.Ingredient{{ProductID: product, Quantity: 5}}
+	ingredients := []domain.Ingredient{
+		{
+			ProductID: product,
+			Quantity:  5,
+		},
+	}
 	deps := app.PlanningDependencies{
 		Inventory: fakeInventory{},
 		Shopping:  fakeShopping{},
@@ -170,7 +182,9 @@ func TestSchedulingDeniesAccessWithoutOutbox(t *testing.T) {
 		t,
 		client.QueryRowContext(ctx, "test.outbox.count", "SELECT COUNT(*) FROM event_outbox").Scan(&countBefore),
 	)
-	deps.Shopping = fakeShopping{err: errors.New("denied")}
+	deps.Shopping = fakeShopping{
+		err: errors.New("denied"),
+	}
 	denied := app.NewPlanningService(f.service, deps)
 	_, err := denied.Schedule(ctx, owner, input)
 	require.Error(t, err)

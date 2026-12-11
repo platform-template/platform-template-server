@@ -20,16 +20,27 @@ import (
 func TestPlanHTTP(t *testing.T) {
 	f := newFixture(t)
 	service := f.service
-	users := map[string]uuid.UUID{"owner": uuid.New(), "stranger": uuid.New()}
+	users := map[string]uuid.UUID{
+		"owner":    uuid.New(),
+		"stranger": uuid.New(),
+	}
 	recipe, product := uuid.New(), uuid.New()
 	planning := app.NewPlanningService(service, app.PlanningDependencies{
-		Inventory: fakeInventory{}, Shopping: fakeShopping{},
-		Recipes: fakeRecipes{snapshot: domain.RecipeSnapshot{
-			RecipeID:    recipe,
-			Name:        testRecipeName,
-			Servings:    2,
-			Ingredients: []domain.Ingredient{{ProductID: product, Quantity: 3}},
-		}},
+		Inventory: fakeInventory{},
+		Shopping:  fakeShopping{},
+		Recipes: fakeRecipes{
+			snapshot: domain.RecipeSnapshot{
+				RecipeID: recipe,
+				Name:     testRecipeName,
+				Servings: 2,
+				Ingredients: []domain.Ingredient{
+					{
+						ProductID: product,
+						Quantity:  3,
+					},
+				},
+			},
+		},
 	})
 	register, err := public.Register(planning, slog.Default())
 	require.NoError(t, err)
@@ -100,6 +111,12 @@ func TestPlanHTTP(t *testing.T) {
 	require.Equal(t, http.StatusOK, current.Code, current.Body.String())
 	require.Contains(t, current.Body.String(), `"state":"planning"`)
 	require.Equal(t, http.StatusNotFound, request("GET", itemPath, "stranger", "", "").Code)
+	lookupPath := "/api/public/v1/meal-items/" + item.ID
+	require.Equal(t, http.StatusUnauthorized, request("GET", lookupPath, "", "", "").Code)
+	require.Equal(t, http.StatusNotFound, request("GET", lookupPath, "stranger", "", "").Code)
+	missingPath := "/api/public/v1/meal-items/" + uuid.New().String()
+	require.Equal(t, http.StatusNotFound, request("GET", missingPath, "owner", "", "").Code)
+	require.Equal(t, current.Body.String(), request("GET", lookupPath, "owner", "", "").Body.String())
 	calendar := request(
 		"GET",
 		path+"/items?from=2026-12-01T00%3A00%3A00Z&to=2026-12-02T00%3A00%3A00Z",

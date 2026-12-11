@@ -17,7 +17,29 @@ func authenticatedUser(ctx context.Context) (uuid.UUID, error) {
 	return user, nil
 }
 func planOutput(plan *domain.Plan) publicapi.Plan {
-	return publicapi.Plan{Id: plan.ID().String(), Name: plan.Name()}
+	inventories := plan.InventoryIDs()
+	ids := make([]string, 0, len(inventories))
+	for _, id := range inventories {
+		ids = append(ids, id.String())
+	}
+	return publicapi.Plan{
+		Id:           plan.ID().String(),
+		Name:         plan.Name(),
+		InventoryIds: ids,
+		TimeZone:     plan.TimeZone(),
+	}
+}
+
+func parsePlanInventoryIDs(raw []string) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, 0, len(raw))
+	for _, value := range raw {
+		id, err := uuid.Parse(value)
+		if err != nil || id == uuid.Nil() {
+			return nil, domain.ErrInvalidPlan
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 func (h handler) ListPlans(
@@ -39,7 +61,9 @@ func (h handler) ListPlans(
 		output.Role = &role
 		result = append(result, output)
 	}
-	return publicapi.ListPlans200JSONResponse{Plans: result}, nil
+	return publicapi.ListPlans200JSONResponse{
+		Plans: result,
+	}, nil
 }
 
 func (h handler) CreatePlan(
@@ -53,9 +77,23 @@ func (h handler) CreatePlan(
 	if req.Body == nil {
 		return publicapi.CreatePlan400Response{}, nil
 	}
-	plan, err := h.svc.CreatePlan(ctx, owner, req.Body.Name)
+	var inventoryIDs []uuid.UUID
+	if req.Body.InventoryIds != nil {
+		inventoryIDs, err = parsePlanInventoryIDs(*req.Body.InventoryIds)
+		if err != nil {
+			return publicapi.CreatePlan400Response{}, nil
+		}
+	}
+	timeZone := "UTC"
+	if req.Body.TimeZone != nil {
+		timeZone = *req.Body.TimeZone
+	}
+	plan, err := h.svc.CreatePlanWithSettings(ctx, owner, req.Body.Name, inventoryIDs, timeZone)
 	if errors.Is(err, domain.ErrInvalidPlan) {
 		return publicapi.CreatePlan400Response{}, nil
+	}
+	if errors.Is(err, domain.ErrResourceAccessDenied) {
+		return publicapi.CreatePlan403Response{}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -108,4 +146,35 @@ func (h handler) RenamePlan(
 		return nil, err
 	}
 	return publicapi.RenamePlan204Response{}, nil
+}
+
+func (h handler) UpdatePlanInventories(
+	ctx context.Context,
+	req publicapi.UpdatePlanInventoriesRequestObject,
+) (publicapi.UpdatePlanInventoriesResponseObject, error) {
+	owner, err := authenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.Id)
+	if err != nil || id == uuid.Nil() || req.Body == nil {
+		return publicapi.UpdatePlanInventories400Response{}, nil
+	}
+	ids, err := parsePlanInventoryIDs(req.Body.InventoryIds)
+	if err != nil {
+		return publicapi.UpdatePlanInventories400Response{}, nil
+	}
+	err = h.svc.UpdatePlanInventories(ctx, owner, id, ids)
+	switch {
+	case errors.Is(err, domain.ErrInvalidPlan):
+		return publicapi.UpdatePlanInventories400Response{}, nil
+	case errors.Is(err, domain.ErrResourceAccessDenied):
+		return publicapi.UpdatePlanInventories403Response{}, nil
+	case errors.Is(err, domain.ErrPlanNotFound):
+		return publicapi.UpdatePlanInventories404Response{}, nil
+	case err != nil:
+		return nil, err
+	default:
+		return publicapi.UpdatePlanInventories204Response{}, nil
+	}
 }

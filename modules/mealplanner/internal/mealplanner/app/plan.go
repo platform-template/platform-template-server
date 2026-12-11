@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 	"uuid"
 
 	auditevents "audit/api/events"
@@ -30,12 +32,27 @@ func (s *Service) recordPlanAudit(ctx context.Context, actor uuid.UUID, plan *do
 }
 
 func (s *Service) CreatePlan(ctx context.Context, owner uuid.UUID, name string) (*domain.Plan, error) {
+	return s.CreatePlanWithSettings(ctx, owner, name, nil, "UTC")
+}
+
+func (s *Service) CreatePlanWithSettings(
+	ctx context.Context,
+	owner uuid.UUID,
+	name string,
+	inventoryIDs []uuid.UUID,
+	timeZone string,
+) (*domain.Plan, error) {
 	if owner == uuid.Nil() {
 		return nil, domain.ErrInvalidPlan
 	}
-	plan, err := domain.NewPlan(uuid.New(), name)
+	plan, err := domain.NewPlanWithSettings(uuid.New(), name, inventoryIDs, timeZone)
 	if err != nil {
 		return nil, err
+	}
+	if inventoryIDs != nil {
+		if err := s.checkPlanInventoryEditors(ctx, owner, plan.InventoryIDs()); err != nil {
+			return nil, err
+		}
 	}
 	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
 		if err := provider.Plan(ctx).Create(plan); err != nil {
@@ -50,6 +67,72 @@ func (s *Service) CreatePlan(ctx context.Context, owner uuid.UUID, name string) 
 		return nil, fmt.Errorf("create meal plan: %w", err)
 	}
 	return plan, nil
+}
+
+func (s *Service) checkPlanInventoryEditors(ctx context.Context, owner uuid.UUID, ids []uuid.UUID) error {
+	if s.planning == nil || s.planning.Inventory == nil {
+		return errors.New("inventory access checker is not configured")
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := s.planning.Inventory.CheckEditors(checkCtx, owner, ids); err != nil {
+		return fmt.Errorf("check plan inventories: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) UpdatePlanInventories(
+	ctx context.Context,
+	owner, planID uuid.UUID,
+	inventoryIDs []uuid.UUID,
+) error {
+	if owner == uuid.Nil() || planID == uuid.Nil() || len(inventoryIDs) == 0 {
+		return domain.ErrInvalidPlan
+	}
+	// Check local plan access before invoking another module, then recheck it
+	// under the same plan lock used by scheduling and membership changes.
+	var plan *domain.Plan
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		var err error
+		plan, err = s.getPlan(ctx, provider, owner, planID, domain.Editor)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if plan == nil {
+		return domain.ErrPlanNotFound
+	}
+	if err := plan.SetInventories(inventoryIDs); err != nil {
+		return err
+	}
+	ids := plan.InventoryIDs()
+	if err := s.checkPlanInventoryEditors(ctx, owner, ids); err != nil {
+		return err
+	}
+	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		current, err := s.getPlan(ctx, provider, owner, planID, domain.Editor)
+		if err != nil {
+			return err
+		}
+		if current == nil {
+			return domain.ErrPlanNotFound
+		}
+		if slices.Equal(current.InventoryIDs(), ids) {
+			return nil
+		}
+		if err := current.SetInventories(ids); err != nil {
+			return err
+		}
+		if err := provider.Plan(ctx).Update(current); err != nil {
+			return err
+		}
+		return s.recordPlanAudit(ctx, owner, current, "meal_plan.inventories_updated")
+	})
+	if err != nil {
+		return fmt.Errorf("update meal plan inventories: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) ListPlans(ctx context.Context, owner uuid.UUID) ([]*domain.Plan, error) {
@@ -154,11 +237,4 @@ func (s *Service) getPlan(
 		return nil, domain.ErrPlanNotFound
 	}
 	return p.Plan(ctx).GetByID(planID)
-}
-
-func (s *Service) checkMealPlanAccess(ctx context.Context, actor, planID uuid.UUID, required domain.Role) error {
-	return s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		_, err := s.getPlan(ctx, p, actor, planID, required)
-		return err
-	})
 }
