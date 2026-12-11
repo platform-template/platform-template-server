@@ -79,7 +79,7 @@ func TestConfiguredPlanWeeklyShoppingLists(t *testing.T) {
 	start := time.Date(2030, time.January, 6, 23, 30, 0, 0, time.UTC)
 	schedule := func(productID string, quantity int64, at time.Time, inventoryID string) weeklyMealView {
 		t.Helper()
-		item := helpers.DecodeJSON[weeklyMealView](t, c.Expect(
+		raw := c.Expect(
 			ctx, t, owner, http.MethodPost, itemsPath,
 			map[string]any{
 				"kind":        "product",
@@ -88,18 +88,41 @@ func TestConfiguredPlanWeeklyShoppingLists(t *testing.T) {
 				"scheduledAt": at,
 			},
 			http.StatusCreated,
-		))
+		)
+		item := helpers.DecodeJSON[weeklyMealView](t, raw)
+		require.NotContains(t, helpers.DecodeJSON[map[string]any](t, raw), "shoppingListId")
 		require.NotEmpty(t, item.ID)
 		require.NotEmpty(t, item.Revision)
-		require.NotEmpty(t, item.ShoppingListID)
 		require.Equal(t, plan.ID, item.PlanID)
 		require.Equal(t, []string{inventoryID}, item.InventoryIDs)
 		require.True(t, at.Equal(item.ScheduledAt))
 		return item
 	}
 
+	// Fully stocked meals do not create a shopping list. Cancellation must also
+	// finish successfully with no list assigned, and release the original stock.
+	ready := schedule(product, 10, start, firstInventory)
+	readyPath := itemsPath + "/" + ready.ID
+	waitWeeklyUnboundState(ctx, t, c, owner, readyPath, "ready")
+	beforeShortages := helpers.GetJSON[helpers.ShoppingListView](
+		ctx, t, c, owner, helpers.ShoppingListsPath,
+	)
+	require.Empty(t, beforeShortages.Lists)
+	c.Expect(ctx, t, owner, http.MethodPost, readyPath+"/cancellation", nil, http.StatusNoContent)
+	waitWeeklyUnboundState(ctx, t, c, owner, readyPath, "cancelled")
+	helpers.WaitEqual(ctx, t, c, owner, stockPath(firstInventory, product), helpers.StockView{
+		Quantity:  40,
+		Available: 40,
+	})
+	afterCancellation := helpers.GetJSON[helpers.ShoppingListView](
+		ctx, t, c, owner, helpers.ShoppingListsPath,
+	)
+	require.Empty(t, afterCancellation.Lists)
+
 	first := schedule(product, 100, start, firstInventory)
+	first = waitWeeklyBoundShortage(ctx, t, c, owner, itemsPath+"/"+first.ID)
 	sameWeek := schedule(otherProduct, 20, start.Add(12*time.Hour), firstInventory)
+	sameWeek = waitWeeklyBoundShortage(ctx, t, c, owner, itemsPath+"/"+sameWeek.ID)
 	require.Equal(t, first.ShoppingListID, sameWeek.ShoppingListID)
 	firstListPath := helpers.ShoppingListsPath + "/" + first.ShoppingListID
 	require.Equal(t, "Покупки на 07.01–13.01.2030",
@@ -156,6 +179,7 @@ func TestConfiguredPlanWeeklyShoppingLists(t *testing.T) {
 		helpers.GetJSON[weeklyMealView](ctx, t, c, owner, itemsPath+"/"+sameWeek.ID).InventoryIDs)
 
 	nextWeek := schedule(otherProduct, 30, start.AddDate(0, 0, 7), secondInventory)
+	nextWeek = waitWeeklyBoundShortage(ctx, t, c, owner, itemsPath+"/"+nextWeek.ID)
 	require.NotEqual(t, first.ShoppingListID, nextWeek.ShoppingListID)
 	nextListPath := helpers.ShoppingListsPath + "/" + nextWeek.ShoppingListID
 	require.Equal(t, "Покупки на 14.01–20.01.2030",
@@ -252,4 +276,30 @@ func TestConfiguredPlanWeeklyShoppingLists(t *testing.T) {
 		[]string{first.ShoppingListID, nextWeek.ShoppingListID, moved.ShoppingListID},
 		ids,
 	)
+}
+
+func waitWeeklyUnboundState(
+	ctx context.Context, t *testing.T, c helpers.HTTP, owner helpers.User, path, state string,
+) {
+	t.Helper()
+	c.WaitJSON(ctx, t, owner, path, func(a *assert.CollectT, data []byte) {
+		item := helpers.DecodeJSON[weeklyMealView](a, data)
+		require.Equal(a, state, item.State)
+		require.Empty(a, item.ShoppingListID)
+		require.NotContains(a, helpers.DecodeJSON[map[string]any](a, data), "shoppingListId")
+	})
+}
+
+func waitWeeklyBoundShortage(
+	ctx context.Context, t *testing.T, c helpers.HTTP, owner helpers.User, path string,
+) weeklyMealView {
+	t.Helper()
+	var result weeklyMealView
+	c.WaitJSON(ctx, t, owner, path, func(a *assert.CollectT, data []byte) {
+		item := helpers.DecodeJSON[weeklyMealView](a, data)
+		require.Equal(a, "missing", item.State)
+		require.NotEmpty(a, item.ShoppingListID)
+		result = item
+	})
+	return result
 }
