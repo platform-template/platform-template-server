@@ -20,7 +20,10 @@ type repository struct {
 }
 
 func New(ctx context.Context, client mysql.ClientContext) domain.NotificationRepository {
-	return &repository{ctx: ctx, client: client}
+	return &repository{
+		ctx:    ctx,
+		client: client,
+	}
 }
 
 func (r *repository) Create(notification *domain.Notification) error {
@@ -50,7 +53,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 func (r *repository) GetByID(userID, id uuid.UUID) (*domain.Notification, error) {
 	row := r.client.QueryRowContext(r.ctx, "notifications.get", `
 SELECT id, user_id, kind, title, body, created_at, read_at, idempotency_key
-FROM notifications WHERE user_id = ? AND id = ?`, userID[:], id[:])
+FROM notifications WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID[:], id[:])
 
 	notification, err := scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -68,7 +71,7 @@ func (r *repository) ListByUser(userID uuid.UUID, options domain.ListOptions) ([
 	}
 
 	query := `SELECT id, user_id, kind, title, body, created_at, read_at, idempotency_key
-FROM notifications WHERE user_id = ?`
+FROM notifications WHERE user_id = ? AND deleted_at IS NULL`
 	if options.UnreadOnly {
 		query += ` AND read_at IS NULL`
 	}
@@ -104,7 +107,7 @@ FROM notifications WHERE user_id = ?`
 func (r *repository) CountUnread(userID uuid.UUID) (int64, error) {
 	var count int64
 	row := r.client.QueryRowContext(r.ctx, "notifications.count_unread", `
-SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL`, userID[:])
+SELECT COUNT(*) FROM notifications WHERE user_id = ? AND deleted_at IS NULL AND read_at IS NULL`, userID[:])
 	if err := row.Scan(&count); err != nil {
 		return 0, fmt.Errorf("count unread notifications: %w", err)
 	}
@@ -119,7 +122,7 @@ func (r *repository) MarkAsRead(userID, id uuid.UUID, at time.Time) error {
 
 	result, err := r.client.ExecContext(r.ctx, "notifications.mark_read", `
 UPDATE notifications SET read_at = ?
-WHERE user_id = ? AND id = ? AND read_at IS NULL AND created_at <= ?`,
+WHERE user_id = ? AND id = ? AND deleted_at IS NULL AND read_at IS NULL AND created_at <= ?`,
 		at,
 		userID[:],
 		id[:],
@@ -145,6 +148,51 @@ WHERE user_id = ? AND id = ? AND read_at IS NULL AND created_at <= ?`,
 	}
 	if notification.Data().ReadAt == nil {
 		return domain.ErrInvalidReadAt
+	}
+	return nil
+}
+
+func (r *repository) MarkAllAsRead(userID uuid.UUID, at time.Time) error {
+	if at.IsZero() || at.UTC().Year() < 1000 || at.UTC().Year() > 9999 {
+		return domain.ErrInvalidReadAt
+	}
+	at = at.UTC().Truncate(time.Microsecond)
+	_, err := r.client.ExecContext(r.ctx, "notifications.mark_all_read", `
+UPDATE notifications SET read_at = ?
+WHERE user_id = ? AND deleted_at IS NULL AND read_at IS NULL AND created_at <= ?`,
+		at,
+		userID[:],
+		at,
+	)
+	if err != nil {
+		return fmt.Errorf("mark all notifications read: %w", err)
+	}
+	return nil
+}
+
+func (r *repository) Delete(userID, id uuid.UUID) error {
+	result, err := r.client.ExecContext(r.ctx, "notifications.delete", `
+UPDATE notifications SET deleted_at = UTC_TIMESTAMP(6)
+WHERE user_id = ? AND id = ? AND deleted_at IS NULL`, userID[:], id[:])
+	if err != nil {
+		return fmt.Errorf("delete notification: %w", err)
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("count deleted notifications: %w", err)
+	}
+	if changed == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *repository) DeleteAll(userID uuid.UUID) error {
+	_, err := r.client.ExecContext(r.ctx, "notifications.delete_all", `
+UPDATE notifications SET deleted_at = UTC_TIMESTAMP(6)
+WHERE user_id = ? AND deleted_at IS NULL`, userID[:])
+	if err != nil {
+		return fmt.Errorf("delete all notifications: %w", err)
 	}
 	return nil
 }

@@ -12,21 +12,92 @@ import (
 
 func TestGatewayIdentity(t *testing.T) {
 	user := uuid.New()
+	const attackerOrigin = "https://attacker.test"
+	const sameOrigin = "http://example.test"
 	for _, tc := range []struct {
 		name, method     string
 		identity, origin []string
 		body             string
 		status           int
 	}{
-		{name: "valid", method: http.MethodGet, identity: []string{user.String()}, status: 204},
-		{name: "missing", method: http.MethodGet, status: 401},
-		{name: "invalid", method: http.MethodGet, identity: []string{"invalid"}, status: 401},
-		{name: "nil", method: http.MethodGet, identity: []string{uuid.Nil().String()}, status: 401},
-		{name: "duplicate", method: http.MethodGet, identity: []string{user.String(), user.String()}, status: 401},
-		{name: "cross origin", method: http.MethodPatch, identity: []string{user.String()}, origin: []string{"https://attacker.test"}, status: 403},
-		{name: "duplicate origin", method: http.MethodPatch, identity: []string{user.String()}, origin: []string{"http://example.test", "https://attacker.test"}, status: 403},
-		{name: "patch body", method: http.MethodPatch, identity: []string{user.String()}, body: "{}", status: 400},
-		{name: "valid patch", method: http.MethodPatch, identity: []string{user.String()}, origin: []string{"http://example.test"}, status: 204},
+		{
+			name:     "valid",
+			method:   http.MethodGet,
+			identity: []string{user.String()},
+			status:   204,
+		},
+		{
+			name:   "missing",
+			method: http.MethodGet,
+			status: 401,
+		},
+		{
+			name:     "invalid",
+			method:   http.MethodGet,
+			identity: []string{"invalid"},
+			status:   401,
+		},
+		{
+			name:     "nil",
+			method:   http.MethodGet,
+			identity: []string{uuid.Nil().String()},
+			status:   401,
+		},
+		{
+			name:     "duplicate",
+			method:   http.MethodGet,
+			identity: []string{user.String(), user.String()},
+			status:   401,
+		},
+		{
+			name:     "cross origin",
+			method:   http.MethodPatch,
+			identity: []string{user.String()},
+			origin:   []string{attackerOrigin},
+			status:   403,
+		},
+		{
+			name:     "duplicate origin",
+			method:   http.MethodPatch,
+			identity: []string{user.String()},
+			origin:   []string{sameOrigin, attackerOrigin},
+			status:   403,
+		},
+		{
+			name:     "patch body",
+			method:   http.MethodPatch,
+			identity: []string{user.String()},
+			body:     "{}",
+			status:   400,
+		},
+		{
+			name:     "valid patch",
+			method:   http.MethodPatch,
+			identity: []string{user.String()},
+			origin:   []string{sameOrigin},
+			status:   204,
+		},
+		{
+			name:     "cross origin delete",
+			method:   http.MethodDelete,
+			identity: []string{user.String()},
+			origin:   []string{attackerOrigin},
+			status:   403,
+		},
+		{
+			name:     "delete body",
+			method:   http.MethodDelete,
+			identity: []string{user.String()},
+			body:     "{}",
+			status:   400,
+		},
+		{
+			name:     "valid delete",
+			method:   http.MethodDelete,
+			identity: []string{user.String()},
+			origin:   []string{sameOrigin},
+			status:   204,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := "http://example.test/api/public/v1/notifications"

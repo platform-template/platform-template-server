@@ -43,6 +43,21 @@ paths:
           description: Internal error
         "503":
           description: Session service unavailable
+    delete:
+      operationId: deleteAllNotifications
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Notifications deleted
+        "401":
+          description: Authentication required
+        "403":
+          description: Cross-origin request rejected
+        "500":
+          description: Internal error
+        "503":
+          description: Session service unavailable
   /api/public/v1/notifications/unread-count:
     get:
       operationId: getUnreadCount
@@ -75,6 +90,48 @@ paths:
       responses:
         "204":
           description: Notification marked read
+        "400":
+          description: Invalid identifier
+        "401":
+          description: Authentication required
+        "403":
+          description: Cross-origin request rejected
+        "404":
+          description: Notification not found
+        "500":
+          description: Internal error
+        "503":
+          description: Session service unavailable
+  /api/public/v1/notifications/read-all:
+    patch:
+      operationId: markAllNotificationsRead
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Notifications marked read
+        "401":
+          description: Authentication required
+        "403":
+          description: Cross-origin request rejected
+        "500":
+          description: Internal error
+        "503":
+          description: Session service unavailable
+  /api/public/v1/notifications/{id}:
+    delete:
+      operationId: deleteNotification
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Notification deleted
         "400":
           description: Invalid identifier
         "401":

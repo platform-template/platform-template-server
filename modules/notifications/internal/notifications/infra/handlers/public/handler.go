@@ -28,7 +28,9 @@ func (h handler) ListNotifications(
 	if !ok || userID == uuid.Nil() {
 		return publicapi.ListNotifications401Response{}, nil
 	}
-	options := domain.ListOptions{Limit: app.DefaultLimit}
+	options := domain.ListOptions{
+		Limit: app.DefaultLimit,
+	}
 	if req.Params.Limit != nil {
 		options.Limit = *req.Params.Limit
 	}
@@ -60,7 +62,9 @@ func (h handler) ListNotifications(
 			ReadAt:    data.ReadAt,
 		})
 	}
-	return publicapi.ListNotifications200JSONResponse{Notifications: items}, nil
+	return publicapi.ListNotifications200JSONResponse{
+		Notifications: items,
+	}, nil
 }
 
 func (h handler) GetUnreadCount(
@@ -75,7 +79,9 @@ func (h handler) GetUnreadCount(
 	if err != nil {
 		return nil, err
 	}
-	return publicapi.GetUnreadCount200JSONResponse{Count: count}, nil
+	return publicapi.GetUnreadCount200JSONResponse{
+		Count: count,
+	}, nil
 }
 
 func (h handler) MarkNotificationRead(
@@ -101,4 +107,57 @@ func (h handler) MarkNotificationRead(
 		return nil, err
 	}
 	return publicapi.MarkNotificationRead204Response{}, nil
+}
+
+func (h handler) MarkAllNotificationsRead(
+	ctx context.Context,
+	_ publicapi.MarkAllNotificationsReadRequestObject,
+) (publicapi.MarkAllNotificationsReadResponseObject, error) {
+	userID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || userID == uuid.Nil() {
+		return publicapi.MarkAllNotificationsRead401Response{}, nil
+	}
+	if err := h.svc.MarkAllAsRead(ctx, userID); err != nil {
+		return nil, err
+	}
+	return publicapi.MarkAllNotificationsRead204Response{}, nil
+}
+
+func (h handler) DeleteNotification(
+	ctx context.Context,
+	req publicapi.DeleteNotificationRequestObject,
+) (publicapi.DeleteNotificationResponseObject, error) {
+	userID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || userID == uuid.Nil() {
+		return publicapi.DeleteNotification401Response{}, nil
+	}
+	notificationID, err := uuid.Parse(req.Id)
+	if err != nil || notificationID == uuid.Nil() {
+		return publicapi.DeleteNotification400Response{}, nil
+	}
+	err = h.svc.DeleteNotification(ctx, userID, notificationID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return publicapi.DeleteNotification404Response{}, nil
+	}
+	if errors.Is(err, domain.ErrInvalidNotification) {
+		return publicapi.DeleteNotification400Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return publicapi.DeleteNotification204Response{}, nil
+}
+
+func (h handler) DeleteAllNotifications(
+	ctx context.Context,
+	_ publicapi.DeleteAllNotificationsRequestObject,
+) (publicapi.DeleteAllNotificationsResponseObject, error) {
+	userID, ok := ctx.Value(userIDKey{}).(uuid.UUID)
+	if !ok || userID == uuid.Nil() {
+		return publicapi.DeleteAllNotifications401Response{}, nil
+	}
+	if err := h.svc.DeleteAllNotifications(ctx, userID); err != nil {
+		return nil, err
+	}
+	return publicapi.DeleteAllNotifications204Response{}, nil
 }

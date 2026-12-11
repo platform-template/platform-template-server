@@ -75,7 +75,7 @@ func authenticateNotifications(next http.Handler) http.Handler {
 			http.Error(w, http.StatusText(status), status)
 			return
 		}
-		if r.Method == http.MethodPatch && r.ContentLength != 0 {
+		if (r.Method == http.MethodPatch || r.Method == http.MethodDelete) && r.ContentLength != 0 {
 			http.Error(w, "invalid request", http.StatusBadRequest)
 			return
 		}

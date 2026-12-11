@@ -97,3 +97,43 @@ func (s *Service) MarkAsRead(ctx context.Context, userID, notificationID uuid.UU
 	}
 	return nil
 }
+
+func (s *Service) MarkAllAsRead(ctx context.Context, userID uuid.UUID) error {
+	if userID == uuid.Nil() {
+		return domain.ErrInvalidNotification
+	}
+	readAt := time.Now().UTC()
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		return provider.Notification(ctx).MarkAllAsRead(userID, readAt)
+	})
+	if err != nil {
+		return fmt.Errorf("mark all notifications read: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) DeleteNotification(ctx context.Context, userID, notificationID uuid.UUID) error {
+	if userID == uuid.Nil() || notificationID == uuid.Nil() {
+		return domain.ErrInvalidNotification
+	}
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		return provider.Notification(ctx).Delete(userID, notificationID)
+	})
+	if err != nil {
+		return fmt.Errorf("delete notification: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) DeleteAllNotifications(ctx context.Context, userID uuid.UUID) error {
+	if userID == uuid.Nil() {
+		return domain.ErrInvalidNotification
+	}
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
+		return provider.Notification(ctx).DeleteAll(userID)
+	})
+	if err != nil {
+		return fmt.Errorf("delete all notifications: %w", err)
+	}
+	return nil
+}

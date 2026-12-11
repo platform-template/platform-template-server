@@ -18,4 +18,5 @@ type mysqlMigration func(mysql.ClientContext) migrator.Migration
 var migrations = []mysqlMigration{
 	Version1791225168,
 	Version1800000000,
+	Version1800000001,
 }

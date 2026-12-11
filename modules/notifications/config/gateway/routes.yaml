@@ -3,7 +3,7 @@ name: notifications
 weight: 100
 routes:
   - pattern: '^/notifications/api/public/v1/notifications(?:/.*)?$'
-    allowedMethods: [GET, PATCH]
+    allowedMethods: [GET, PATCH, DELETE]
     rewrite:
       old: '^/notifications/(.*)$'
       new: '/$1'

@@ -53,7 +53,9 @@ func TestMain(m *testing.M) {
 	config.ParseTime = true
 	config.Loc = time.UTC
 	connector := mysql.NewConnector()
-	if err := connector.Open(config.FormatDSN(), mysql.Config{MaxConnections: 16}); err != nil {
+	if err := connector.Open(config.FormatDSN(), mysql.Config{
+		MaxConnections: 16,
+	}); err != nil {
 		_ = container.Terminate(context.Background())
 		cancel()
 		os.Exit(1)
@@ -107,7 +109,16 @@ func TestRepositoryLookupIsScopedToUser(t *testing.T) {
 	for _, lookup := range []struct {
 		user uuid.UUID
 		id   uuid.UUID
-	}{{other, n.Data().ID}, {user, uuid.New()}} {
+	}{
+		{
+			other,
+			n.Data().ID,
+		},
+		{
+			user,
+			uuid.New(),
+		},
+	} {
 		found, err := repo.GetByID(lookup.user, lookup.id)
 		require.NoError(t, err)
 		require.Nil(t, found)
@@ -126,13 +137,18 @@ func TestRepositoryOrderingAndPagination(t *testing.T) {
 		require.NoError(t, repo.Create(n))
 	}
 
-	all, err := repo.ListByUser(user, domain.ListOptions{Limit: 10})
+	all, err := repo.ListByUser(user, domain.ListOptions{
+		Limit: 10,
+	})
 	require.NoError(t, err)
 	require.Len(t, all, 3)
 	require.Equal(t, first.Data().ID, all[2].Data().ID)
 	require.Greater(t, all[0].Data().ID.String(), all[1].Data().ID.String())
 
-	page, err := repo.ListByUser(user, domain.ListOptions{Limit: 1, Offset: 1})
+	page, err := repo.ListByUser(user, domain.ListOptions{
+		Limit:  1,
+		Offset: 1,
+	})
 	require.NoError(t, err)
 	require.Len(t, page, 1)
 	require.Equal(t, all[1].Data().ID, page[0].Data().ID)
@@ -172,7 +188,10 @@ func TestRepositoryUnreadCountAndFilter(t *testing.T) {
 
 	require.NoError(t, repo.MarkAsRead(user, first.Data().ID, created.Add(time.Minute)))
 
-	unread, err := repo.ListByUser(user, domain.ListOptions{Limit: 10, UnreadOnly: true})
+	unread, err := repo.ListByUser(user, domain.ListOptions{
+		Limit:      10,
+		UnreadOnly: true,
+	})
 	require.NoError(t, err)
 	require.Len(t, unread, 2)
 	for _, n := range unread {
@@ -207,6 +226,76 @@ func TestIdempotencyKeyScopes(t *testing.T) {
 		err = repo.Create(notification)
 		require.NoError(t, err)
 	}
+}
+
+func TestMarkAllReadIsScopedAndPreservesReadTimestamp(t *testing.T) {
+	repo := repository.New(t.Context(), client)
+	user, other := uuid.New(), uuid.New()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	first := makeNotification(t, user, now, nil)
+	second := makeNotification(t, user, now, nil)
+	foreign := makeNotification(t, other, now, nil)
+	for _, n := range []*domain.Notification{first, second, foreign} {
+		require.NoError(t, repo.Create(n))
+	}
+	require.NoError(t, repo.MarkAsRead(user, first.Data().ID, now))
+
+	readAt := now.Add(time.Second)
+	require.NoError(t, repo.MarkAllAsRead(user, readAt))
+
+	found, err := repo.GetByID(user, first.Data().ID)
+	require.NoError(t, err)
+	require.Equal(t, now, *found.Data().ReadAt)
+	found, err = repo.GetByID(user, second.Data().ID)
+	require.NoError(t, err)
+	require.Equal(t, readAt, *found.Data().ReadAt)
+	count, err := repo.CountUnread(other)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+}
+
+func TestDeleteNotificationIsScopedAndPreservesIdempotency(t *testing.T) {
+	repo := repository.New(t.Context(), client)
+	user, other := uuid.New(), uuid.New()
+	now := time.Now().UTC()
+	key := "delete:event"
+	n := makeNotification(t, user, now, &key)
+	require.NoError(t, repo.Create(n))
+
+	require.ErrorIs(t, repo.Delete(other, n.Data().ID), domain.ErrNotFound)
+	require.NoError(t, repo.Delete(user, n.Data().ID))
+
+	found, err := repo.GetByID(user, n.Data().ID)
+	require.NoError(t, err)
+	require.Nil(t, found)
+	count, err := repo.CountUnread(user)
+	require.NoError(t, err)
+	require.Zero(t, count)
+	require.ErrorIs(t, repo.Create(makeNotification(t, user, now, &key)), domain.ErrDuplicate)
+}
+
+func TestDeleteAllNotificationsIsScoped(t *testing.T) {
+	repo := repository.New(t.Context(), client)
+	user, other := uuid.New(), uuid.New()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	first := makeNotification(t, user, now, nil)
+	second := makeNotification(t, user, now, nil)
+	foreign := makeNotification(t, other, now, nil)
+	for _, n := range []*domain.Notification{first, second, foreign} {
+		require.NoError(t, repo.Create(n))
+	}
+	require.NoError(t, repo.MarkAsRead(user, first.Data().ID, now))
+
+	require.NoError(t, repo.DeleteAll(user))
+
+	items, err := repo.ListByUser(user, domain.ListOptions{
+		Limit: 10,
+	})
+	require.NoError(t, err)
+	require.Empty(t, items)
+	count, err := repo.CountUnread(other)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
 }
 
 func TestConcurrentCreateIsUnique(t *testing.T) {
