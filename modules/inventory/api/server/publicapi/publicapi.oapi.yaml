@@ -209,6 +209,24 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/nameRequest'
+  /api/public/v1/inventories/{inventoryId}/reservations/{reservationId}:
+    parameters:
+      - $ref: '#/components/parameters/inventoryID'
+      - {name: reservationId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getReservation
+      description: Requires viewer access to the inventory.
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Reservation status and reserved items
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/reservation'}
+        '400': {description: Invalid identifier}
+        '401': {description: Invalid session}
+        '404': {description: Reservation or inventory not found or inaccessible}
+        '500': {description: Internal error or stored numeric value outside the safe JSON integer range}
   /api/public/v1/inventories/{inventoryId}/stocks:
     parameters:
     - $ref: '#/components/parameters/inventoryID'
@@ -448,6 +466,23 @@ components:
         type: string
         format: uuid
   schemas:
+    reservation:
+      type: object
+      required: [id, inventoryId, status, items]
+      properties:
+        id: {type: string, format: uuid}
+        inventoryId: {type: string, format: uuid}
+        status: {type: string, enum: [active, cancelled, consumed]}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/reservationItem'
+    reservationItem:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId: {type: string, format: uuid}
+        quantity: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
     nameRequest:
       type: object
       required:

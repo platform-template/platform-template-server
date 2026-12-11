@@ -33,7 +33,12 @@ func TestSharedInventoryHTTP(t *testing.T) {
 	product, err := svc.CreateProduct(t.Context(), "Рис "+uuid.New().String(), domain.UnitGrams)
 	require.NoError(t, err)
 
-	app.NewUserCheckingService(svc, knownUsers{ids: map[uuid.UUID]bool{httpUserID: true, httpAdminID: true}})
+	app.NewUserCheckingService(svc, knownUsers{
+		ids: map[uuid.UUID]bool{
+			httpUserID:  true,
+			httpAdminID: true,
+		},
+	})
 	register, err := public.Register(
 		svc,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -124,4 +129,59 @@ func TestSharedInventoryHTTP(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, request(http.MethodGet, inventoryPath, "user", "").Code)
 		require.Equal(t, http.StatusOK, request(http.MethodGet, inventoryPath, "admin", "").Code)
 	})
+}
+
+func TestReservationLookupHTTP(t *testing.T) {
+	svc := newService()
+	ctx := t.Context()
+	owner, viewer, stranger := uuid.New(), uuid.New(), uuid.New()
+	app.NewUserCheckingService(svc, knownUsers{
+		ids: map[uuid.UUID]bool{
+			owner:  true,
+			viewer: true,
+		},
+	})
+	inventory, err := svc.CreateOwnedInventory(ctx, owner, "Reservation lookup")
+	require.NoError(t, err)
+	other, err := svc.CreateOwnedInventory(ctx, owner, "Other inventory")
+	require.NoError(t, err)
+	require.NoError(t, svc.Grant(ctx, owner, inventory.ID(), viewer, domain.Viewer))
+	product, err := svc.CreateProduct(ctx, "Reservation lookup "+uuid.New().String(), domain.UnitGrams)
+	require.NoError(t, err)
+	ownerCtx := app.WithActor(ctx, owner)
+	require.NoError(t, svc.CreateStock(ownerCtx, inventory.ID(), product.ID()))
+	require.NoError(t, svc.AddStock(ownerCtx, inventory.ID(), product.ID(), 10))
+	id := uuid.New()
+	require.NoError(t, svc.Reserve(ownerCtx, inventory.ID(), id, []domain.ReservationItem{
+		{
+			ProductID: product.ID(),
+			Quantity:  3,
+		},
+	}))
+	register, err := public.Register(svc, slog.Default())
+	require.NoError(t, err)
+	router := chi.NewRouter()
+	require.NoError(t, register(router))
+	request := func(actor, inventoryID, reservationID uuid.UUID) *httptest.ResponseRecorder {
+		t.Helper()
+		path := "/api/public/v1/inventories/" + inventoryID.String() + "/reservations/" + reservationID.String()
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil)
+		if actor != uuid.Nil() {
+			req.Header.Set("X-Auth-User", actor.String())
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, req)
+		return response
+	}
+
+	got := request(viewer, inventory.ID(), id)
+	require.Equal(t, http.StatusOK, got.Code, got.Body.String())
+	require.Contains(t, got.Body.String(), product.ID().String())
+	require.Contains(t, got.Body.String(), `"quantity":3`)
+	require.Equal(t, http.StatusNotFound, request(stranger, inventory.ID(), id).Code)
+	require.Equal(t, http.StatusNotFound, request(owner, other.ID(), id).Code)
+	require.Equal(t, http.StatusNotFound, request(owner, inventory.ID(), uuid.New()).Code)
+	require.Equal(t, http.StatusUnauthorized, request(uuid.Nil(), inventory.ID(), id).Code)
+	require.NoError(t, svc.Revoke(ctx, owner, inventory.ID(), viewer))
+	require.Equal(t, http.StatusNotFound, request(viewer, inventory.ID(), id).Code)
 }

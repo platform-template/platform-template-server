@@ -45,7 +45,9 @@ func (h handler) ListProducts(
 	if err != nil {
 		return nil, err
 	}
-	response := publicapi.ListProducts200JSONResponse{Products: make([]publicapi.Product, 0, len(products))}
+	response := publicapi.ListProducts200JSONResponse{
+		Products: make([]publicapi.Product, 0, len(products)),
+	}
 	for _, product := range products {
 		response.Products = append(response.Products, productResponse(*product))
 	}
@@ -100,7 +102,10 @@ func userID(ctx context.Context) uuid.UUID {
 }
 
 func inventoryResponse(inventory *domain.Inventory) publicapi.Inventory {
-	return publicapi.Inventory{Id: openapitypes.UUID(inventory.ID()), Name: inventory.Name()}
+	return publicapi.Inventory{
+		Id:   openapitypes.UUID(inventory.ID()),
+		Name: inventory.Name(),
+	}
 }
 
 func stockResponse(stock domain.Stock) (publicapi.Stock, error) {
@@ -127,7 +132,9 @@ func (h handler) ListInventories(
 	if err != nil {
 		return nil, err
 	}
-	result := publicapi.ListInventories200JSONResponse{Inventories: make([]publicapi.Inventory, 0, len(inventories))}
+	result := publicapi.ListInventories200JSONResponse{
+		Inventories: make([]publicapi.Inventory, 0, len(inventories)),
+	}
 	for _, inventory := range inventories {
 		output := inventoryResponse(inventory)
 		role := roles[inventory.ID()]
@@ -193,6 +200,40 @@ func (h handler) RenameInventory(
 	return publicapi.RenameInventory204Response{}, nil
 }
 
+func (h handler) GetReservation(
+	ctx context.Context,
+	req publicapi.GetReservationRequestObject,
+) (publicapi.GetReservationResponseObject, error) {
+	inventoryID, id := uuid.UUID(req.InventoryId), uuid.UUID(req.ReservationId)
+	reservation, err := h.svc.GetReservation(app.WithActor(ctx, userID(ctx)), inventoryID, id)
+	if errors.Is(err, domain.ErrInvalidReservation) {
+		return publicapi.GetReservation400Response{}, nil
+	}
+	if errors.Is(err, domain.ErrInventoryNotFound) || errors.Is(err, domain.ErrReservationNotFound) {
+		return publicapi.GetReservation404Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	items := make([]publicapi.ReservationItem, 0, len(reservation.Items()))
+	for _, item := range reservation.Items() {
+		if !jsonnumber.SafeNonnegative(item.Quantity) {
+			return nil, jsonnumber.ErrUnsafeInteger
+		}
+		items = append(items, publicapi.ReservationItem{
+			ProductId: openapitypes.UUID(item.ProductID),
+			Quantity:  item.Quantity,
+		})
+	}
+	output := publicapi.GetReservation200JSONResponse{
+		Id:          openapitypes.UUID(reservation.ID()),
+		InventoryId: openapitypes.UUID(reservation.InventoryID()),
+		Status:      publicapi.ReservationStatus(reservation.Status()),
+		Items:       items,
+	}
+	return output, nil
+}
+
 func (h handler) ListStocks(
 	ctx context.Context,
 	req publicapi.ListStocksRequestObject,
@@ -205,7 +246,9 @@ func (h handler) ListStocks(
 	if err != nil {
 		return nil, err
 	}
-	result := publicapi.ListStocks200JSONResponse{Stocks: make([]publicapi.Stock, 0, len(stocks))}
+	result := publicapi.ListStocks200JSONResponse{
+		Stocks: make([]publicapi.Stock, 0, len(stocks)),
+	}
 	for _, stock := range stocks {
 		output, err := stockResponse(stock)
 		if err != nil {
@@ -229,7 +272,9 @@ func (h handler) GetStock(
 		return nil, err
 	}
 	if stock == nil {
-		return publicapi.GetStock200JSONResponse{ProductId: req.ProductId}, nil
+		return publicapi.GetStock200JSONResponse{
+			ProductId: req.ProductId,
+		}, nil
 	}
 	output, err := stockResponse(*stock)
 	if err != nil {

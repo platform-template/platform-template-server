@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"uuid"
 
@@ -55,7 +56,11 @@ func (s *Service) RenameInventory(ctx context.Context, id uuid.UUID, name string
 		}
 		return s.dispatch(
 			ctx,
-			&inventoryevents.InventoryRenamed{InventoryId: id.String(), Name: name, ActorId: actorID(ctx)},
+			&inventoryevents.InventoryRenamed{
+				InventoryId: id.String(),
+				Name:        name,
+				ActorId:     actorID(ctx),
+			},
 		)
 	})
 	if err != nil {
@@ -74,7 +79,10 @@ func (s *Service) CreateProduct(ctx context.Context, name string, unit domain.Un
 			return err
 		}
 		return s.dispatch(ctx, &inventoryevents.ProductCreated{
-			ProductId: product.ID().String(), Name: product.Name(), Unit: string(product.Unit()), ActorId: actorID(ctx),
+			ProductId: product.ID().String(),
+			Name:      product.Name(),
+			Unit:      string(product.Unit()),
+			ActorId:   actorID(ctx),
 		})
 	})
 	if err != nil {
@@ -148,7 +156,11 @@ func (s *Service) renameProduct(ctx context.Context, p *mysql.RepositoryProvider
 	if err := p.Product(ctx).Update(product); err != nil {
 		return err
 	}
-	return s.dispatch(ctx, &inventoryevents.ProductRenamed{ProductId: id.String(), Name: name, ActorId: actorID(ctx)})
+	return s.dispatch(ctx, &inventoryevents.ProductRenamed{
+		ProductId: id.String(),
+		Name:      name,
+		ActorId:   actorID(ctx),
+	})
 }
 
 func requireResources(ctx context.Context, p *mysql.RepositoryProvider, inventoryID, productID uuid.UUID) error {
@@ -265,7 +277,9 @@ func (s *Service) CreateStock(ctx context.Context, inventoryID, productID uuid.U
 			return err
 		}
 		return s.dispatch(ctx, &inventoryevents.StockCreated{
-			InventoryId: inventoryID.String(), ProductId: productID.String(), ActorId: actorID(ctx),
+			InventoryId: inventoryID.String(),
+			ProductId:   productID.String(),
+			ActorId:     actorID(ctx),
 		})
 	})
 	if err != nil {
@@ -301,6 +315,34 @@ func (s *Service) RemoveStock(ctx context.Context, inventoryID, productID uuid.U
 	return nil
 }
 
+func (s *Service) GetReservation(ctx context.Context, inventoryID, id uuid.UUID) (*domain.Reservation, error) {
+	if inventoryID == uuid.Nil() || id == uuid.Nil() {
+		return nil, domain.ErrInvalidReservation
+	}
+	var reservation *domain.Reservation
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		if err := requireActorAccess(ctx, p, inventoryID, domain.Viewer); err != nil {
+			return err
+		}
+		var err error
+		reservation, err = p.Reservation(ctx).GetByID(inventoryID, id)
+		if errors.Is(err, domain.ErrReservationConflict) {
+			return domain.ErrReservationNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if reservation == nil {
+			return domain.ErrReservationNotFound
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get reservation: %w", err)
+	}
+	return reservation, nil
+}
+
 func (s *Service) Reserve(ctx context.Context, inventoryID, id uuid.UUID, items []domain.ReservationItem) error {
 	reservation, err := domain.NewReservation(id, inventoryID, items)
 	if err != nil {
@@ -318,11 +360,17 @@ func (s *Service) Reserve(ctx context.Context, inventoryID, id uuid.UUID, items 
 		for _, item := range reservation.Items() {
 			lines = append(
 				lines,
-				&inventoryevents.ReservationLine{ProductId: item.ProductID.String(), Quantity: item.Quantity},
+				&inventoryevents.ReservationLine{
+					ProductId: item.ProductID.String(),
+					Quantity:  item.Quantity,
+				},
 			)
 		}
 		return s.dispatch(ctx, &inventoryevents.ReservationCreated{
-			InventoryId: inventoryID.String(), ReservationId: id.String(), Items: lines, ActorId: actorID(ctx),
+			InventoryId:   inventoryID.String(),
+			ReservationId: id.String(),
+			Items:         lines,
+			ActorId:       actorID(ctx),
 		})
 	})
 	if err != nil {
@@ -341,7 +389,9 @@ func (s *Service) Release(ctx context.Context, inventoryID, id uuid.UUID) error 
 			return err
 		}
 		return s.dispatch(ctx, &inventoryevents.ReservationCancelled{
-			InventoryId: inventoryID.String(), ReservationId: id.String(), ActorId: actorID(ctx),
+			InventoryId:   inventoryID.String(),
+			ReservationId: id.String(),
+			ActorId:       actorID(ctx),
 		})
 	})
 	if err != nil {
@@ -360,7 +410,9 @@ func (s *Service) Consume(ctx context.Context, inventoryID, id uuid.UUID) error 
 			return err
 		}
 		return s.dispatch(ctx, &inventoryevents.ReservationConsumed{
-			InventoryId: inventoryID.String(), ReservationId: id.String(), ActorId: actorID(ctx),
+			InventoryId:   inventoryID.String(),
+			ReservationId: id.String(),
+			ActorId:       actorID(ctx),
 		})
 	})
 	if err != nil {
@@ -396,7 +448,9 @@ func (s *Service) CreateOwnedInventory(ctx context.Context, userID uuid.UUID, na
 			return err
 		}
 		return s.dispatch(ctx, &inventoryevents.InventoryCreated{
-			InventoryId: inventory.ID().String(), Name: inventory.Name(), ActorId: userID.String(),
+			InventoryId: inventory.ID().String(),
+			Name:        inventory.Name(),
+			ActorId:     userID.String(),
 		})
 	})
 	if err != nil {
