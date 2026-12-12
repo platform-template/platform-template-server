@@ -82,6 +82,10 @@ done
 description = "Run user scenarios with existing service images"
 run = "go test -tags=e2e -v -count=1 ./e2e"
 
+[tasks.e2e-seed-test]
+description = "Run the demo seed E2E test package"
+run = "go test -tags=e2e,seeds -v -count=1 ./e2e/internal/testenv"
+
 [tasks.e2e-lint]
 description = "Check formatting of E2E Go code"
 dir = "{{ config_root }}/e2e"

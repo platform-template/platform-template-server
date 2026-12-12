@@ -1,0 +1,6091 @@
+{
+  "timeZone": "Europe/Moscow",
+  "demoPassword": "12345678",
+  "calendarWeeks": 3,
+  "users": {
+    "anna_volkova": {
+      "firstName": "Анна",
+      "lastName": "Волкова",
+      "modules": [
+        "inventory",
+        "recipes",
+        "shopping",
+        "mealplanner"
+      ],
+      "subscription": "active"
+    },
+    "mikhail_volkov": {
+      "firstName": "Михаил",
+      "lastName": "Волков",
+      "modules": [],
+      "subscription": "active"
+    },
+    "alex_sokolov": {
+      "firstName": "Александр",
+      "lastName": "Соколов",
+      "modules": [],
+      "subscription": "active"
+    },
+    "sofia_sokolova": {
+      "firstName": "София",
+      "lastName": "Соколова",
+      "modules": [],
+      "subscription": "active"
+    },
+    "vera_morozova": {
+      "firstName": "Вера",
+      "lastName": "Морозова",
+      "modules": [],
+      "subscription": "active"
+    },
+    "pavel_morozov": {
+      "firstName": "Павел",
+      "lastName": "Морозов",
+      "modules": [],
+      "subscription": "active"
+    },
+    "elena_romanova": {
+      "firstName": "Елена",
+      "lastName": "Романова",
+      "modules": [],
+      "subscription": "active"
+    },
+    "roman_zaitsev": {
+      "firstName": "Роман",
+      "lastName": "Зайцев",
+      "modules": [],
+      "subscription": "active"
+    },
+    "artem_kozlov": {
+      "firstName": "Артём",
+      "lastName": "Козлов",
+      "modules": [],
+      "subscription": "active"
+    },
+    "denis_orlov": {
+      "firstName": "Денис",
+      "lastName": "Орлов",
+      "modules": [],
+      "subscription": "pending_payment"
+    },
+    "nina_kuznetsova": {
+      "firstName": "Нина",
+      "lastName": "Кузнецова",
+      "modules": [],
+      "subscription": "cancelled"
+    },
+    "irina_popova": {
+      "firstName": "Ирина",
+      "lastName": "Попова",
+      "modules": []
+    }
+  },
+  "products": {
+    "oats": [
+      "Овсяные хлопья",
+      "g"
+    ],
+    "milk": [
+      "Молоко 2,5%",
+      "ml"
+    ],
+    "banana": [
+      "Банан",
+      "pcs"
+    ],
+    "pasta": [
+      "Макароны",
+      "g"
+    ],
+    "tomato": [
+      "Помидоры",
+      "g"
+    ],
+    "cheese": [
+      "Сыр полутвёрдый",
+      "g"
+    ],
+    "chicken": [
+      "Куриное филе",
+      "g"
+    ],
+    "rice": [
+      "Рис",
+      "g"
+    ],
+    "broccoli": [
+      "Брокколи",
+      "g"
+    ],
+    "yogurt": [
+      "Греческий йогурт",
+      "g"
+    ],
+    "berries": [
+      "Замороженные ягоды",
+      "g"
+    ],
+    "salmon": [
+      "Филе лосося",
+      "g"
+    ],
+    "potato": [
+      "Картофель",
+      "g"
+    ],
+    "lemon": [
+      "Лимон",
+      "pcs"
+    ],
+    "curd": [
+      "Творог 5%",
+      "g"
+    ],
+    "egg": [
+      "Яйцо куриное",
+      "pcs"
+    ],
+    "flour": [
+      "Мука пшеничная",
+      "g"
+    ],
+    "apple": [
+      "Яблоко",
+      "pcs"
+    ],
+    "bread": [
+      "Хлеб цельнозерновой",
+      "pcs"
+    ],
+    "oil": [
+      "Оливковое масло",
+      "ml"
+    ],
+    "cucumber": [
+      "Огурцы",
+      "g"
+    ],
+    "buckwheat": [
+      "Гречка",
+      "g"
+    ],
+    "turkey": [
+      "Филе индейки",
+      "g"
+    ],
+    "carrot": [
+      "Морковь",
+      "g"
+    ],
+    "beef": [
+      "Говядина",
+      "g"
+    ],
+    "pork": [
+      "Свинина",
+      "g"
+    ],
+    "cod": [
+      "Филе трески",
+      "g"
+    ],
+    "shrimp": [
+      "Креветки",
+      "g"
+    ],
+    "lentils": [
+      "Чечевица",
+      "g"
+    ],
+    "chickpeas": [
+      "Нут",
+      "g"
+    ],
+    "beans": [
+      "Фасоль",
+      "g"
+    ],
+    "bulgur": [
+      "Булгур",
+      "g"
+    ],
+    "couscous": [
+      "Кускус",
+      "g"
+    ],
+    "quinoa": [
+      "Киноа",
+      "g"
+    ],
+    "noodles": [
+      "Лапша",
+      "g"
+    ],
+    "mushroom": [
+      "Шампиньоны",
+      "g"
+    ],
+    "pepper": [
+      "Перец сладкий",
+      "g"
+    ],
+    "zucchini": [
+      "Кабачок",
+      "g"
+    ],
+    "spinach": [
+      "Шпинат",
+      "g"
+    ],
+    "avocado": [
+      "Авокадо",
+      "pcs"
+    ],
+    "pear": [
+      "Груша",
+      "pcs"
+    ],
+    "orange": [
+      "Апельсин",
+      "pcs"
+    ],
+    "grapes": [
+      "Виноград",
+      "g"
+    ],
+    "nuts": [
+      "Грецкие орехи",
+      "g"
+    ],
+    "honey": [
+      "Мёд",
+      "g"
+    ],
+    "butter": [
+      "Сливочное масло",
+      "g"
+    ],
+    "cream": [
+      "Сливки",
+      "ml"
+    ],
+    "kefir": [
+      "Кефир",
+      "ml"
+    ],
+    "mozzarella": [
+      "Моцарелла",
+      "g"
+    ],
+    "feta": [
+      "Фета",
+      "g"
+    ],
+    "tortilla": [
+      "Тортилья",
+      "pcs"
+    ],
+    "lavash": [
+      "Лаваш",
+      "pcs"
+    ],
+    "passata": [
+      "Томатное пюре",
+      "g"
+    ],
+    "corn": [
+      "Кукуруза",
+      "g"
+    ],
+    "peas": [
+      "Зелёный горошек",
+      "g"
+    ],
+    "cabbage": [
+      "Капуста",
+      "g"
+    ],
+    "beet": [
+      "Свёкла",
+      "g"
+    ],
+    "pumpkin": [
+      "Тыква",
+      "g"
+    ],
+    "sesame": [
+      "Кунжут",
+      "g"
+    ],
+    "tea": [
+      "Чай",
+      "g"
+    ]
+  },
+  "inventories": {
+    "anna_volkova_fridge": {
+      "name": "Холодильник · Анна",
+      "owner": "anna_volkova",
+      "members": {
+        "mikhail_volkov": "editor"
+      },
+      "stocks": {
+        "carrot": 200,
+        "cheese": 1070,
+        "curd": 1200,
+        "egg": 13,
+        "kefir": 550,
+        "lemon": 5,
+        "milk": 2050,
+        "tomato": 2500,
+        "yogurt": 1050
+      }
+    },
+    "anna_volkova_pantry": {
+      "name": "Кухонный шкаф · Анна",
+      "owner": "anna_volkova",
+      "members": {},
+      "stocks": {
+        "apple": 5,
+        "banana": 12,
+        "bread": 2,
+        "flour": 250,
+        "grapes": 600,
+        "oats": 650,
+        "oil": 210,
+        "pasta": 2300,
+        "potato": 1000,
+        "rice": 1640
+      }
+    },
+    "anna_volkova_freezer": {
+      "name": "Морозилка · Анна",
+      "owner": "anna_volkova",
+      "members": {},
+      "stocks": {
+        "berries": 300,
+        "broccoli": 2000,
+        "chicken": 2900,
+        "salmon": 0
+      }
+    },
+    "mikhail_volkov_fridge": {
+      "name": "Холодильник · Михаил",
+      "owner": "mikhail_volkov",
+      "members": {
+        "anna_volkova": "editor"
+      },
+      "stocks": {
+        "beef": 2000,
+        "berries": 550,
+        "butter": 340,
+        "carrot": 200,
+        "cheese": 440,
+        "egg": 3,
+        "milk": 1300,
+        "pepper": 1100,
+        "pork": 400,
+        "tomato": 200,
+        "zucchini": 500,
+        "chicken": 500,
+        "broccoli": 500
+      }
+    },
+    "mikhail_volkov_pantry": {
+      "name": "Кухонный шкаф · Михаил",
+      "owner": "mikhail_volkov",
+      "members": {},
+      "stocks": {
+        "apple": 5,
+        "bread": 2,
+        "bulgur": 700,
+        "grapes": 350,
+        "honey": 310,
+        "nuts": 320,
+        "oats": 450,
+        "oil": 350,
+        "passata": 900,
+        "pasta": 900,
+        "pear": 12,
+        "potato": 1200,
+        "rice": 300
+      }
+    },
+    "alex_sokolov_fridge": {
+      "name": "Холодильник · Александр",
+      "owner": "alex_sokolov",
+      "members": {
+        "sofia_sokolova": "editor"
+      },
+      "stocks": {
+        "butter": 160,
+        "carrot": 1875,
+        "cheese": 300,
+        "cucumber": 1800,
+        "curd": 3100,
+        "egg": 18,
+        "feta": 1020,
+        "kefir": 550,
+        "lemon": 3,
+        "milk": 1600,
+        "tomato": 1600
+      }
+    },
+    "alex_sokolov_pantry": {
+      "name": "Кухонный шкаф · Александр",
+      "owner": "alex_sokolov",
+      "members": {},
+      "stocks": {
+        "apple": 5,
+        "banana": 3,
+        "bread": 5,
+        "buckwheat": 1260,
+        "couscous": 370,
+        "flour": 625,
+        "grapes": 400,
+        "lentils": 775,
+        "oats": 650,
+        "oil": 360,
+        "passata": 1000,
+        "potato": 1700,
+        "rice": 300,
+        "pasta": 500
+      }
+    },
+    "alex_sokolov_freezer": {
+      "name": "Морозилка · Александр",
+      "owner": "alex_sokolov",
+      "members": {},
+      "stocks": {
+        "beef": 1250,
+        "berries": 1400,
+        "chicken": 1900,
+        "shrimp": 0,
+        "broccoli": 500
+      }
+    },
+    "sofia_sokolova_fridge": {
+      "name": "Холодильник · София",
+      "owner": "sofia_sokolova",
+      "members": {
+        "alex_sokolov": "viewer"
+      },
+      "stocks": {
+        "avocado": 3,
+        "berries": 860,
+        "carrot": 400,
+        "cheese": 200,
+        "chicken": 700,
+        "egg": 3,
+        "milk": 150,
+        "mozzarella": 625,
+        "spinach": 360,
+        "tomato": 1200,
+        "yogurt": 1600,
+        "broccoli": 500
+      }
+    },
+    "sofia_sokolova_pantry": {
+      "name": "Кухонный шкаф · София",
+      "owner": "sofia_sokolova",
+      "members": {},
+      "stocks": {
+        "apple": 3,
+        "bread": 3,
+        "chickpeas": 300,
+        "couscous": 860,
+        "grapes": 450,
+        "nuts": 240,
+        "oil": 180,
+        "pumpkin": 1350,
+        "quinoa": 260,
+        "rice": 300,
+        "potato": 500,
+        "pasta": 500
+      }
+    },
+    "vera_morozova_fridge": {
+      "name": "Холодильник · Вера",
+      "owner": "vera_morozova",
+      "members": {
+        "pavel_morozov": "viewer"
+      },
+      "stocks": {
+        "berries": 650,
+        "carrot": 1100,
+        "cheese": 750,
+        "cod": 0,
+        "cream": 250,
+        "egg": 13,
+        "milk": 900,
+        "spinach": 635,
+        "tomato": 1850,
+        "turkey": 1650,
+        "yogurt": 1250,
+        "chicken": 500,
+        "broccoli": 500
+      }
+    },
+    "vera_morozova_pantry": {
+      "name": "Кухонный шкаф · Вера",
+      "owner": "vera_morozova",
+      "members": {},
+      "stocks": {
+        "apple": 5,
+        "banana": 4,
+        "bread": 3,
+        "buckwheat": 1020,
+        "grapes": 400,
+        "oats": 340,
+        "oil": 345,
+        "pasta": 1400,
+        "rice": 300,
+        "potato": 500
+      }
+    },
+    "pavel_morozov_fridge": {
+      "name": "Холодильник · Павел",
+      "owner": "pavel_morozov",
+      "members": {
+        "vera_morozova": "editor"
+      },
+      "stocks": {
+        "beef": 1800,
+        "carrot": 975,
+        "cheese": 290,
+        "chicken": 1550,
+        "cream": 350,
+        "egg": 9,
+        "milk": 450,
+        "mushroom": 575,
+        "pepper": 1300,
+        "tomato": 200,
+        "broccoli": 500,
+        "berries": 500
+      }
+    },
+    "pavel_morozov_pantry": {
+      "name": "Кухонный шкаф · Павел",
+      "owner": "pavel_morozov",
+      "members": {},
+      "stocks": {
+        "apple": 5,
+        "bread": 3,
+        "buckwheat": 820,
+        "bulgur": 950,
+        "grapes": 250,
+        "honey": 310,
+        "noodles": 500,
+        "nuts": 320,
+        "oil": 350,
+        "pear": 12,
+        "rice": 300,
+        "potato": 500,
+        "pasta": 500
+      }
+    },
+    "elena_romanova_fridge": {
+      "name": "Холодильник · Елена",
+      "owner": "elena_romanova",
+      "members": {},
+      "stocks": {
+        "avocado": 14,
+        "carrot": 1575,
+        "cheese": 300,
+        "egg": 9,
+        "kefir": 450,
+        "lemon": 2,
+        "milk": 1700,
+        "spinach": 280,
+        "tomato": 1300,
+        "yogurt": 1050
+      }
+    },
+    "elena_romanova_pantry": {
+      "name": "Кухонный шкаф · Елена",
+      "owner": "elena_romanova",
+      "members": {},
+      "stocks": {
+        "apple": 4,
+        "banana": 3,
+        "bread": 4,
+        "chickpeas": 1200,
+        "couscous": 1000,
+        "grapes": 350,
+        "lentils": 975,
+        "nuts": 380,
+        "oats": 550,
+        "oil": 355,
+        "passata": 1100,
+        "potato": 350,
+        "quinoa": 1180,
+        "rice": 100,
+        "pasta": 500
+      }
+    },
+    "elena_romanova_freezer": {
+      "name": "Морозилка · Елена",
+      "owner": "elena_romanova",
+      "members": {},
+      "stocks": {
+        "berries": 520,
+        "chicken": 1800,
+        "cod": 0,
+        "broccoli": 500
+      }
+    },
+    "roman_zaitsev_fridge": {
+      "name": "Холодильник · Роман",
+      "owner": "roman_zaitsev",
+      "members": {},
+      "stocks": {
+        "broccoli": 900,
+        "carrot": 300,
+        "cheese": 400,
+        "chicken": 1250,
+        "egg": 2,
+        "milk": 3100,
+        "mozzarella": 450,
+        "pepper": 450,
+        "pork": 800,
+        "tomato": 300,
+        "zucchini": 900,
+        "berries": 500
+      }
+    },
+    "roman_zaitsev_pantry": {
+      "name": "Кухонный шкаф · Роман",
+      "owner": "roman_zaitsev",
+      "members": {},
+      "stocks": {
+        "apple": 4,
+        "banana": 18,
+        "bread": 3,
+        "oats": 850,
+        "oil": 220,
+        "passata": 600,
+        "pasta": 800,
+        "rice": 860,
+        "tortilla": 6,
+        "potato": 500
+      }
+    },
+    "artem_kozlov_fridge": {
+      "name": "Холодильник · Артём",
+      "owner": "artem_kozlov",
+      "members": {},
+      "stocks": {
+        "beef": 1800,
+        "carrot": 300,
+        "cheese": 580,
+        "cucumber": 1825,
+        "egg": 34,
+        "feta": 980,
+        "milk": 1850,
+        "pepper": 1300,
+        "shrimp": 0,
+        "tomato": 1725,
+        "chicken": 500,
+        "broccoli": 500,
+        "berries": 500
+      }
+    },
+    "artem_kozlov_pantry": {
+      "name": "Кухонный шкаф · Артём",
+      "owner": "artem_kozlov",
+      "members": {},
+      "stocks": {
+        "apple": 5,
+        "bread": 1,
+        "bulgur": 950,
+        "couscous": 740,
+        "grapes": 400,
+        "noodles": 190,
+        "nuts": 260,
+        "oats": 510,
+        "oil": 455,
+        "pumpkin": 1300,
+        "rice": 100,
+        "sesame": 305,
+        "potato": 500,
+        "pasta": 500
+      }
+    }
+  },
+  "recipes": {
+    "anna_volkova_porridge": {
+      "name": "Овсянка с бананом",
+      "owner": "anna_volkova",
+      "servings": 2,
+      "description": "Тёплый завтрак на двоих.",
+      "ingredients": {
+        "oats": 100,
+        "milk": 400,
+        "banana": 2
+      },
+      "steps": [
+        "Нагреть молоко.",
+        "Добавить хлопья и варить до мягкости.",
+        "Нарезать банан и добавить при подаче."
+      ],
+      "members": {
+        "mikhail_volkov": "editor"
+      }
+    },
+    "anna_volkova_omelette": {
+      "name": "Омлет с сыром",
+      "owner": "anna_volkova",
+      "servings": 2,
+      "description": "Быстрый сытный завтрак.",
+      "ingredients": {
+        "egg": 4,
+        "milk": 100,
+        "cheese": 60
+      },
+      "steps": [
+        "Взбить яйца с молоком.",
+        "Вылить смесь на сковороду.",
+        "Добавить сыр и готовить под крышкой."
+      ],
+      "members": {}
+    },
+    "anna_volkova_chicken_rice": {
+      "name": "Курица с рисом и брокколи",
+      "owner": "anna_volkova",
+      "servings": 2,
+      "description": "Обед с гарниром и овощами.",
+      "ingredients": {
+        "chicken": 300,
+        "rice": 160,
+        "broccoli": 200
+      },
+      "steps": [
+        "Отварить рис.",
+        "Приготовить курицу до полной готовности.",
+        "Приготовить брокколи и разложить по тарелкам."
+      ],
+      "members": {}
+    },
+    "anna_volkova_pasta": {
+      "name": "Паста с томатами и сыром",
+      "owner": "anna_volkova",
+      "servings": 2,
+      "description": "Быстрый домашний обед.",
+      "ingredients": {
+        "pasta": 200,
+        "tomato": 200,
+        "cheese": 80,
+        "oil": 10
+      },
+      "steps": [
+        "Отварить макароны.",
+        "Нарезать и потушить томаты с маслом.",
+        "Соединить с пастой и посыпать сыром."
+      ],
+      "members": {}
+    },
+    "anna_volkova_yogurt": {
+      "name": "Йогурт с ягодами",
+      "owner": "anna_volkova",
+      "servings": 2,
+      "description": "Лёгкий перекус.",
+      "ingredients": {
+        "yogurt": 300,
+        "berries": 100
+      },
+      "steps": [
+        "Разморозить ягоды в холодильнике.",
+        "Разложить йогурт по двум мискам.",
+        "Добавить ягоды."
+      ],
+      "members": {}
+    },
+    "anna_volkova_salmon": {
+      "name": "Лосось с запечённым картофелем",
+      "owner": "anna_volkova",
+      "servings": 2,
+      "description": "Ужин с лимоном.",
+      "ingredients": {
+        "salmon": 300,
+        "potato": 400,
+        "lemon": 1
+      },
+      "steps": [
+        "Нарезать картофель и запечь до мягкости.",
+        "Добавить филе лосося и лимон.",
+        "Запекать до готовности рыбы."
+      ],
+      "members": {}
+    },
+    "anna_volkova_syrniki": {
+      "name": "Домашние сырники",
+      "owner": "anna_volkova",
+      "servings": 2,
+      "description": "Творожный завтрак.",
+      "ingredients": {
+        "curd": 400,
+        "egg": 2,
+        "flour": 60
+      },
+      "steps": [
+        "Смешать творог, яйца и муку.",
+        "Сформировать сырники.",
+        "Приготовить до золотистой корочки и готовности внутри."
+      ],
+      "members": {}
+    },
+    "mikhail_volkov_v_porridge": {
+      "name": "Овсяная каша с ягодами",
+      "owner": "mikhail_volkov",
+      "servings": 2,
+      "description": "Овсяная каша с ягодами. Домашний рецепт.",
+      "ingredients": {
+        "oats": 100,
+        "milk": 400,
+        "berries": 100
+      },
+      "steps": [
+        "Нагреть молоко.",
+        "Сварить хлопья.",
+        "Добавить ягоды."
+      ],
+      "members": {
+        "anna_volkova": "editor"
+      }
+    },
+    "mikhail_volkov_v_beef": {
+      "name": "Говядина с картофелем",
+      "owner": "mikhail_volkov",
+      "servings": 2,
+      "description": "Говядина с картофелем. Домашний рецепт.",
+      "ingredients": {
+        "beef": 350,
+        "potato": 500,
+        "butter": 20
+      },
+      "steps": [
+        "Отварить картофель.",
+        "Приготовить говядину.",
+        "Подать с картофелем и маслом."
+      ],
+      "members": {}
+    },
+    "mikhail_volkov_pork_zucchini": {
+      "name": "Свинина с кабачками",
+      "owner": "mikhail_volkov",
+      "servings": 2,
+      "description": "Свинина с кабачками. Домашний рецепт.",
+      "ingredients": {
+        "pork": 300,
+        "zucchini": 300,
+        "oil": 10
+      },
+      "steps": [
+        "Нарезать свинину и кабачки.",
+        "Приготовить мясо до готовности.",
+        "Добавить кабачки и потушить."
+      ],
+      "members": {}
+    },
+    "mikhail_volkov_beef_bulgur": {
+      "name": "Говядина с булгуром",
+      "owner": "mikhail_volkov",
+      "servings": 2,
+      "description": "Говядина с булгуром. Домашний рецепт.",
+      "ingredients": {
+        "beef": 300,
+        "bulgur": 150,
+        "pepper": 200,
+        "oil": 10
+      },
+      "steps": [
+        "Отварить булгур.",
+        "Обжарить говядину до готовности.",
+        "Добавить перец и соединить с гарниром."
+      ],
+      "members": {}
+    },
+    "mikhail_volkov_v_pasta": {
+      "name": "Паста в томатном соусе",
+      "owner": "mikhail_volkov",
+      "servings": 2,
+      "description": "Паста в томатном соусе. Домашний рецепт.",
+      "ingredients": {
+        "pasta": 200,
+        "passata": 200,
+        "cheese": 80
+      },
+      "steps": [
+        "Отварить пасту.",
+        "Нагреть томатное пюре.",
+        "Добавить сыр."
+      ],
+      "members": {}
+    },
+    "mikhail_volkov_pear_nuts": {
+      "name": "Груша с орехами",
+      "owner": "mikhail_volkov",
+      "servings": 2,
+      "description": "Груша с орехами. Домашний рецепт.",
+      "ingredients": {
+        "pear": 2,
+        "nuts": 40,
+        "honey": 20
+      },
+      "steps": [
+        "Нарезать груши.",
+        "Измельчить орехи.",
+        "Добавить мёд."
+      ],
+      "members": {}
+    },
+    "alex_sokolov_v_porridge": {
+      "name": "Овсяная каша с ягодами",
+      "owner": "alex_sokolov",
+      "servings": 2,
+      "description": "Овсяная каша с ягодами. Домашний рецепт.",
+      "ingredients": {
+        "oats": 100,
+        "milk": 400,
+        "berries": 100
+      },
+      "steps": [
+        "Нагреть молоко.",
+        "Сварить хлопья.",
+        "Добавить ягоды."
+      ],
+      "members": {
+        "sofia_sokolova": "editor"
+      }
+    },
+    "alex_sokolov_v_chicken": {
+      "name": "Курица с гречкой",
+      "owner": "alex_sokolov",
+      "servings": 2,
+      "description": "Курица с гречкой. Домашний рецепт.",
+      "ingredients": {
+        "chicken": 300,
+        "buckwheat": 160,
+        "carrot": 150
+      },
+      "steps": [
+        "Отварить гречку.",
+        "Приготовить курицу.",
+        "Подать с морковью."
+      ],
+      "members": {}
+    },
+    "alex_sokolov_v_salad": {
+      "name": "Салат с фетой",
+      "owner": "alex_sokolov",
+      "servings": 2,
+      "description": "Салат с фетой. Домашний рецепт.",
+      "ingredients": {
+        "tomato": 250,
+        "cucumber": 250,
+        "feta": 120,
+        "oil": 10
+      },
+      "steps": [
+        "Нарезать овощи.",
+        "Раскрошить фету.",
+        "Заправить маслом."
+      ],
+      "members": {}
+    },
+    "alex_sokolov_v_beef": {
+      "name": "Говядина с картофелем",
+      "owner": "alex_sokolov",
+      "servings": 2,
+      "description": "Говядина с картофелем. Домашний рецепт.",
+      "ingredients": {
+        "beef": 350,
+        "potato": 500,
+        "butter": 20
+      },
+      "steps": [
+        "Отварить картофель.",
+        "Приготовить говядину.",
+        "Подать с картофелем и маслом."
+      ],
+      "members": {}
+    },
+    "alex_sokolov_v_shrimp": {
+      "name": "Кускус с креветками",
+      "owner": "alex_sokolov",
+      "servings": 2,
+      "description": "Кускус с креветками. Домашний рецепт.",
+      "ingredients": {
+        "shrimp": 300,
+        "couscous": 180,
+        "lemon": 1
+      },
+      "steps": [
+        "Приготовить кускус.",
+        "Приготовить креветки.",
+        "Подать с лимоном."
+      ],
+      "members": {}
+    },
+    "alex_sokolov_v_syrniki": {
+      "name": "Сырники с ягодами",
+      "owner": "alex_sokolov",
+      "servings": 2,
+      "description": "Сырники с ягодами. Домашний рецепт.",
+      "ingredients": {
+        "curd": 400,
+        "egg": 2,
+        "flour": 70,
+        "berries": 100
+      },
+      "steps": [
+        "Замесить массу.",
+        "Сформировать сырники.",
+        "Приготовить и подать с ягодами."
+      ],
+      "members": {}
+    },
+    "alex_sokolov_lentil_soup": {
+      "name": "Суп из чечевицы",
+      "owner": "alex_sokolov",
+      "servings": 2,
+      "description": "Суп из чечевицы. Домашний рецепт.",
+      "ingredients": {
+        "lentils": 150,
+        "carrot": 150,
+        "passata": 200
+      },
+      "steps": [
+        "Промыть чечевицу.",
+        "Отварить с морковью.",
+        "Добавить томатное пюре и довести до готовности."
+      ],
+      "members": {}
+    },
+    "sofia_sokolova_s_bowl": {
+      "name": "Боул с киноа и нутом",
+      "owner": "sofia_sokolova",
+      "servings": 1,
+      "description": "Боул с киноа и нутом. Домашний рецепт.",
+      "ingredients": {
+        "quinoa": 80,
+        "chickpeas": 100,
+        "avocado": 1,
+        "tomato": 100,
+        "oil": 5
+      },
+      "steps": [
+        "Отварить киноа и нут.",
+        "Нарезать овощи.",
+        "Собрать боул."
+      ],
+      "members": {
+        "alex_sokolov": "viewer"
+      }
+    },
+    "sofia_sokolova_s_yogurt": {
+      "name": "Йогурт с орехами",
+      "owner": "sofia_sokolova",
+      "servings": 1,
+      "description": "Йогурт с орехами. Домашний рецепт.",
+      "ingredients": {
+        "yogurt": 200,
+        "berries": 80,
+        "nuts": 20
+      },
+      "steps": [
+        "Разложить йогурт.",
+        "Добавить ягоды.",
+        "Посыпать орехами."
+      ],
+      "members": {}
+    },
+    "sofia_sokolova_caprese": {
+      "name": "Салат с моцареллой",
+      "owner": "sofia_sokolova",
+      "servings": 2,
+      "description": "Салат с моцареллой. Домашний рецепт.",
+      "ingredients": {
+        "mozzarella": 150,
+        "tomato": 200,
+        "oil": 10
+      },
+      "steps": [
+        "Нарезать помидоры.",
+        "Нарезать моцареллу.",
+        "Заправить маслом."
+      ],
+      "members": {}
+    },
+    "sofia_sokolova_e_omelette": {
+      "name": "Омлет со шпинатом",
+      "owner": "sofia_sokolova",
+      "servings": 1,
+      "description": "Омлет со шпинатом. Домашний рецепт.",
+      "ingredients": {
+        "egg": 2,
+        "spinach": 60,
+        "milk": 50
+      },
+      "steps": [
+        "Взбить яйца.",
+        "Добавить шпинат.",
+        "Приготовить омлет."
+      ],
+      "members": {}
+    },
+    "sofia_sokolova_e_chicken": {
+      "name": "Курица с кускусом",
+      "owner": "sofia_sokolova",
+      "servings": 1,
+      "description": "Курица с кускусом. Домашний рецепт.",
+      "ingredients": {
+        "chicken": 200,
+        "couscous": 100,
+        "carrot": 100
+      },
+      "steps": [
+        "Приготовить кускус.",
+        "Приготовить курицу.",
+        "Подать с морковью."
+      ],
+      "members": {}
+    },
+    "sofia_sokolova_pumpkin_couscous": {
+      "name": "Кускус с тыквой",
+      "owner": "sofia_sokolova",
+      "servings": 2,
+      "description": "Кускус с тыквой. Домашний рецепт.",
+      "ingredients": {
+        "couscous": 160,
+        "pumpkin": 300,
+        "oil": 10
+      },
+      "steps": [
+        "Запечь тыкву.",
+        "Залить кускус кипятком.",
+        "Смешать с тыквой и маслом."
+      ],
+      "members": {}
+    },
+    "vera_morozova_vera_oats": {
+      "name": "Овсянка Веры",
+      "owner": "vera_morozova",
+      "servings": 1,
+      "description": "Овсянка Веры. Домашний рецепт.",
+      "ingredients": {
+        "oats": 70,
+        "milk": 250,
+        "banana": 1
+      },
+      "steps": [
+        "Нагреть молоко.",
+        "Сварить хлопья.",
+        "Добавить банан."
+      ],
+      "members": {
+        "pavel_morozov": "viewer"
+      }
+    },
+    "vera_morozova_vera_pasta": {
+      "name": "Паста Веры",
+      "owner": "vera_morozova",
+      "servings": 1,
+      "description": "Паста Веры. Домашний рецепт.",
+      "ingredients": {
+        "pasta": 100,
+        "tomato": 150,
+        "cheese": 50
+      },
+      "steps": [
+        "Отварить пасту.",
+        "Потушить томаты.",
+        "Добавить сыр."
+      ],
+      "members": {}
+    },
+    "vera_morozova_turkey": {
+      "name": "Гречка с индейкой и морковью",
+      "owner": "vera_morozova",
+      "servings": 1,
+      "description": "Личный рецепт Веры.",
+      "ingredients": {
+        "buckwheat": 80,
+        "turkey": 150,
+        "carrot": 100,
+        "oil": 5
+      },
+      "steps": [
+        "Отварить гречку.",
+        "Нарезать индейку и морковь.",
+        "Приготовить индейку с морковью и подать с гречкой."
+      ],
+      "members": {}
+    },
+    "vera_morozova_e_omelette": {
+      "name": "Омлет со шпинатом",
+      "owner": "vera_morozova",
+      "servings": 1,
+      "description": "Омлет со шпинатом. Домашний рецепт.",
+      "ingredients": {
+        "egg": 2,
+        "spinach": 60,
+        "milk": 50
+      },
+      "steps": [
+        "Взбить яйца.",
+        "Добавить шпинат.",
+        "Приготовить омлет."
+      ],
+      "members": {}
+    },
+    "vera_morozova_yogurt": {
+      "name": "Йогурт с ягодами",
+      "owner": "vera_morozova",
+      "servings": 2,
+      "description": "Лёгкий перекус.",
+      "ingredients": {
+        "yogurt": 300,
+        "berries": 100
+      },
+      "steps": [
+        "Разморозить ягоды в холодильнике.",
+        "Разложить йогурт по двум мискам.",
+        "Добавить ягоды."
+      ],
+      "members": {}
+    },
+    "vera_morozova_cod_spinach": {
+      "name": "Треска со шпинатом",
+      "owner": "vera_morozova",
+      "servings": 2,
+      "description": "Треска со шпинатом. Домашний рецепт.",
+      "ingredients": {
+        "cod": 300,
+        "spinach": 150,
+        "cream": 100
+      },
+      "steps": [
+        "Приготовить треску.",
+        "Потушить шпинат со сливками.",
+        "Подать рыбу с зеленью."
+      ],
+      "members": {}
+    },
+    "pavel_morozov_omelette": {
+      "name": "Омлет с сыром",
+      "owner": "pavel_morozov",
+      "servings": 2,
+      "description": "Быстрый сытный завтрак.",
+      "ingredients": {
+        "egg": 4,
+        "milk": 100,
+        "cheese": 60
+      },
+      "steps": [
+        "Взбить яйца с молоком.",
+        "Вылить смесь на сковороду.",
+        "Добавить сыр и готовить под крышкой."
+      ],
+      "members": {
+        "vera_morozova": "editor"
+      }
+    },
+    "pavel_morozov_beef_bulgur": {
+      "name": "Говядина с булгуром",
+      "owner": "pavel_morozov",
+      "servings": 2,
+      "description": "Говядина с булгуром. Домашний рецепт.",
+      "ingredients": {
+        "beef": 300,
+        "bulgur": 150,
+        "pepper": 200,
+        "oil": 10
+      },
+      "steps": [
+        "Отварить булгур.",
+        "Обжарить говядину до готовности.",
+        "Добавить перец и соединить с гарниром."
+      ],
+      "members": {}
+    },
+    "pavel_morozov_mushroom_noodles": {
+      "name": "Лапша с грибами",
+      "owner": "pavel_morozov",
+      "servings": 2,
+      "description": "Лапша с грибами. Домашний рецепт.",
+      "ingredients": {
+        "noodles": 200,
+        "mushroom": 250,
+        "cream": 100
+      },
+      "steps": [
+        "Отварить лапшу.",
+        "Приготовить грибы со сливками.",
+        "Перемешать с лапшой."
+      ],
+      "members": {}
+    },
+    "pavel_morozov_v_chicken": {
+      "name": "Курица с гречкой",
+      "owner": "pavel_morozov",
+      "servings": 2,
+      "description": "Курица с гречкой. Домашний рецепт.",
+      "ingredients": {
+        "chicken": 300,
+        "buckwheat": 160,
+        "carrot": 150
+      },
+      "steps": [
+        "Отварить гречку.",
+        "Приготовить курицу.",
+        "Подать с морковью."
+      ],
+      "members": {}
+    },
+    "pavel_morozov_pear_nuts": {
+      "name": "Груша с орехами",
+      "owner": "pavel_morozov",
+      "servings": 2,
+      "description": "Груша с орехами. Домашний рецепт.",
+      "ingredients": {
+        "pear": 2,
+        "nuts": 40,
+        "honey": 20
+      },
+      "steps": [
+        "Нарезать груши.",
+        "Измельчить орехи.",
+        "Добавить мёд."
+      ],
+      "members": {}
+    },
+    "elena_romanova_e_oats": {
+      "name": "Овсянка с орехами",
+      "owner": "elena_romanova",
+      "servings": 1,
+      "description": "Овсянка с орехами. Домашний рецепт.",
+      "ingredients": {
+        "oats": 70,
+        "milk": 250,
+        "nuts": 20
+      },
+      "steps": [
+        "Нагреть молоко.",
+        "Сварить овсянку.",
+        "Добавить орехи."
+      ],
+      "members": {}
+    },
+    "elena_romanova_e_chicken": {
+      "name": "Курица с кускусом",
+      "owner": "elena_romanova",
+      "servings": 1,
+      "description": "Курица с кускусом. Домашний рецепт.",
+      "ingredients": {
+        "chicken": 200,
+        "couscous": 100,
+        "carrot": 100
+      },
+      "steps": [
+        "Приготовить кускус.",
+        "Приготовить курицу.",
+        "Подать с морковью."
+      ],
+      "members": {}
+    },
+    "elena_romanova_e_cod": {
+      "name": "Треска с картофелем",
+      "owner": "elena_romanova",
+      "servings": 1,
+      "description": "Треска с картофелем. Домашний рецепт.",
+      "ingredients": {
+        "cod": 180,
+        "potato": 250,
+        "lemon": 1
+      },
+      "steps": [
+        "Отварить картофель.",
+        "Приготовить рыбу.",
+        "Подать с лимоном."
+      ],
+      "members": {}
+    },
+    "elena_romanova_e_omelette": {
+      "name": "Омлет со шпинатом",
+      "owner": "elena_romanova",
+      "servings": 1,
+      "description": "Омлет со шпинатом. Домашний рецепт.",
+      "ingredients": {
+        "egg": 2,
+        "spinach": 60,
+        "milk": 50
+      },
+      "steps": [
+        "Взбить яйца.",
+        "Добавить шпинат.",
+        "Приготовить омлет."
+      ],
+      "members": {}
+    },
+    "elena_romanova_s_bowl": {
+      "name": "Боул с киноа и нутом",
+      "owner": "elena_romanova",
+      "servings": 1,
+      "description": "Боул с киноа и нутом. Домашний рецепт.",
+      "ingredients": {
+        "quinoa": 80,
+        "chickpeas": 100,
+        "avocado": 1,
+        "tomato": 100,
+        "oil": 5
+      },
+      "steps": [
+        "Отварить киноа и нут.",
+        "Нарезать овощи.",
+        "Собрать боул."
+      ],
+      "members": {}
+    },
+    "elena_romanova_lentil_soup": {
+      "name": "Суп из чечевицы",
+      "owner": "elena_romanova",
+      "servings": 2,
+      "description": "Суп из чечевицы. Домашний рецепт.",
+      "ingredients": {
+        "lentils": 150,
+        "carrot": 150,
+        "passata": 200
+      },
+      "steps": [
+        "Промыть чечевицу.",
+        "Отварить с морковью.",
+        "Добавить томатное пюре и довести до готовности."
+      ],
+      "members": {}
+    },
+    "elena_romanova_s_yogurt": {
+      "name": "Йогурт с орехами",
+      "owner": "elena_romanova",
+      "servings": 1,
+      "description": "Йогурт с орехами. Домашний рецепт.",
+      "ingredients": {
+        "yogurt": 200,
+        "berries": 80,
+        "nuts": 20
+      },
+      "steps": [
+        "Разложить йогурт.",
+        "Добавить ягоды.",
+        "Посыпать орехами."
+      ],
+      "members": {}
+    },
+    "roman_zaitsev_porridge": {
+      "name": "Овсянка с бананом",
+      "owner": "roman_zaitsev",
+      "servings": 2,
+      "description": "Тёплый завтрак на двоих.",
+      "ingredients": {
+        "oats": 100,
+        "milk": 400,
+        "banana": 2
+      },
+      "steps": [
+        "Нагреть молоко.",
+        "Добавить хлопья и варить до мягкости.",
+        "Нарезать банан и добавить при подаче."
+      ],
+      "members": {}
+    },
+    "roman_zaitsev_pork_zucchini": {
+      "name": "Свинина с кабачками",
+      "owner": "roman_zaitsev",
+      "servings": 2,
+      "description": "Свинина с кабачками. Домашний рецепт.",
+      "ingredients": {
+        "pork": 300,
+        "zucchini": 300,
+        "oil": 10
+      },
+      "steps": [
+        "Нарезать свинину и кабачки.",
+        "Приготовить мясо до готовности.",
+        "Добавить кабачки и потушить."
+      ],
+      "members": {}
+    },
+    "roman_zaitsev_v_pasta": {
+      "name": "Паста в томатном соусе",
+      "owner": "roman_zaitsev",
+      "servings": 2,
+      "description": "Паста в томатном соусе. Домашний рецепт.",
+      "ingredients": {
+        "pasta": 200,
+        "passata": 200,
+        "cheese": 80
+      },
+      "steps": [
+        "Отварить пасту.",
+        "Нагреть томатное пюре.",
+        "Добавить сыр."
+      ],
+      "members": {}
+    },
+    "roman_zaitsev_quesadilla": {
+      "name": "Кесадилья с сыром",
+      "owner": "roman_zaitsev",
+      "servings": 2,
+      "description": "Кесадилья с сыром. Домашний рецепт.",
+      "ingredients": {
+        "tortilla": 2,
+        "mozzarella": 100,
+        "pepper": 100
+      },
+      "steps": [
+        "Нарезать перец и сыр.",
+        "Выложить начинку на тортильи.",
+        "Подрумянить на сковороде."
+      ],
+      "members": {}
+    },
+    "roman_zaitsev_chicken_rice": {
+      "name": "Курица с рисом и брокколи",
+      "owner": "roman_zaitsev",
+      "servings": 2,
+      "description": "Обед с гарниром и овощами.",
+      "ingredients": {
+        "chicken": 300,
+        "rice": 160,
+        "broccoli": 200
+      },
+      "steps": [
+        "Отварить рис.",
+        "Приготовить курицу до полной готовности.",
+        "Приготовить брокколи и разложить по тарелкам."
+      ],
+      "members": {}
+    },
+    "artem_kozlov_e_oats": {
+      "name": "Овсянка с орехами",
+      "owner": "artem_kozlov",
+      "servings": 1,
+      "description": "Овсянка с орехами. Домашний рецепт.",
+      "ingredients": {
+        "oats": 70,
+        "milk": 250,
+        "nuts": 20
+      },
+      "steps": [
+        "Нагреть молоко.",
+        "Сварить овсянку.",
+        "Добавить орехи."
+      ],
+      "members": {}
+    },
+    "artem_kozlov_beef_bulgur": {
+      "name": "Говядина с булгуром",
+      "owner": "artem_kozlov",
+      "servings": 2,
+      "description": "Говядина с булгуром. Домашний рецепт.",
+      "ingredients": {
+        "beef": 300,
+        "bulgur": 150,
+        "pepper": 200,
+        "oil": 10
+      },
+      "steps": [
+        "Отварить булгур.",
+        "Обжарить говядину до готовности.",
+        "Добавить перец и соединить с гарниром."
+      ],
+      "members": {}
+    },
+    "artem_kozlov_shrimp_noodles": {
+      "name": "Лапша с креветками",
+      "owner": "artem_kozlov",
+      "servings": 2,
+      "description": "Лапша с креветками. Домашний рецепт.",
+      "ingredients": {
+        "shrimp": 250,
+        "noodles": 180,
+        "sesame": 10
+      },
+      "steps": [
+        "Отварить лапшу.",
+        "Приготовить креветки.",
+        "Смешать с кунжутом."
+      ],
+      "members": {}
+    },
+    "artem_kozlov_v_salad": {
+      "name": "Салат с фетой",
+      "owner": "artem_kozlov",
+      "servings": 2,
+      "description": "Салат с фетой. Домашний рецепт.",
+      "ingredients": {
+        "tomato": 250,
+        "cucumber": 250,
+        "feta": 120,
+        "oil": 10
+      },
+      "steps": [
+        "Нарезать овощи.",
+        "Раскрошить фету.",
+        "Заправить маслом."
+      ],
+      "members": {}
+    },
+    "artem_kozlov_pumpkin_couscous": {
+      "name": "Кускус с тыквой",
+      "owner": "artem_kozlov",
+      "servings": 2,
+      "description": "Кускус с тыквой. Домашний рецепт.",
+      "ingredients": {
+        "couscous": 160,
+        "pumpkin": 300,
+        "oil": 10
+      },
+      "steps": [
+        "Запечь тыкву.",
+        "Залить кускус кипятком.",
+        "Смешать с тыквой и маслом."
+      ],
+      "members": {}
+    },
+    "artem_kozlov_omelette": {
+      "name": "Омлет с сыром",
+      "owner": "artem_kozlov",
+      "servings": 2,
+      "description": "Быстрый сытный завтрак.",
+      "ingredients": {
+        "egg": 4,
+        "milk": 100,
+        "cheese": 60
+      },
+      "steps": [
+        "Взбить яйца с молоком.",
+        "Вылить смесь на сковороду.",
+        "Добавить сыр и готовить под крышкой."
+      ],
+      "members": {}
+    }
+  },
+  "lists": {
+    "anna_volkova_0": {
+      "name": "Покупки на неделю · Анна",
+      "owner": "anna_volkova",
+      "members": {
+        "mikhail_volkov": "editor"
+      },
+      "demands": [
+        {
+          "product": "yogurt",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "anna_volkova_fridge",
+              "quantity": 250
+            }
+          ]
+        },
+        {
+          "product": "flour",
+          "quantity": 500
+        },
+        {
+          "product": "tomato",
+          "quantity": 200
+        },
+        {
+          "product": "turkey",
+          "quantity": 300
+        }
+      ],
+      "completed": false
+    },
+    "anna_volkova_1": {
+      "name": "Закупка в субботу · Анна",
+      "owner": "anna_volkova",
+      "members": {},
+      "demands": [
+        {
+          "product": "pasta",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "rice",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "banana",
+          "quantity": 2,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 2
+            }
+          ]
+        },
+        {
+          "product": "mozzarella",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "bulgur",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 1000
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "anna_volkova_2": {
+      "name": "Продукты на завтраки · Анна",
+      "owner": "anna_volkova",
+      "members": {},
+      "demands": [
+        {
+          "product": "oats",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "curd",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "berries",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_freezer",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "flour",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "rice",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "nuts",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 500
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "anna_volkova_3": {
+      "name": "Большая закупка · Анна",
+      "owner": "anna_volkova",
+      "members": {},
+      "demands": [
+        {
+          "product": "milk",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "oil",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "pasta",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "passata",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "inventory": "anna_volkova_pantry",
+              "quantity": 1000
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "mikhail_volkov_0": {
+      "name": "Покупки на неделю · Михаил",
+      "owner": "mikhail_volkov",
+      "members": {
+        "anna_volkova": "editor"
+      },
+      "demands": [
+        {
+          "product": "passata",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_pantry",
+              "quantity": 250
+            }
+          ]
+        },
+        {
+          "product": "pasta",
+          "quantity": 500
+        },
+        {
+          "product": "bulgur",
+          "quantity": 200
+        },
+        {
+          "product": "corn",
+          "quantity": 600
+        },
+        {
+          "product": "chickpeas",
+          "quantity": 300
+        }
+      ],
+      "completed": false
+    },
+    "mikhail_volkov_1": {
+      "name": "Закупка в субботу · Михаил",
+      "owner": "mikhail_volkov",
+      "members": {},
+      "demands": [
+        {
+          "product": "pork",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "pasta",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_pantry",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "butter",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "curd",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "chickpeas",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_pantry",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "buckwheat",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_pantry",
+              "quantity": 200
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "mikhail_volkov_2": {
+      "name": "Продукты на завтраки · Михаил",
+      "owner": "mikhail_volkov",
+      "members": {},
+      "demands": [
+        {
+          "product": "cheese",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_fridge",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "beef",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "butter",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "noodles",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "mikhail_volkov",
+              "inventory": "mikhail_volkov_pantry",
+              "quantity": 200
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "alex_sokolov_0": {
+      "name": "Покупки на неделю · Александр",
+      "owner": "alex_sokolov",
+      "members": {
+        "sofia_sokolova": "editor"
+      },
+      "demands": [
+        {
+          "product": "buckwheat",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_pantry",
+              "quantity": 250
+            }
+          ]
+        },
+        {
+          "product": "tomato",
+          "quantity": 1000
+        },
+        {
+          "product": "curd",
+          "quantity": 1000
+        },
+        {
+          "product": "rice",
+          "quantity": 200
+        },
+        {
+          "product": "bread",
+          "quantity": 2
+        },
+        {
+          "product": "noodles",
+          "quantity": 200
+        }
+      ],
+      "completed": false
+    },
+    "alex_sokolov_1": {
+      "name": "Закупка в субботу · Александр",
+      "owner": "alex_sokolov",
+      "members": {},
+      "demands": [
+        {
+          "product": "flour",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_pantry",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "oil",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_pantry",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "egg",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_fridge",
+              "quantity": 6
+            }
+          ]
+        },
+        {
+          "product": "tomato",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_fridge",
+              "quantity": 300
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "alex_sokolov_2": {
+      "name": "Продукты на завтраки · Александр",
+      "owner": "alex_sokolov",
+      "members": {},
+      "demands": [
+        {
+          "product": "lentils",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "passata",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_pantry",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "oats",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "pepper",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "rice",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "inventory": "alex_sokolov_pantry",
+              "quantity": 300
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "sofia_sokolova_0": {
+      "name": "Покупки на неделю · София",
+      "owner": "sofia_sokolova",
+      "members": {
+        "alex_sokolov": "viewer"
+      },
+      "demands": [
+        {
+          "product": "spinach",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 250
+            }
+          ]
+        },
+        {
+          "product": "chicken",
+          "quantity": 500
+        },
+        {
+          "product": "egg",
+          "quantity": 8
+        },
+        {
+          "product": "zucchini",
+          "quantity": 300
+        }
+      ],
+      "completed": false
+    },
+    "sofia_sokolova_1": {
+      "name": "Закупка в субботу · София",
+      "owner": "sofia_sokolova",
+      "members": {},
+      "demands": [
+        {
+          "product": "carrot",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "mozzarella",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "milk",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "broccoli",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "berries",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 1000
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "sofia_sokolova_2": {
+      "name": "Продукты на завтраки · София",
+      "owner": "sofia_sokolova",
+      "members": {},
+      "demands": [
+        {
+          "product": "spinach",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "pumpkin",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_pantry",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "chickpeas",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_pantry",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "egg",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 6
+            }
+          ]
+        },
+        {
+          "product": "berries",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "shrimp",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 300
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "sofia_sokolova_3": {
+      "name": "Большая закупка · София",
+      "owner": "sofia_sokolova",
+      "members": {},
+      "demands": [
+        {
+          "product": "yogurt",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "carrot",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "pumpkin",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_pantry",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "apple",
+          "quantity": 2,
+          "purchases": [
+            {
+              "actor": "sofia_sokolova",
+              "inventory": "sofia_sokolova_pantry",
+              "quantity": 2
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "vera_morozova_0": {
+      "name": "Покупки на неделю · Вера",
+      "owner": "vera_morozova",
+      "members": {
+        "pavel_morozov": "viewer"
+      },
+      "demands": [
+        {
+          "product": "milk",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "cream",
+          "quantity": 500
+        },
+        {
+          "product": "berries",
+          "quantity": 500
+        },
+        {
+          "product": "lentils",
+          "quantity": 500
+        },
+        {
+          "product": "beans",
+          "quantity": 300
+        }
+      ],
+      "completed": false
+    },
+    "vera_morozova_1": {
+      "name": "Закупка в субботу · Вера",
+      "owner": "vera_morozova",
+      "members": {},
+      "demands": [
+        {
+          "product": "buckwheat",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_pantry",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "turkey",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "banana",
+          "quantity": 4,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_pantry",
+              "quantity": 4
+            }
+          ]
+        },
+        {
+          "product": "pear",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_pantry",
+              "quantity": 6
+            }
+          ]
+        },
+        {
+          "product": "avocado",
+          "quantity": 4,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_fridge",
+              "quantity": 4
+            }
+          ]
+        },
+        {
+          "product": "feta",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_fridge",
+              "quantity": 200
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "vera_morozova_2": {
+      "name": "Продукты на завтраки · Вера",
+      "owner": "vera_morozova",
+      "members": {},
+      "demands": [
+        {
+          "product": "banana",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_pantry",
+              "quantity": 6
+            }
+          ]
+        },
+        {
+          "product": "cheese",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "tomato",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "oats",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "vera_morozova_pantry",
+              "quantity": 500
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "pavel_morozov_0": {
+      "name": "Покупки на неделю · Павел",
+      "owner": "pavel_morozov",
+      "members": {
+        "vera_morozova": "editor"
+      },
+      "demands": [
+        {
+          "product": "egg",
+          "quantity": 2,
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "inventory": "pavel_morozov_fridge",
+              "quantity": 1
+            }
+          ]
+        },
+        {
+          "product": "mushroom",
+          "quantity": 1000
+        },
+        {
+          "product": "honey",
+          "quantity": 300
+        },
+        {
+          "product": "avocado",
+          "quantity": 6
+        },
+        {
+          "product": "lentils",
+          "quantity": 200
+        },
+        {
+          "product": "lemon",
+          "quantity": 8
+        }
+      ],
+      "completed": false
+    },
+    "pavel_morozov_1": {
+      "name": "Закупка в субботу · Павел",
+      "owner": "pavel_morozov",
+      "members": {},
+      "demands": [
+        {
+          "product": "egg",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_fridge",
+              "quantity": 6
+            }
+          ]
+        },
+        {
+          "product": "milk",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "cheese",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "bread",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_pantry",
+              "quantity": 6
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "pavel_morozov_2": {
+      "name": "Продукты на завтраки · Павел",
+      "owner": "pavel_morozov",
+      "members": {},
+      "demands": [
+        {
+          "product": "buckwheat",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "honey",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_pantry",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "mushroom",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_fridge",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "quinoa",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_pantry",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "pear",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "pavel_morozov",
+              "inventory": "pavel_morozov_pantry",
+              "quantity": 6
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "elena_romanova_0": {
+      "name": "Покупки на неделю · Елена",
+      "owner": "elena_romanova",
+      "members": {},
+      "demands": [
+        {
+          "product": "potato",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_pantry",
+              "quantity": 250
+            }
+          ]
+        },
+        {
+          "product": "oats",
+          "quantity": 600
+        },
+        {
+          "product": "couscous",
+          "quantity": 200
+        },
+        {
+          "product": "milk",
+          "quantity": 500
+        }
+      ],
+      "completed": false
+    },
+    "elena_romanova_1": {
+      "name": "Закупка в субботу · Елена",
+      "owner": "elena_romanova",
+      "members": {},
+      "demands": [
+        {
+          "product": "chicken",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_freezer",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "oil",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "quinoa",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_pantry",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "yogurt",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "orange",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_pantry",
+              "quantity": 6
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "elena_romanova_2": {
+      "name": "Продукты на завтраки · Елена",
+      "owner": "elena_romanova",
+      "members": {},
+      "demands": [
+        {
+          "product": "yogurt",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "avocado",
+          "quantity": 6,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_fridge",
+              "quantity": 6
+            }
+          ]
+        },
+        {
+          "product": "egg",
+          "quantity": 2,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_fridge",
+              "quantity": 2
+            }
+          ]
+        },
+        {
+          "product": "carrot",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_fridge",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "orange",
+          "quantity": 2,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_pantry",
+              "quantity": 2
+            }
+          ]
+        },
+        {
+          "product": "tomato",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_fridge",
+              "quantity": 600
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "elena_romanova_3": {
+      "name": "Большая закупка · Елена",
+      "owner": "elena_romanova",
+      "members": {},
+      "demands": [
+        {
+          "product": "milk",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "chicken",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_freezer",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "nuts",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_pantry",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "couscous",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "inventory": "elena_romanova_pantry",
+              "quantity": 300
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "roman_zaitsev_0": {
+      "name": "Покупки на неделю · Роман",
+      "owner": "roman_zaitsev",
+      "members": {},
+      "demands": [
+        {
+          "product": "oats",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_pantry",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "chicken",
+          "quantity": 200
+        },
+        {
+          "product": "passata",
+          "quantity": 300
+        },
+        {
+          "product": "yogurt",
+          "quantity": 600
+        },
+        {
+          "product": "lavash",
+          "quantity": 8
+        }
+      ],
+      "completed": false
+    },
+    "roman_zaitsev_1": {
+      "name": "Закупка в субботу · Роман",
+      "owner": "roman_zaitsev",
+      "members": {},
+      "demands": [
+        {
+          "product": "pepper",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "pork",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "banana",
+          "quantity": 8,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_pantry",
+              "quantity": 8
+            }
+          ]
+        },
+        {
+          "product": "yogurt",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_fridge",
+              "quantity": 600
+            }
+          ]
+        },
+        {
+          "product": "nuts",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_pantry",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "passata",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_pantry",
+              "quantity": 500
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "roman_zaitsev_2": {
+      "name": "Продукты на завтраки · Роман",
+      "owner": "roman_zaitsev",
+      "members": {},
+      "demands": [
+        {
+          "product": "pork",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_fridge",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "zucchini",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_fridge",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "milk",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_fridge",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "sesame",
+          "quantity": 600,
+          "purchases": [
+            {
+              "actor": "roman_zaitsev",
+              "inventory": "roman_zaitsev_pantry",
+              "quantity": 600
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "artem_kozlov_0": {
+      "name": "Покупки на неделю · Артём",
+      "owner": "artem_kozlov",
+      "members": {},
+      "demands": [
+        {
+          "product": "cucumber",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_fridge",
+              "quantity": 150
+            }
+          ]
+        },
+        {
+          "product": "bulgur",
+          "quantity": 1000
+        },
+        {
+          "product": "pumpkin",
+          "quantity": 200
+        },
+        {
+          "product": "apple",
+          "quantity": 8
+        },
+        {
+          "product": "passata",
+          "quantity": 300
+        },
+        {
+          "product": "kefir",
+          "quantity": 1000
+        }
+      ],
+      "completed": false
+    },
+    "artem_kozlov_1": {
+      "name": "Закупка в субботу · Артём",
+      "owner": "artem_kozlov",
+      "members": {},
+      "demands": [
+        {
+          "product": "oil",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_pantry",
+              "quantity": 1000
+            }
+          ]
+        },
+        {
+          "product": "sesame",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_pantry",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "tomato",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_fridge",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "pork",
+          "quantity": 1000,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_fridge",
+              "quantity": 1000
+            }
+          ]
+        }
+      ],
+      "completed": true
+    },
+    "artem_kozlov_2": {
+      "name": "Продукты на завтраки · Артём",
+      "owner": "artem_kozlov",
+      "members": {},
+      "demands": [
+        {
+          "product": "pumpkin",
+          "quantity": 200,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_pantry",
+              "quantity": 200
+            }
+          ]
+        },
+        {
+          "product": "nuts",
+          "quantity": 300,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_pantry",
+              "quantity": 300
+            }
+          ]
+        },
+        {
+          "product": "egg",
+          "quantity": 2,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_fridge",
+              "quantity": 2
+            }
+          ]
+        },
+        {
+          "product": "cucumber",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_fridge",
+              "quantity": 500
+            }
+          ]
+        },
+        {
+          "product": "rice",
+          "quantity": 500,
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "inventory": "artem_kozlov_pantry",
+              "quantity": 500
+            }
+          ]
+        }
+      ],
+      "completed": true
+    }
+  },
+  "plans": {
+    "anna_volkova_main": {
+      "name": "Семейное меню · Анна",
+      "owner": "anna_volkova",
+      "inventories": [
+        "anna_volkova_fridge",
+        "anna_volkova_pantry",
+        "anna_volkova_freezer"
+      ],
+      "members": {
+        "mikhail_volkov": "editor"
+      },
+      "items": [
+        {
+          "key": "d0_0800",
+          "day": 0,
+          "time": "08:00",
+          "recipe": "anna_volkova_porridge",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d0_1300",
+          "day": 0,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d0_1600",
+          "day": 0,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_1300",
+          "day": 1,
+          "time": "13:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_1900",
+          "day": 1,
+          "time": "19:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_0800",
+          "day": 2,
+          "time": "08:00",
+          "recipe": "anna_volkova_syrniki",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_0800",
+          "day": 3,
+          "time": "08:00",
+          "recipe": "anna_volkova_omelette",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_1300",
+          "day": 3,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1300",
+          "day": 4,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1600",
+          "day": 4,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1900",
+          "day": 4,
+          "time": "19:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_0800",
+          "day": 5,
+          "time": "08:00",
+          "recipe": "anna_volkova_porridge",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_1300",
+          "day": 5,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d7_1300",
+          "day": 7,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1900",
+          "day": 7,
+          "time": "19:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d8_0800",
+          "day": 8,
+          "time": "08:00",
+          "recipe": "anna_volkova_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1300",
+          "day": 8,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1600",
+          "day": 8,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_0800",
+          "day": 9,
+          "time": "08:00",
+          "recipe": "anna_volkova_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1300",
+          "day": 9,
+          "time": "13:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1900",
+          "day": 10,
+          "time": "19:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_0800",
+          "day": 11,
+          "time": "08:00",
+          "recipe": "anna_volkova_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1300",
+          "day": 11,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_2000",
+          "day": 11,
+          "time": "20:00",
+          "recipe": "anna_volkova_salmon",
+          "servings": 2,
+          "state": "missing",
+          "shortages": {
+            "salmon": 300
+          },
+          "purchases": [
+            {
+              "actor": "anna_volkova",
+              "product": "salmon",
+              "inventory": "anna_volkova_freezer",
+              "quantity": 150
+            }
+          ],
+          "afterPurchases": {
+            "salmon": 150
+          }
+        },
+        {
+          "key": "d12_0800",
+          "day": 12,
+          "time": "08:00",
+          "recipe": "anna_volkova_syrniki",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1300",
+          "day": 12,
+          "time": "13:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1600",
+          "day": 12,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d13_2100",
+          "day": 13,
+          "time": "21:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "cancelled",
+          "action": "cancellation"
+        },
+        {
+          "key": "d14_0800",
+          "day": 14,
+          "time": "08:00",
+          "recipe": "anna_volkova_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_0800",
+          "day": 15,
+          "time": "08:00",
+          "recipe": "anna_volkova_yogurt",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1300",
+          "day": 15,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1300",
+          "day": 16,
+          "time": "13:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1600",
+          "day": 16,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1900",
+          "day": 16,
+          "time": "19:00",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_0800",
+          "day": 17,
+          "time": "08:00",
+          "recipe": "anna_volkova_yogurt",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1300",
+          "day": 17,
+          "time": "13:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_0800",
+          "day": 18,
+          "time": "08:00",
+          "recipe": "anna_volkova_syrniki",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_2000",
+          "day": 18,
+          "time": "20:00",
+          "recipe": "anna_volkova_salmon",
+          "servings": 2,
+          "state": "missing",
+          "shortages": {
+            "salmon": 300
+          }
+        },
+        {
+          "key": "d19_1300",
+          "day": 19,
+          "time": "13:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1900",
+          "day": 19,
+          "time": "19:00",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        }
+      ]
+    },
+    "anna_volkova_second": {
+      "name": "Обеды на работу · Анна",
+      "owner": "anna_volkova",
+      "inventories": [
+        "anna_volkova_fridge",
+        "anna_volkova_pantry",
+        "anna_volkova_freezer"
+      ],
+      "members": {},
+      "items": [
+        {
+          "key": "d7_1600",
+          "day": 7,
+          "time": "16:00",
+          "product": "yogurt",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1600",
+          "day": 9,
+          "time": "16:00",
+          "product": "banana",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1230",
+          "day": 10,
+          "time": "12:30",
+          "recipe": "anna_volkova_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1230",
+          "day": 12,
+          "time": "12:30",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1600",
+          "day": 13,
+          "time": "16:00",
+          "product": "bread",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1230",
+          "day": 14,
+          "time": "12:30",
+          "recipe": "anna_volkova_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1230",
+          "day": 16,
+          "time": "12:30",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1600",
+          "day": 17,
+          "time": "16:00",
+          "product": "banana",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1600",
+          "day": 19,
+          "time": "16:00",
+          "product": "kefir",
+          "quantity": 250,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1230",
+          "day": 20,
+          "time": "12:30",
+          "recipe": "anna_volkova_pasta",
+          "servings": 1,
+          "state": "ready"
+        }
+      ]
+    },
+    "mikhail_volkov_main": {
+      "name": "Семейное меню · Михаил",
+      "owner": "mikhail_volkov",
+      "inventories": [
+        "mikhail_volkov_fridge",
+        "mikhail_volkov_pantry"
+      ],
+      "members": {
+        "anna_volkova": "editor"
+      },
+      "items": [
+        {
+          "key": "d7_0800",
+          "day": 7,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_v_porridge",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1300",
+          "day": 7,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_v_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1600",
+          "day": 7,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_0800",
+          "day": 8,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1300",
+          "day": 8,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1900",
+          "day": 9,
+          "time": "19:00",
+          "recipe": "mikhail_volkov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_0800",
+          "day": 10,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1300",
+          "day": 10,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_v_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_0800",
+          "day": 11,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_pear_nuts",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1300",
+          "day": 11,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_v_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1600",
+          "day": 11,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d13_0800",
+          "day": 13,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d14_0800",
+          "day": 14,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_v_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1300",
+          "day": 14,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_v_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1300",
+          "day": 15,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_v_beef",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1600",
+          "day": 15,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1900",
+          "day": 15,
+          "time": "19:00",
+          "recipe": "mikhail_volkov_v_beef",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d16_0800",
+          "day": 16,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_v_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1300",
+          "day": 16,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_0800",
+          "day": 17,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1300",
+          "day": 18,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_v_beef",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1900",
+          "day": 18,
+          "time": "19:00",
+          "recipe": "mikhail_volkov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d20_0800",
+          "day": 20,
+          "time": "08:00",
+          "recipe": "mikhail_volkov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1300",
+          "day": 20,
+          "time": "13:00",
+          "recipe": "mikhail_volkov_pork_zucchini",
+          "servings": 2,
+          "state": "ready"
+        }
+      ]
+    },
+    "alex_sokolov_main": {
+      "name": "Семейное меню · Александр",
+      "owner": "alex_sokolov",
+      "inventories": [
+        "alex_sokolov_fridge",
+        "alex_sokolov_pantry",
+        "alex_sokolov_freezer"
+      ],
+      "members": {
+        "sofia_sokolova": "editor"
+      },
+      "items": [
+        {
+          "key": "d0_0800",
+          "day": 0,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_0800",
+          "day": 1,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_porridge",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_1300",
+          "day": 1,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_salad",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_1300",
+          "day": 2,
+          "time": "13:00",
+          "recipe": "alex_sokolov_lentil_soup",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_1600",
+          "day": 2,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_1900",
+          "day": 2,
+          "time": "19:00",
+          "recipe": "alex_sokolov_lentil_soup",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_0800",
+          "day": 3,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_porridge",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_1300",
+          "day": 3,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_salad",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_1300",
+          "day": 5,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_chicken",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_1900",
+          "day": 5,
+          "time": "19:00",
+          "recipe": "alex_sokolov_v_salad",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_0800",
+          "day": 6,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_1300",
+          "day": 6,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_salad",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_1600",
+          "day": 6,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d7_0800",
+          "day": 7,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1300",
+          "day": 7,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_salad",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1900",
+          "day": 8,
+          "time": "19:00",
+          "recipe": "alex_sokolov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d9_0800",
+          "day": 9,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1300",
+          "day": 9,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_0800",
+          "day": 10,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_porridge",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1300",
+          "day": 10,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_salad",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1600",
+          "day": 10,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d11_2000",
+          "day": 11,
+          "time": "20:00",
+          "recipe": "alex_sokolov_v_shrimp",
+          "servings": 2,
+          "state": "missing",
+          "shortages": {
+            "shrimp": 300
+          },
+          "purchases": [
+            {
+              "actor": "alex_sokolov",
+              "product": "shrimp",
+              "inventory": "alex_sokolov_freezer",
+              "quantity": 150
+            }
+          ],
+          "afterPurchases": {
+            "shrimp": 150
+          }
+        },
+        {
+          "key": "d12_0800",
+          "day": 12,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d13_0800",
+          "day": 13,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1300",
+          "day": 13,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d13_2100",
+          "day": 13,
+          "time": "21:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "cancelled",
+          "action": "cancellation"
+        },
+        {
+          "key": "d14_1300",
+          "day": 14,
+          "time": "13:00",
+          "recipe": "alex_sokolov_lentil_soup",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1600",
+          "day": 14,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1900",
+          "day": 14,
+          "time": "19:00",
+          "recipe": "alex_sokolov_lentil_soup",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_0800",
+          "day": 15,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1300",
+          "day": 15,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_beef",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_0800",
+          "day": 16,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1300",
+          "day": 17,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_salad",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1900",
+          "day": 17,
+          "time": "19:00",
+          "recipe": "alex_sokolov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_2000",
+          "day": 18,
+          "time": "20:00",
+          "recipe": "alex_sokolov_v_shrimp",
+          "servings": 1,
+          "state": "missing",
+          "shortages": {
+            "shrimp": 150
+          }
+        },
+        {
+          "key": "d19_0800",
+          "day": 19,
+          "time": "08:00",
+          "recipe": "alex_sokolov_v_syrniki",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1300",
+          "day": 19,
+          "time": "13:00",
+          "recipe": "alex_sokolov_v_beef",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1900",
+          "day": 20,
+          "time": "19:00",
+          "recipe": "alex_sokolov_lentil_soup",
+          "servings": 2,
+          "state": "ready"
+        }
+      ]
+    },
+    "alex_sokolov_second": {
+      "name": "Обеды на работу · Александр",
+      "owner": "alex_sokolov",
+      "inventories": [
+        "alex_sokolov_fridge",
+        "alex_sokolov_pantry",
+        "alex_sokolov_freezer"
+      ],
+      "members": {},
+      "items": [
+        {
+          "key": "d7_1600",
+          "day": 7,
+          "time": "16:00",
+          "product": "banana",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1230",
+          "day": 8,
+          "time": "12:30",
+          "recipe": "alex_sokolov_lentil_soup",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1230",
+          "day": 10,
+          "time": "12:30",
+          "recipe": "alex_sokolov_lentil_soup",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1600",
+          "day": 11,
+          "time": "16:00",
+          "product": "bread",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1230",
+          "day": 12,
+          "time": "12:30",
+          "recipe": "alex_sokolov_v_beef",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1230",
+          "day": 14,
+          "time": "12:30",
+          "recipe": "alex_sokolov_v_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1600",
+          "day": 15,
+          "time": "16:00",
+          "product": "banana",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1600",
+          "day": 17,
+          "time": "16:00",
+          "product": "kefir",
+          "quantity": 250,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1230",
+          "day": 18,
+          "time": "12:30",
+          "recipe": "alex_sokolov_v_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1600",
+          "day": 19,
+          "time": "16:00",
+          "product": "bread",
+          "quantity": 1,
+          "state": "ready"
+        }
+      ]
+    },
+    "sofia_sokolova_main": {
+      "name": "Семейное меню · София",
+      "owner": "sofia_sokolova",
+      "inventories": [
+        "sofia_sokolova_fridge",
+        "sofia_sokolova_pantry"
+      ],
+      "members": {
+        "alex_sokolov": "viewer"
+      },
+      "items": [
+        {
+          "key": "d7_1900",
+          "day": 7,
+          "time": "19:00",
+          "recipe": "sofia_sokolova_pumpkin_couscous",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d8_0800",
+          "day": 8,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1300",
+          "day": 8,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_0800",
+          "day": 9,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1300",
+          "day": 9,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_pumpkin_couscous",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1600",
+          "day": 9,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d11_0800",
+          "day": 11,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_0800",
+          "day": 12,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1300",
+          "day": 12,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1300",
+          "day": 13,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1600",
+          "day": 13,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1900",
+          "day": 13,
+          "time": "19:00",
+          "recipe": "sofia_sokolova_caprese",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d14_0800",
+          "day": 14,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1300",
+          "day": 14,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_caprese",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_0800",
+          "day": 15,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1300",
+          "day": 16,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_caprese",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1900",
+          "day": 16,
+          "time": "19:00",
+          "recipe": "sofia_sokolova_pumpkin_couscous",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_0800",
+          "day": 18,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1300",
+          "day": 18,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_pumpkin_couscous",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1900",
+          "day": 19,
+          "time": "19:00",
+          "recipe": "sofia_sokolova_caprese",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d20_0800",
+          "day": 20,
+          "time": "08:00",
+          "recipe": "sofia_sokolova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1300",
+          "day": 20,
+          "time": "13:00",
+          "recipe": "sofia_sokolova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        }
+      ]
+    },
+    "vera_morozova_main": {
+      "name": "Семейное меню · Вера",
+      "owner": "vera_morozova",
+      "inventories": [
+        "vera_morozova_fridge",
+        "vera_morozova_pantry"
+      ],
+      "members": {
+        "pavel_morozov": "viewer"
+      },
+      "items": [
+        {
+          "key": "d0_1300",
+          "day": 0,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d0_1600",
+          "day": 0,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d0_1900",
+          "day": 0,
+          "time": "19:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_0800",
+          "day": 1,
+          "time": "08:00",
+          "recipe": "vera_morozova_e_omelette",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_1300",
+          "day": 1,
+          "time": "13:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_1300",
+          "day": 3,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_1900",
+          "day": 3,
+          "time": "19:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_0800",
+          "day": 4,
+          "time": "08:00",
+          "recipe": "vera_morozova_vera_oats",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1300",
+          "day": 4,
+          "time": "13:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1600",
+          "day": 4,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_0800",
+          "day": 5,
+          "time": "08:00",
+          "recipe": "vera_morozova_yogurt",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_1300",
+          "day": 5,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_1900",
+          "day": 6,
+          "time": "19:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d7_0800",
+          "day": 7,
+          "time": "08:00",
+          "recipe": "vera_morozova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1300",
+          "day": 7,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_0800",
+          "day": 8,
+          "time": "08:00",
+          "recipe": "vera_morozova_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1300",
+          "day": 8,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1600",
+          "day": 8,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d10_0800",
+          "day": 10,
+          "time": "08:00",
+          "recipe": "vera_morozova_yogurt",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_0800",
+          "day": 11,
+          "time": "08:00",
+          "recipe": "vera_morozova_yogurt",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1300",
+          "day": 11,
+          "time": "13:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1300",
+          "day": 12,
+          "time": "13:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1600",
+          "day": 12,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1900",
+          "day": 12,
+          "time": "19:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_2000",
+          "day": 12,
+          "time": "20:00",
+          "recipe": "vera_morozova_cod_spinach",
+          "servings": 1,
+          "state": "missing",
+          "shortages": {
+            "cod": 150
+          },
+          "purchases": [
+            {
+              "actor": "vera_morozova",
+              "product": "cod",
+              "inventory": "vera_morozova_fridge",
+              "quantity": 75
+            }
+          ],
+          "afterPurchases": {
+            "cod": 75
+          }
+        },
+        {
+          "key": "d13_0800",
+          "day": 13,
+          "time": "08:00",
+          "recipe": "vera_morozova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1300",
+          "day": 13,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_2100",
+          "day": 13,
+          "time": "21:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "cancelled",
+          "action": "cancellation"
+        },
+        {
+          "key": "d14_0800",
+          "day": 14,
+          "time": "08:00",
+          "recipe": "vera_morozova_vera_oats",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1300",
+          "day": 15,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1900",
+          "day": 15,
+          "time": "19:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_0800",
+          "day": 17,
+          "time": "08:00",
+          "recipe": "vera_morozova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1300",
+          "day": 17,
+          "time": "13:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1900",
+          "day": 18,
+          "time": "19:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_0800",
+          "day": 19,
+          "time": "08:00",
+          "recipe": "vera_morozova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1300",
+          "day": 19,
+          "time": "13:00",
+          "recipe": "vera_morozova_turkey",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_0800",
+          "day": 20,
+          "time": "08:00",
+          "recipe": "vera_morozova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1300",
+          "day": 20,
+          "time": "13:00",
+          "recipe": "vera_morozova_vera_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1600",
+          "day": 20,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        }
+      ]
+    },
+    "pavel_morozov_main": {
+      "name": "Семейное меню · Павел",
+      "owner": "pavel_morozov",
+      "inventories": [
+        "pavel_morozov_fridge",
+        "pavel_morozov_pantry"
+      ],
+      "members": {
+        "vera_morozova": "editor"
+      },
+      "items": [
+        {
+          "key": "d7_0800",
+          "day": 7,
+          "time": "08:00",
+          "recipe": "pavel_morozov_pear_nuts",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1300",
+          "day": 7,
+          "time": "13:00",
+          "recipe": "pavel_morozov_beef_bulgur",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1600",
+          "day": 7,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d9_0800",
+          "day": 9,
+          "time": "08:00",
+          "recipe": "pavel_morozov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_0800",
+          "day": 10,
+          "time": "08:00",
+          "recipe": "pavel_morozov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1300",
+          "day": 10,
+          "time": "13:00",
+          "recipe": "pavel_morozov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1300",
+          "day": 11,
+          "time": "13:00",
+          "recipe": "pavel_morozov_mushroom_noodles",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1600",
+          "day": 11,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1900",
+          "day": 11,
+          "time": "19:00",
+          "recipe": "pavel_morozov_v_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_0800",
+          "day": 12,
+          "time": "08:00",
+          "recipe": "pavel_morozov_omelette",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1300",
+          "day": 12,
+          "time": "13:00",
+          "recipe": "pavel_morozov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d13_0800",
+          "day": 13,
+          "time": "08:00",
+          "recipe": "pavel_morozov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1300",
+          "day": 14,
+          "time": "13:00",
+          "recipe": "pavel_morozov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1900",
+          "day": 14,
+          "time": "19:00",
+          "recipe": "pavel_morozov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_0800",
+          "day": 16,
+          "time": "08:00",
+          "recipe": "pavel_morozov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1300",
+          "day": 16,
+          "time": "13:00",
+          "recipe": "pavel_morozov_mushroom_noodles",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1900",
+          "day": 17,
+          "time": "19:00",
+          "recipe": "pavel_morozov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_0800",
+          "day": 18,
+          "time": "08:00",
+          "recipe": "pavel_morozov_pear_nuts",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1300",
+          "day": 18,
+          "time": "13:00",
+          "recipe": "pavel_morozov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d19_0800",
+          "day": 19,
+          "time": "08:00",
+          "recipe": "pavel_morozov_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1300",
+          "day": 19,
+          "time": "13:00",
+          "recipe": "pavel_morozov_beef_bulgur",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1600",
+          "day": 19,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1300",
+          "day": 20,
+          "time": "13:00",
+          "recipe": "pavel_morozov_v_chicken",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1900",
+          "day": 20,
+          "time": "19:00",
+          "recipe": "pavel_morozov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        }
+      ]
+    },
+    "elena_romanova_main": {
+      "name": "Меню на неделю · Елена",
+      "owner": "elena_romanova",
+      "inventories": [
+        "elena_romanova_fridge",
+        "elena_romanova_pantry",
+        "elena_romanova_freezer"
+      ],
+      "members": {},
+      "items": [
+        {
+          "key": "d1_1300",
+          "day": 1,
+          "time": "13:00",
+          "recipe": "elena_romanova_lentil_soup",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_1900",
+          "day": 1,
+          "time": "19:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_0800",
+          "day": 2,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_oats",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_1300",
+          "day": 2,
+          "time": "13:00",
+          "recipe": "elena_romanova_lentil_soup",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_1600",
+          "day": 2,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_0800",
+          "day": 3,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_oats",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_1300",
+          "day": 3,
+          "time": "13:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1900",
+          "day": 4,
+          "time": "19:00",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_0800",
+          "day": 5,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_oats",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d5_1300",
+          "day": 5,
+          "time": "13:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_0800",
+          "day": 6,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_oats",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_1300",
+          "day": 6,
+          "time": "13:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_1600",
+          "day": 6,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d8_0800",
+          "day": 8,
+          "time": "08:00",
+          "recipe": "elena_romanova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_0800",
+          "day": 9,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1300",
+          "day": 9,
+          "time": "13:00",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1300",
+          "day": 10,
+          "time": "13:00",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1600",
+          "day": 10,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1900",
+          "day": 10,
+          "time": "19:00",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_0800",
+          "day": 11,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1300",
+          "day": 11,
+          "time": "13:00",
+          "recipe": "elena_romanova_lentil_soup",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d12_0800",
+          "day": 12,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_oats",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d12_2000",
+          "day": 12,
+          "time": "20:00",
+          "recipe": "elena_romanova_e_cod",
+          "servings": 1,
+          "state": "ready",
+          "shortages": {
+            "cod": 180
+          },
+          "purchases": [
+            {
+              "actor": "elena_romanova",
+              "product": "cod",
+              "inventory": "elena_romanova_freezer",
+              "quantity": 180
+            }
+          ],
+          "afterPurchases": {}
+        },
+        {
+          "key": "d13_1300",
+          "day": 13,
+          "time": "13:00",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1900",
+          "day": 13,
+          "time": "19:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_0800",
+          "day": 15,
+          "time": "08:00",
+          "recipe": "elena_romanova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1300",
+          "day": 15,
+          "time": "13:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1900",
+          "day": 16,
+          "time": "19:00",
+          "recipe": "elena_romanova_lentil_soup",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_0800",
+          "day": 17,
+          "time": "08:00",
+          "recipe": "elena_romanova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1300",
+          "day": 17,
+          "time": "13:00",
+          "recipe": "elena_romanova_lentil_soup",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_0800",
+          "day": 18,
+          "time": "08:00",
+          "recipe": "elena_romanova_s_yogurt",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1300",
+          "day": 18,
+          "time": "13:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1600",
+          "day": 18,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1300",
+          "day": 19,
+          "time": "13:00",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d19_1900",
+          "day": 19,
+          "time": "19:00",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_0800",
+          "day": 20,
+          "time": "08:00",
+          "recipe": "elena_romanova_e_omelette",
+          "servings": 1,
+          "state": "ready"
+        }
+      ]
+    },
+    "elena_romanova_second": {
+      "name": "Лёгкие ужины · Елена",
+      "owner": "elena_romanova",
+      "inventories": [
+        "elena_romanova_fridge",
+        "elena_romanova_pantry",
+        "elena_romanova_freezer"
+      ],
+      "members": {},
+      "items": [
+        {
+          "key": "d7_1600",
+          "day": 7,
+          "time": "16:00",
+          "product": "bread",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1230",
+          "day": 8,
+          "time": "12:30",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1230",
+          "day": 10,
+          "time": "12:30",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1600",
+          "day": 11,
+          "time": "16:00",
+          "product": "banana",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1600",
+          "day": 13,
+          "time": "16:00",
+          "product": "kefir",
+          "quantity": 250,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1230",
+          "day": 14,
+          "time": "12:30",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1600",
+          "day": 15,
+          "time": "16:00",
+          "product": "bread",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1600",
+          "day": 17,
+          "time": "16:00",
+          "product": "yogurt",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1230",
+          "day": 18,
+          "time": "12:30",
+          "recipe": "elena_romanova_e_chicken",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1230",
+          "day": 20,
+          "time": "12:30",
+          "recipe": "elena_romanova_s_bowl",
+          "servings": 1,
+          "state": "ready"
+        }
+      ]
+    },
+    "roman_zaitsev_main": {
+      "name": "Меню на неделю · Роман",
+      "owner": "roman_zaitsev",
+      "inventories": [
+        "roman_zaitsev_fridge",
+        "roman_zaitsev_pantry"
+      ],
+      "members": {},
+      "items": [
+        {
+          "key": "d7_0800",
+          "day": 7,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d8_0800",
+          "day": 8,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1300",
+          "day": 8,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1300",
+          "day": 9,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_quesadilla",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1600",
+          "day": 9,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1900",
+          "day": 9,
+          "time": "19:00",
+          "recipe": "roman_zaitsev_v_pasta",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d10_0800",
+          "day": 10,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_1300",
+          "day": 10,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_v_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_0800",
+          "day": 11,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1300",
+          "day": 12,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_quesadilla",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d12_1900",
+          "day": 12,
+          "time": "19:00",
+          "recipe": "roman_zaitsev_pork_zucchini",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d13_2100",
+          "day": 13,
+          "time": "21:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "cancelled",
+          "action": "cancellation"
+        },
+        {
+          "key": "d14_0800",
+          "day": 14,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1300",
+          "day": 14,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1900",
+          "day": 15,
+          "time": "19:00",
+          "recipe": "roman_zaitsev_chicken_rice",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_0800",
+          "day": 16,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1300",
+          "day": 16,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_pork_zucchini",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_0800",
+          "day": 17,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1300",
+          "day": 17,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_chicken_rice",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1600",
+          "day": 17,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1300",
+          "day": 18,
+          "time": "13:00",
+          "recipe": "roman_zaitsev_quesadilla",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_1900",
+          "day": 18,
+          "time": "19:00",
+          "recipe": "roman_zaitsev_v_pasta",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d19_0800",
+          "day": 19,
+          "time": "08:00",
+          "recipe": "roman_zaitsev_porridge",
+          "servings": 2,
+          "state": "ready"
+        }
+      ]
+    },
+    "artem_kozlov_main": {
+      "name": "Меню на неделю · Артём",
+      "owner": "artem_kozlov",
+      "inventories": [
+        "artem_kozlov_fridge",
+        "artem_kozlov_pantry"
+      ],
+      "members": {},
+      "items": [
+        {
+          "key": "d0_0800",
+          "day": 0,
+          "time": "08:00",
+          "recipe": "artem_kozlov_e_oats",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d0_1300",
+          "day": 0,
+          "time": "13:00",
+          "recipe": "artem_kozlov_v_salad",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d0_1600",
+          "day": 0,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_0800",
+          "day": 1,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d1_1300",
+          "day": 1,
+          "time": "13:00",
+          "recipe": "artem_kozlov_v_salad",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d2_1900",
+          "day": 2,
+          "time": "19:00",
+          "recipe": "artem_kozlov_pumpkin_couscous",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_0800",
+          "day": 3,
+          "time": "08:00",
+          "recipe": "artem_kozlov_e_oats",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d3_1300",
+          "day": 3,
+          "time": "13:00",
+          "recipe": "artem_kozlov_beef_bulgur",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_0800",
+          "day": 4,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1300",
+          "day": 4,
+          "time": "13:00",
+          "recipe": "artem_kozlov_beef_bulgur",
+          "servings": 1,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d4_1600",
+          "day": 4,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d6_0800",
+          "day": 6,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 2,
+          "state": "completed",
+          "action": "completion"
+        },
+        {
+          "key": "d7_0800",
+          "day": 7,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d7_1300",
+          "day": 7,
+          "time": "13:00",
+          "recipe": "artem_kozlov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1300",
+          "day": 8,
+          "time": "13:00",
+          "recipe": "artem_kozlov_beef_bulgur",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1600",
+          "day": 8,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d8_1900",
+          "day": 8,
+          "time": "19:00",
+          "recipe": "artem_kozlov_pumpkin_couscous",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d9_0800",
+          "day": 9,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d9_1300",
+          "day": 9,
+          "time": "13:00",
+          "recipe": "artem_kozlov_v_salad",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d10_0800",
+          "day": 10,
+          "time": "08:00",
+          "recipe": "artem_kozlov_e_oats",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1300",
+          "day": 11,
+          "time": "13:00",
+          "recipe": "artem_kozlov_pumpkin_couscous",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d11_1900",
+          "day": 11,
+          "time": "19:00",
+          "recipe": "artem_kozlov_pumpkin_couscous",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d12_2000",
+          "day": 12,
+          "time": "20:00",
+          "recipe": "artem_kozlov_shrimp_noodles",
+          "servings": 1,
+          "state": "missing",
+          "shortages": {
+            "shrimp": 125
+          },
+          "purchases": [
+            {
+              "actor": "artem_kozlov",
+              "product": "shrimp",
+              "inventory": "artem_kozlov_fridge",
+              "quantity": 62
+            }
+          ],
+          "afterPurchases": {
+            "shrimp": 63
+          }
+        },
+        {
+          "key": "d13_0800",
+          "day": 13,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d13_1300",
+          "day": 13,
+          "time": "13:00",
+          "recipe": "artem_kozlov_v_salad",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d14_1900",
+          "day": 14,
+          "time": "19:00",
+          "recipe": "artem_kozlov_beef_bulgur",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_0800",
+          "day": 15,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d15_1300",
+          "day": 15,
+          "time": "13:00",
+          "recipe": "artem_kozlov_v_salad",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d16_0800",
+          "day": 16,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1300",
+          "day": 16,
+          "time": "13:00",
+          "recipe": "artem_kozlov_beef_bulgur",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d16_1600",
+          "day": 16,
+          "time": "16:00",
+          "product": "apple",
+          "quantity": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1300",
+          "day": 17,
+          "time": "13:00",
+          "recipe": "artem_kozlov_v_salad",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d17_1900",
+          "day": 17,
+          "time": "19:00",
+          "recipe": "artem_kozlov_v_salad",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d18_0800",
+          "day": 18,
+          "time": "08:00",
+          "recipe": "artem_kozlov_omelette",
+          "servings": 2,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1300",
+          "day": 20,
+          "time": "13:00",
+          "recipe": "artem_kozlov_beef_bulgur",
+          "servings": 1,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1600",
+          "day": 20,
+          "time": "16:00",
+          "product": "grapes",
+          "quantity": 150,
+          "state": "ready"
+        },
+        {
+          "key": "d20_1900",
+          "day": 20,
+          "time": "19:00",
+          "recipe": "artem_kozlov_pumpkin_couscous",
+          "servings": 1,
+          "state": "ready"
+        }
+      ]
+    }
+  }
+}
