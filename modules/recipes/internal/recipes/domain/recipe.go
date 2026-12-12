@@ -94,7 +94,6 @@ func (r *Recipe) ReviseData(data RecipeData) error {
 	}
 	data.ID = r.data.ID
 	data.Archived = false
-	// Older clients only send the text projection. Keep step boundaries when that text is unchanged.
 	if data.Steps == nil && data.Instructions == r.data.Instructions {
 		data.Steps = r.data.Steps
 	}

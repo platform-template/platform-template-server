@@ -14,8 +14,6 @@ import (
 	"e2e/internal/helpers"
 )
 
-// Extend the legacy response projections locally so existing equality assertions
-// continue to check exactly the fields their scenarios depend on.
 type configuredPlanView struct {
 	helpers.MealPlanView
 	InventoryIDs []string
@@ -75,7 +73,6 @@ func TestConfiguredPlanWeeklyShoppingLists(t *testing.T) {
 	require.Equal(t, plan, helpers.GetJSON[configuredPlanView](ctx, t, c, owner, planPath))
 	itemsPath := planPath + "/items"
 
-	// Sunday UTC is already Monday in the configured time zone.
 	start := time.Date(2030, time.January, 6, 23, 30, 0, 0, time.UTC)
 	schedule := func(productID string, quantity int64, at time.Time, inventoryID string) weeklyMealView {
 		t.Helper()
@@ -99,8 +96,6 @@ func TestConfiguredPlanWeeklyShoppingLists(t *testing.T) {
 		return item
 	}
 
-	// Fully stocked meals do not create a shopping list. Cancellation must also
-	// finish successfully with no list assigned, and release the original stock.
 	ready := schedule(product, 10, start, firstInventory)
 	readyPath := itemsPath + "/" + ready.ID
 	waitWeeklyUnboundState(ctx, t, c, owner, readyPath, "ready")
@@ -192,8 +187,6 @@ func TestConfiguredPlanWeeklyShoppingLists(t *testing.T) {
 		require.False(a, demands[0].Cancelled)
 	})
 
-	// A time-only PATCH into an unused week replaces the old revision while retaining
-	// the original inventory snapshot, even after the plan's settings changed.
 	movedAt := start.AddDate(0, 0, 14)
 	c.Expect(
 		ctx, t, owner, http.MethodPatch, firstPath,

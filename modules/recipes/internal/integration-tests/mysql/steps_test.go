@@ -9,11 +9,11 @@ import (
 	"testing"
 	"uuid"
 
-	publicapi "recipes/api/server/publicapi"
-	public "recipes/internal/recipes/infra/handlers/public"
-
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
+
+	publicapi "recipes/api/server/publicapi"
+	public "recipes/internal/recipes/infra/handlers/public"
 )
 
 func TestRecipeStepsHTTP(t *testing.T) {
@@ -81,7 +81,11 @@ func TestRecipeStepsHTTP(t *testing.T) {
 	require.NoError(t, json.Unmarshal(loaded.Body.Bytes(), &recipe))
 	require.NotNil(t, recipe.Steps)
 	require.Equal(t, steps, *recipe.Steps)
-	require.Equal(t, "Сварить яйца\nВкрутую\n\nНарезать овощи\n\nПодать", recipe.Instructions)
+	require.Equal(
+		t,
+		"Сварить яйца\nВкрутую\n\nНарезать овощи\n\nПодать",
+		recipe.Instructions,
+	)
 	require.Len(t, recipe.Ingredients, 1)
 	require.Equal(t, second.String(), recipe.Ingredients[0].ProductId)
 	require.EqualValues(t, 25, recipe.Ingredients[0].Quantity)
@@ -96,7 +100,6 @@ func TestRecipeStepsHTTP(t *testing.T) {
 	require.NotNil(t, page.Recipes[0].Steps)
 	require.Equal(t, steps, *page.Recipes[0].Steps)
 
-	// A client that only understands instructions can still revise other fields.
 	body.Steps = nil
 	body.Instructions = recipe.Instructions
 	body.Name = "Edited by old client"
