@@ -94,6 +94,10 @@ curl -X POST localhost:8082/api/public/v1/echo \
 Ответ содержит `operationID`; consumer пишет `echo received` в JSON-лог.
 Подробности контрактов, настроек и гарантий: [README шаблона](mise-tasks/generate-module.d/README.md.tpl).
 
+## Демонстрационные данные
+
+[Сиды, credentials и инструкция запуска](seeds/README.md).
+
 ## Ресурсные права
 
 Inventory, Recipes, MealPlanner и Shopping самостоятельно хранят участников
@@ -153,6 +157,262 @@ JSON-чисел (0…2^53−1) — инфраструктурная функци
 принятой покупки сохраняет исходное количество, даже выше нового лимита.
 Непредставимые исторические и асинхронные значения возвращают явную ошибку,
 а не округляются. Глобальное резервирование числовой ёмкости не вводится.
+
+## Хореографии
+
+### Планирование блюда
+
+```mermaid
+sequenceDiagram
+    actor C as Клиент через Gateway
+    participant M as MealPlanner
+    participant R as Recipes
+    participant Q as RabbitMQ
+    participant I as Inventory
+    participant S as Shopping
+    C->>M: POST /mealplanner/api/public/v1/meal-plans/{planId}/items
+    M->>M: Проверить ACL плана
+    M->>I: gRPC CheckInventoryAccess
+    I-->>M: Права редактора
+    alt Позиция с рецептом
+        M->>R: gRPC GetRecipeSnapshot
+        R-->>M: Снимок с ингредиентами
+    else Отдельный продукт
+        M->>I: gRPC GetProduct
+        I-->>M: Продукт
+    end
+    M->>M: Позиция с week_start, без list ID, Outbox
+    M-->>C: 201
+    M->>Q: MealPlanningRequested (week_start)
+    Q->>I: MealPlanningRequested
+    I->>I: Резервирование, allocation, Outbox
+    I->>Q: AllocationCompleted (week_start, result_version)
+    par Состояние блюда
+        Q->>M: AllocationCompleted
+        M->>M: ready или missing
+    and Список покупок
+        Q->>S: AllocationCompleted
+        S->>S: Заблокировать источник, сверить маршрут, версию и хеш
+        alt Первый положительный дефицит, доступ разрешён
+            S->>S: Найти/создать список, привязка, потребности и Outbox
+            S->>Q: WeeklyShortagesRecorded (week_start, list ID)
+            Q->>M: WeeklyShortagesRecorded
+            M->>M: Привязать ID к действующей ревизии
+        else Первый положительный дефицит, отказ ACL
+            S->>S: Отметить отклонённый источник и Outbox
+            S->>Q: WeeklyShortagesRejected (week_start)
+        else Нулевой дефицит непривязанного источника
+            S->>S: Сохранить результат без списка
+        else Уже привязанный источник
+            S->>S: Согласовать потребности существующего списка
+        end
+    end
+    opt Привязка отклонена
+        Q->>M: WeeklyShortagesRejected
+        M->>M: cancelling + уведомление + Outbox
+        M->>Q: MealCancellationRequested (week_start)
+        par Inventory
+            Q->>I: MealCancellationRequested
+            I->>I: Освободить резервы
+            I->>Q: AllocationCancelled
+            Q->>M: AllocationCancelled
+        and Shopping
+            Q->>S: MealCancellationRequested
+            S->>S: Отменить источник
+            S->>Q: ShortagesCancelled
+            Q->>M: ShortagesCancelled
+        end
+        M->>M: После обоих подтверждений — cancelled
+    end
+```
+
+### Наследование доступа плана
+
+```mermaid
+sequenceDiagram
+    actor C as Клиент через Gateway
+    participant M as MealPlanner
+    participant Q as RabbitMQ
+    participant I as Inventory
+    participant S as Shopping
+    C->>M: GET sharing-preview (owner)
+    M->>S: gRPC ListWeeklyLists
+    S-->>M: ID и названия существующих недель
+    M-->>C: inventoryIds + weeklyLists
+    C->>M: Выдать/изменить/отозвать роль участника
+    M->>M: Изменить membership, access_version, Outbox
+    M-->>C: 204
+    M->>Q: MealPlanAccessChanged (полный снимок, version)
+    par Проекция Inventory
+        Q->>I: MealPlanAccessChanged
+        I->>I: Inbox, блокировка версии, замена plan grants
+        I->>I: Owner плана → editor инвентаря
+    and Проекция Shopping
+        Q->>S: MealPlanAccessChanged
+        S->>S: Inbox, блокировка версии, замена plan members
+        S->>S: Owner плана → owner списка
+    end
+    Q->>S: AllocationCompleted (первый положительный дефицит)
+    S->>M: gRPC GetPlanAccess перед созданием/повторным использованием
+    M-->>S: Актуальный снимок ACL
+    S->>S: Проверить actor, применить версию, создать список без direct owner
+    S->>S: Наследовать роли участников плана
+```
+
+### Покупка и пополнение запасов
+
+```mermaid
+sequenceDiagram
+    actor C as Клиент через Gateway
+    participant S as Shopping
+    participant Q as RabbitMQ
+    participant I as Inventory
+    participant M as MealPlanner
+    C->>S: POST /shopping/api/public/v1/shopping-lists/{listId}/demands/{demandId}/purchases
+    S->>I: gRPC CheckInventoryAccess
+    I-->>S: Доступ
+    S->>S: Purchase, Demand, Outbox
+    S-->>C: 202
+    S->>Q: PurchaseConfirmed
+    Q->>I: PurchaseConfirmed
+    I->>I: Пополнение stock один раз по operation_id, источник покупки, Outbox
+    I->>Q: StockReplenished
+    par Подтверждение пополнения
+        Q->>S: StockReplenished
+        S->>S: replenished
+    and Связь с блюдом
+        Q->>M: StockReplenished
+        alt Ручная потребность
+            M->>M: Нет связанной ревизии, пропустить
+        else Действующая ревизия
+            M->>M: Проверить revision и list_id, при необходимости привязать список
+            M->>Q: MealPlanningRequested (extend_reservation, operation_id)
+        else Отменённая или заменённая ревизия
+            M->>Q: MealPlanningRequested (skip_replenishment_allocation)
+        end
+    end
+    opt Автоматическая потребность
+        Q->>I: MealPlanningRequested
+        I->>I: Проверить источник операции, расширить резерв при возможности
+        I->>Q: PurchaseAllocationResolved
+        par История покупки
+            Q->>S: PurchaseAllocationResolved
+            S->>S: Сохранить результат привязки покупки
+        and Результат распределения
+          opt Резерв расширен
+            I->>Q: AllocationCompleted (result_version + 1)
+            par Состояние блюда
+                Q->>M: AllocationCompleted
+                M->>M: ready или missing
+            and Остаток потребности
+                Q->>S: AllocationCompleted
+                S->>S: Обновить дефицит
+            end
+          end
+        end
+    end
+```
+
+### Приготовление блюда
+
+```mermaid
+sequenceDiagram
+    actor C as Клиент через Gateway
+    participant M as MealPlanner
+    participant Q as RabbitMQ
+    participant I as Inventory
+    C->>M: POST /mealplanner/api/public/v1/meal-plans/{planId}/items/{itemId}/completion
+    M->>M: ready → completing, Outbox
+    M-->>C: 204
+    M->>Q: MealCompletionRequested
+    Q->>I: MealCompletionRequested
+    I->>I: Списать резервы ревизии из физических запасов, Outbox
+    I->>Q: AllocationConsumed
+    Q->>M: AllocationConsumed
+    M->>M: completing → completed
+```
+
+### Отмена блюда
+
+```mermaid
+sequenceDiagram
+    actor C as Клиент через Gateway
+    participant M as MealPlanner
+    participant Q as RabbitMQ
+    participant I as Inventory
+    participant S as Shopping
+    C->>M: POST /mealplanner/api/public/v1/meal-plans/{planId}/items/{itemId}/cancellation
+    M->>M: cancelling, Outbox
+    M-->>C: 204
+    M->>Q: MealCancellationRequested
+    par Освобождение резервов
+        Q->>I: MealCancellationRequested
+        I->>I: Отменить allocation и резервы, Outbox
+        I->>Q: AllocationCancelled
+        Q->>M: AllocationCancelled
+    and Отмена потребностей
+        Q->>S: MealCancellationRequested
+        S->>S: Tombstone источника, отмена потребностей, Outbox
+        S->>Q: ShortagesCancelled
+        Q->>M: ShortagesCancelled
+    end
+    M->>M: После обоих подтверждений — cancelled
+```
+
+### Замена ревизии и перенос между неделями
+
+```mermaid
+sequenceDiagram
+    actor C as Клиент через Gateway
+    participant M as MealPlanner
+    participant Q as RabbitMQ
+    participant I as Inventory
+    participant S as Shopping
+    C->>M: PUT или PATCH /mealplanner/api/public/v1/meal-plans/{planId}/items/{itemId}
+    alt Перенос в той же неделе без изменения определения
+        M->>M: Изменить время, сохранить revision и резервы
+        M-->>C: PATCH 204 / PUT 202
+    else Изменение определения или перенос в другую неделю
+        M->>M: Сохранить ожидающую замену, cancelling
+        M-->>C: PATCH 204 / PUT 202
+        M->>Q: MealCancellationRequested (старая revision)
+        par Inventory
+            Q->>I: MealCancellationRequested
+            I->>I: Освободить старые резервы
+            I->>Q: AllocationCancelled
+            Q->>M: AllocationCancelled
+        and Shopping
+            Q->>S: MealCancellationRequested
+            S->>S: Отменить потребности старого источника
+            S->>Q: ShortagesCancelled
+            Q->>M: ShortagesCancelled
+        end
+        M->>M: Оба подтверждения, новая revision, planning
+        M->>Q: MealPlanningRequested (новая revision)
+        Q->>I: MealPlanningRequested
+        I->>Q: AllocationCompleted
+        par Новое состояние
+            Q->>M: AllocationCompleted
+            M->>M: ready или missing
+        and Новые потребности
+            Q->>S: AllocationCompleted
+            alt Положительный дефицит и доступ к списку
+                S->>S: Найти или создать список недели
+                S->>Q: WeeklyShortagesRecorded
+                Q->>M: WeeklyShortagesRecorded
+                M->>M: Привязать ID к новой ревизии
+            else Нулевой дефицит
+                S->>S: Сохранить результат без списка
+            else Отказ ACL при первой привязке
+                S->>Q: WeeklyShortagesRejected
+                Q->>M: WeeklyShortagesRejected
+                M->>M: cancelling
+                M->>Q: MealCancellationRequested (новая revision)
+                Note over M,S: Компенсация как на диаграмме отмены
+            end
+        end
+    end
+```
 
 ## Temporal: оркестрация подписки
 
