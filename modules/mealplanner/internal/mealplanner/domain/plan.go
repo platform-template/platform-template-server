@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
-	_ "time/tzdata" // Embed IANA zones for runtime images without system tzdata.
+	_ "time/tzdata" //nolint:revive
 	"uuid"
 )
 
@@ -29,7 +29,7 @@ func NewPlanWithSettings(id uuid.UUID, name string, inventoryIDs []uuid.UUID, ti
 	if id == uuid.Nil() || strings.TrimSpace(name) == "" {
 		return nil, ErrInvalidPlan
 	}
-	if timeZone == "" || timeZone == "Local" || len(timeZone) > 255 {
+	if timeZone == "" || timeZone == "Local" || len(timeZone) > 255 || (inventoryIDs != nil && len(inventoryIDs) == 0) {
 		return nil, ErrInvalidPlan
 	}
 	if _, err := time.LoadLocation(timeZone); err != nil {
@@ -56,7 +56,8 @@ func (p *Plan) TimeZone() string { return p.timeZone }
 
 func (p *Plan) SetInventories(ids []uuid.UUID) error {
 	if len(ids) == 0 {
-		return ErrInvalidPlan
+		p.inventoryIDs = nil
+		return nil
 	}
 	seen := make(map[uuid.UUID]struct{}, len(ids))
 	for _, id := range ids {

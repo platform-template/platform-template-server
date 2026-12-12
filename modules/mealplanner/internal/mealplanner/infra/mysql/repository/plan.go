@@ -127,3 +127,47 @@ func (r *planRepository) Update(plan *domain.Plan) error {
 	}
 	return nil
 }
+
+func (r *planRepository) AdvanceAccessVersion(planID uuid.UUID) (uint64, error) {
+	_, err := r.client.ExecContext(r.ctx, "mealplan.advance_access_version",
+		"UPDATE meal_plans SET access_version=access_version+1 WHERE id=?", planID[:])
+	if err != nil {
+		return 0, fmt.Errorf("advance meal plan access version: %w", err)
+	}
+	return r.GetAccessVersion(planID)
+}
+
+func (r *planRepository) GetAccessVersion(planID uuid.UUID) (uint64, error) {
+	var version uint64
+	err := r.client.QueryRowContext(r.ctx, "mealplan.get_access_version",
+		"SELECT access_version FROM meal_plans WHERE id=?", planID[:]).Scan(&version)
+	if err != nil {
+		return 0, fmt.Errorf("get meal plan access version: %w", err)
+	}
+	return version, nil
+}
+
+func (r *planRepository) ListUnpublishedAccessIDs() ([]uuid.UUID, error) {
+	rows, err := r.client.QueryContext(r.ctx, "mealplan.unpublished_access",
+		`SELECT p.id FROM meal_plans p
+         WHERE p.access_version <= 1 AND EXISTS (
+             SELECT 1 FROM meal_plan_members m WHERE m.plan_id=p.id AND m.role='owner'
+         ) ORDER BY p.id LIMIT 100`)
+	if err != nil {
+		return nil, fmt.Errorf("list unpublished plan access: %w", err)
+	}
+	defer rows.Close()
+	var ids []uuid.UUID
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		id, err := parseBinaryUUID(raw)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

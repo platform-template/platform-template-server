@@ -450,8 +450,6 @@ func TestWeeklyPurchaseBeforeBindingUsesActualListAndWeek(t *testing.T) {
 
 func TestLegacyEagerRouteRemainsUntilCrossWeekReplacement(t *testing.T) {
 	f := weeklyFixture(t)
-	// Create a legacy eager item before configuring its plan; existing list ID
-	// and week-less event route must survive a subsequent plan settings update.
 	legacyPlan := f.createPlan(t, f.actor)
 	svc := app.NewPlanningService(f.service, app.PlanningDependencies{
 		Inventory: fakeInventory{},

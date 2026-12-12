@@ -100,12 +100,22 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 		Recipes:   recipesclient.NewClient(recipesapi.NewRecipesServiceClient(recipesConn)),
 		Shopping:  shoppingclient.NewClient(shoppingapi.NewShoppingServiceClient(shoppingConn)),
 	})
+	if err := svc.BackfillPlanAccess(ctx); err != nil {
+		return fmt.Errorf("backfill plan access: %w", err)
+	}
 	httpServer, err := newHTTPServer(logger, conf, svc)
 	if err != nil {
 		return err
 	}
 
+	grpcServer, err := newGRPCServer(conf, svc)
+	if err != nil {
+		return err
+	}
 	errGroup, egCtx := errgroup.WithContext(ctx)
+	errGroup.Go(func() error {
+		return grpcServer.Serve(egCtx)
+	})
 	errGroup.Go(func() error {
 		return httpServer.Serve(egCtx)
 	})

@@ -178,3 +178,38 @@ func (h handler) UpdatePlanInventories(
 		return publicapi.UpdatePlanInventories204Response{}, nil
 	}
 }
+
+func (h handler) GetSharingPreview(
+	ctx context.Context,
+	req publicapi.GetSharingPreviewRequestObject,
+) (publicapi.GetSharingPreviewResponseObject, error) {
+	actor, err := authenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.Id)
+	if err != nil || id == uuid.Nil() {
+		return publicapi.GetSharingPreview400Response{}, nil
+	}
+	inventories, lists, err := h.svc.GetSharingPreview(ctx, actor, id)
+	if errors.Is(err, domain.ErrPlanNotFound) {
+		return publicapi.GetSharingPreview404Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	output := publicapi.SharingPreview{
+		InventoryIds: make([]string, 0, len(inventories)),
+		WeeklyLists:  make([]publicapi.LinkedWeeklyList, 0, len(lists)),
+	}
+	for _, inventory := range inventories {
+		output.InventoryIds = append(output.InventoryIds, inventory.String())
+	}
+	for _, list := range lists {
+		output.WeeklyLists = append(output.WeeklyLists, publicapi.LinkedWeeklyList{
+			Id:   list.ID.String(),
+			Name: list.Name,
+		})
+	}
+	return publicapi.GetSharingPreview200JSONResponse(output), nil
+}

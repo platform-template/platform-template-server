@@ -50,7 +50,7 @@ func (s *Service) CreatePlanWithSettings(
 		return nil, err
 	}
 	if inventoryIDs != nil {
-		if err := s.checkPlanInventoryEditors(ctx, owner, plan.InventoryIDs()); err != nil {
+		if err := s.checkPlanInventoryOwners(ctx, owner, plan.InventoryIDs()); err != nil {
 			return nil, err
 		}
 	}
@@ -61,7 +61,10 @@ func (s *Service) CreatePlanWithSettings(
 		if err := s.createOwner(ctx, provider, plan.ID(), owner); err != nil {
 			return err
 		}
-		return s.recordPlanAudit(ctx, owner, plan, "meal_plan.created")
+		if err := s.recordPlanAudit(ctx, owner, plan, "meal_plan.created"); err != nil {
+			return err
+		}
+		return s.publishPlanAccess(ctx, provider, plan)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create meal plan: %w", err)
@@ -69,13 +72,16 @@ func (s *Service) CreatePlanWithSettings(
 	return plan, nil
 }
 
-func (s *Service) checkPlanInventoryEditors(ctx context.Context, owner uuid.UUID, ids []uuid.UUID) error {
+func (s *Service) checkPlanInventoryOwners(ctx context.Context, owner uuid.UUID, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	if s.planning == nil || s.planning.Inventory == nil {
 		return errors.New("inventory access checker is not configured")
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := s.planning.Inventory.CheckEditors(checkCtx, owner, ids); err != nil {
+	if err := s.planning.Inventory.CheckOwners(checkCtx, owner, ids); err != nil {
 		return fmt.Errorf("check plan inventories: %w", err)
 	}
 	return nil
@@ -86,48 +92,34 @@ func (s *Service) UpdatePlanInventories(
 	owner, planID uuid.UUID,
 	inventoryIDs []uuid.UUID,
 ) error {
-	if owner == uuid.Nil() || planID == uuid.Nil() || len(inventoryIDs) == 0 {
+	if owner == uuid.Nil() || planID == uuid.Nil() {
 		return domain.ErrInvalidPlan
 	}
-	// Check local plan access before invoking another module, then recheck it
-	// under the same plan lock used by scheduling and membership changes.
-	var plan *domain.Plan
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		var err error
-		plan, err = s.getPlan(ctx, provider, owner, planID, domain.Editor)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	if plan == nil {
-		return domain.ErrPlanNotFound
-	}
-	if err := plan.SetInventories(inventoryIDs); err != nil {
-		return err
-	}
-	ids := plan.InventoryIDs()
-	if err := s.checkPlanInventoryEditors(ctx, owner, ids); err != nil {
-		return err
-	}
-	err = s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		current, err := s.getPlan(ctx, provider, owner, planID, domain.Editor)
+		plan, err := s.getPlan(ctx, provider, owner, planID, domain.Owner)
 		if err != nil {
 			return err
 		}
-		if current == nil {
+		if plan == nil {
 			return domain.ErrPlanNotFound
 		}
-		if slices.Equal(current.InventoryIDs(), ids) {
+		currentIDs := plan.InventoryIDs()
+		if slices.Equal(currentIDs, inventoryIDs) {
 			return nil
 		}
-		if err := current.SetInventories(ids); err != nil {
+		if err := plan.SetInventories(inventoryIDs); err != nil {
 			return err
 		}
-		if err := provider.Plan(ctx).Update(current); err != nil {
+		if err := s.checkPlanInventoryOwners(ctx, owner, newlyLinkedInventories(currentIDs, inventoryIDs)); err != nil {
 			return err
 		}
-		return s.recordPlanAudit(ctx, owner, current, "meal_plan.inventories_updated")
+		if err := provider.Plan(ctx).Update(plan); err != nil {
+			return err
+		}
+		if err := s.recordPlanAudit(ctx, owner, plan, "meal_plan.inventories_updated"); err != nil {
+			return err
+		}
+		return s.publishPlanAccess(ctx, provider, plan)
 	})
 	if err != nil {
 		return fmt.Errorf("update meal plan inventories: %w", err)

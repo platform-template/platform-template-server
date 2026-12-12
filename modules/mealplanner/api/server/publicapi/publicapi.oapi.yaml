@@ -77,6 +77,21 @@ paths:
         '204': {description: Renamed}
         '400': {description: Invalid input}
         '404': {description: Plan not found}
+  /api/public/v1/meal-plans/{id}/sharing-preview:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getSharingPreview
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Related resources affected by granting plan access
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/sharingPreview'}
+        '400': {description: Invalid identifier}
+        '404': {description: Plan not found or caller is not an owner}
+        '500': {description: Could not retrieve linked resources}
   /api/public/v1/meal-plans/{id}/inventories:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string}}
@@ -304,6 +319,20 @@ components:
         role: {type: string, description: "Caller's resource role in list responses."}
         inventoryIds: {type: array, items: {type: string}, description: "Configured inventory IDs; empty for legacy plans."}
         timeZone: {type: string, description: "IANA time zone; UTC for legacy plans."}
+    sharingPreview:
+      type: object
+      required: [inventoryIds, weeklyLists]
+      properties:
+        inventoryIds: {type: array, items: {type: string}}
+        weeklyLists:
+          type: array
+          items: {$ref: '#/components/schemas/linkedWeeklyList'}
+    linkedWeeklyList:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
     createPlanInput:
       type: object
       required: [name]
@@ -315,7 +344,7 @@ components:
       type: object
       required: [inventoryIds]
       properties:
-        inventoryIds: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
+        inventoryIds: {type: array, uniqueItems: true, items: {type: string}}
     planInput:
       type: object
       required: [name]

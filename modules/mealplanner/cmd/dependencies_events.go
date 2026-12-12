@@ -28,11 +28,17 @@ func newDispatcher(
 	domainevent.DeclareSubscriber(
 		connection,
 		conf.AMQP.InventoryQueue,
+		"mealplanner.MealPlanAccessChanged",
 		"mealplanner.MealPlanningRequested",
 		"mealplanner.MealCancellationRequested",
 		"mealplanner.MealCompletionRequested",
 	)
-	domainevent.DeclareSubscriber(connection, conf.AMQP.ShoppingQueue, "mealplanner.MealCancellationRequested")
+	domainevent.DeclareSubscriber(
+		connection,
+		conf.AMQP.ShoppingQueue,
+		"mealplanner.MealCancellationRequested",
+		"mealplanner.MealPlanAccessChanged",
+	)
 	domainevent.DeclareSubscriber(connection, conf.AMQP.AuditQueue, "*.AuditRecordRequested")
 	domainevent.DeclareSubscriber(connection, conf.AMQP.NotificationsQueue, "*.NotificationRequested")
 

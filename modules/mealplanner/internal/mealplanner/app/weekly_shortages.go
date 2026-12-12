@@ -70,7 +70,6 @@ func (s *Service) RejectWeeklyShortages(ctx context.Context, input WeeklyShortag
 		}
 		switch data.State {
 		case domain.Cancelling, domain.Cancelled:
-			// A user cancellation or replacement already compensates this revision.
 			return nil
 		case domain.Planning, domain.Missing, domain.Ready:
 		default:
@@ -84,7 +83,8 @@ func (s *Service) RejectWeeklyShortages(ctx context.Context, input WeeklyShortag
 			input.ActorID,
 			"meal_item.shopping_access_denied",
 			"Не удалось запланировать блюдо",
-			"Нет права редактировать недельный список покупок. Резервирование отменяется.",
+			"Нет права редактировать недельный список покупок. "+
+				"Резервирование отменяется.",
 			input.Revision.String()+":shopping_access_denied",
 		)
 	})

@@ -38,6 +38,9 @@ func TestPlanApplicationOwnershipAndOutbox(t *testing.T) {
 		require.NoError(t, rows.Scan(&raw))
 		envelope, err := event.Unmarshal(raw)
 		require.NoError(t, err)
+		if envelope.Type() == "MealPlanAccessChanged" {
+			continue
+		}
 		require.Equal(t, "AuditRecordRequested", envelope.Type())
 		var record auditevents.AuditRecordRequested
 		require.NoError(t, envelope.UnmarshalPayload(&record))

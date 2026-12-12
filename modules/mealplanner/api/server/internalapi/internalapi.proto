@@ -1,0 +1,18 @@
+syntax = "proto3";
+package mealplannerInternalAPI;
+
+option go_package = "mealplanner/api/server/internalapi;mealplannerinternalapi";
+
+import "mealplanner/api/events/events.proto";
+
+service MealPlannerService {
+  rpc GetPlanAccess(GetPlanAccessRequest) returns (MealPlanAccessResponse);
+}
+
+message GetPlanAccessRequest {
+  string plan_id = 1;
+}
+
+message MealPlanAccessResponse {
+  mealplannerEvents.MealPlanAccessChanged access = 1;
+}

@@ -58,7 +58,6 @@ func (s *Service) retryLoadedItem(
 		return nil
 	}
 	if data.WeekStart != "" && data.ShoppingListID == uuid.Nil() {
-		// StockReplenished may arrive before the binding event from Shopping.
 		changed, err := item.BindShoppingList(data.WeekStart, input.ShoppingListID)
 		if err != nil {
 			return err

@@ -3,6 +3,7 @@ package shopping
 import (
 	"context"
 	"fmt"
+	"mealplanner/internal/mealplanner/app"
 	"mealplanner/internal/mealplanner/domain"
 	"uuid"
 
@@ -39,4 +40,28 @@ func (c *Client) CheckEditor(ctx context.Context, userID, listID uuid.UUID) erro
 		return ErrListNotAccessible
 	}
 	return nil
+}
+
+func (c *Client) ListWeeklyLists(ctx context.Context, planID uuid.UUID) ([]app.WeeklyList, error) {
+	response, err := c.api.ListWeeklyLists(ctx, &shoppingapi.ListWeeklyListsRequest{
+		PlanId: planID.String(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list linked shopping lists: %w", err)
+	}
+	if response == nil {
+		return nil, fmt.Errorf("missing weekly list response")
+	}
+	lists := make([]app.WeeklyList, 0, len(response.Lists))
+	for _, list := range response.Lists {
+		id, err := uuid.Parse(list.GetId())
+		if err != nil || id == uuid.Nil() || list.GetName() == "" {
+			return nil, fmt.Errorf("invalid weekly list response")
+		}
+		lists = append(lists, app.WeeklyList{
+			ID:   id,
+			Name: list.GetName(),
+		})
+	}
+	return lists, nil
 }

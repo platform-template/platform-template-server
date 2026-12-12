@@ -13,6 +13,9 @@ type PlanRepository interface {
 	GetByID(planID uuid.UUID) (*Plan, error)
 	ListByIDs([]uuid.UUID) ([]*Plan, error)
 	Update(*Plan) error
+	AdvanceAccessVersion(uuid.UUID) (uint64, error)
+	GetAccessVersion(uuid.UUID) (uint64, error)
+	ListUnpublishedAccessIDs() ([]uuid.UUID, error)
 }
 
 type ItemRepository interface {

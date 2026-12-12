@@ -21,6 +21,7 @@ type fakeInventory struct{ err error }
 const testRecipeName = "Soup"
 
 func (f fakeInventory) CheckEditors(context.Context, uuid.UUID, []uuid.UUID) error { return f.err }
+func (f fakeInventory) CheckOwners(context.Context, uuid.UUID, []uuid.UUID) error  { return f.err }
 func (f fakeInventory) ValidateProduct(context.Context, uuid.UUID) error           { return f.err }
 
 type fakeShopping struct {

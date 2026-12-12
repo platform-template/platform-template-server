@@ -20,6 +20,7 @@ import (
 type InventoryAccess interface {
 	ValidateProduct(context.Context, uuid.UUID) error
 	CheckEditors(context.Context, uuid.UUID, []uuid.UUID) error
+	CheckOwners(context.Context, uuid.UUID, []uuid.UUID) error
 }
 type ShoppingAccess interface {
 	CheckEditor(context.Context, uuid.UUID, uuid.UUID) error
@@ -126,7 +127,6 @@ func (s *Service) Schedule(ctx context.Context, owner uuid.UUID, input ScheduleI
 	return item, nil
 }
 
-// A calendar week is identified by its Monday in the plan's fixed time zone.
 func weekStart(scheduledAt time.Time, zone string) (string, error) {
 	if scheduledAt.IsZero() {
 		return "", domain.ErrInvalidItem
@@ -182,7 +182,6 @@ func (s *Service) prepareAuthorizedItem(
 		}
 		input.InventoryIDs = plan.InventoryIDs()
 	} else if len(input.InventoryIDs) == 0 || input.ShoppingListID == uuid.Nil() {
-		// Old plans remain readable and legacy clients may still submit explicit links.
 		return nil, nil, domain.ErrInvalidItem
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)

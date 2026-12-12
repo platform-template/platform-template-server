@@ -11,7 +11,6 @@ func ValidWeekStart(week string) bool {
 		monday.Weekday() == time.Monday && monday.Year() >= 1000 && monday.AddDate(0, 0, 6).Year() <= 9999
 }
 
-// The route is immutable for a revision; the physical list is bound asynchronously.
 func (d ItemData) EventShoppingListID() string {
 	if d.WeekStart != "" || d.ShoppingListID == uuid.Nil() {
 		return ""

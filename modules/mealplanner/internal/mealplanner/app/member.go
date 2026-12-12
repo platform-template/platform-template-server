@@ -81,7 +81,7 @@ func (s *Service) Grant(ctx context.Context, actorID, resourceID, userID uuid.UU
 			if err := provider.Grant(ctx).Create(grant); err != nil {
 				return err
 			}
-			return s.recordAccessChange(ctx, actorID, "access.granted", resourceID, grant)
+			return s.recordPlanAccessChange(ctx, provider, actorID, resourceID, "access.granted", grant)
 		}
 		if target.Role() == role {
 			return nil
@@ -92,7 +92,7 @@ func (s *Service) Grant(ctx context.Context, actorID, resourceID, userID uuid.UU
 		if err := provider.Grant(ctx).Update(target); err != nil {
 			return err
 		}
-		return s.recordAccessChange(ctx, actorID, "access.role_changed", resourceID, target)
+		return s.recordPlanAccessChange(ctx, provider, actorID, resourceID, "access.role_changed", target)
 	})
 }
 
@@ -118,7 +118,10 @@ func (s *Service) Revoke(ctx context.Context, actorID, resourceID, userID uuid.U
 		if err := provider.Grant(ctx).Delete(resourceID, userID); err != nil {
 			return err
 		}
-		return s.recordAccessChange(ctx, actorID, "access.revoked", resourceID, target)
+		if err := s.recordAccessChange(ctx, actorID, "access.revoked", resourceID, target); err != nil {
+			return err
+		}
+		return s.publishCurrentPlanAccess(ctx, provider, resourceID)
 	})
 }
 
@@ -233,4 +236,17 @@ func accessNotificationTitle(action string) string {
 	default:
 		return "Access updated"
 	}
+}
+
+func (s *Service) recordPlanAccessChange(
+	ctx context.Context,
+	provider *mysql.RepositoryProvider,
+	actorID, resourceID uuid.UUID,
+	action string,
+	grant *domain.Grant,
+) error {
+	if err := s.recordAccessChange(ctx, actorID, action, resourceID, grant); err != nil {
+		return err
+	}
+	return s.publishCurrentPlanAccess(ctx, provider, resourceID)
 }

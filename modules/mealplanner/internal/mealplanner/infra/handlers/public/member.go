@@ -149,7 +149,8 @@ func revokeOperationError(err error) publicapi.RevokeMemberResponseObject {
 }
 
 func isAccessError(err error) bool {
-	return errors.Is(err, domain.ErrAccessDenied) ||
+	return errors.Is(err, domain.ErrResourceAccessDenied) ||
+		errors.Is(err, domain.ErrAccessDenied) ||
 		errors.Is(err, domain.ErrLastOwner) ||
 		errors.Is(err, domain.ErrSelfRoleChange)
 }

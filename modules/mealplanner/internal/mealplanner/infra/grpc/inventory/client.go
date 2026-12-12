@@ -22,6 +22,14 @@ type Client struct {
 func NewClient(api inventoryapi.InventoryServiceClient) *Client { return &Client{api: api} }
 
 func (c *Client) CheckEditors(ctx context.Context, userID uuid.UUID, inventories []uuid.UUID) error {
+	return c.checkAccess(ctx, userID, inventories, "editor")
+}
+
+func (c *Client) CheckOwners(ctx context.Context, userID uuid.UUID, inventories []uuid.UUID) error {
+	return c.checkAccess(ctx, userID, inventories, "owner")
+}
+
+func (c *Client) checkAccess(ctx context.Context, userID uuid.UUID, inventories []uuid.UUID, role string) error {
 	if userID == uuid.Nil() || len(inventories) == 0 {
 		return ErrInventoryNotAccessible
 	}
@@ -34,7 +42,7 @@ func (c *Client) CheckEditors(ctx context.Context, userID uuid.UUID, inventories
 			&inventoryapi.CheckInventoryAccessRequest{
 				UserId:       userID.String(),
 				InventoryId:  inventoryID.String(),
-				RequiredRole: "editor",
+				RequiredRole: role,
 			},
 		)
 		if err != nil {

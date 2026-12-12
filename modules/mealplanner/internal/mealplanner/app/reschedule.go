@@ -98,8 +98,6 @@ func (s *Service) rescheduleLoadedItem(
 	})
 }
 
-// Moving a meal across weeks must move its shortage as well. Use the existing
-// compensation/replacement flow, preserving the original recipe and inventories.
 func (s *Service) rescheduleAcrossWeeks(
 	ctx context.Context,
 	p *mysql.RepositoryProvider,
