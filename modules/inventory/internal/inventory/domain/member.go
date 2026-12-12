@@ -11,6 +11,7 @@ var (
 	ErrInvalidRole    = errors.New("invalid access role")
 	ErrInvalidGrant   = errors.New("invalid resource grant")
 	ErrAccessDenied   = errors.New("resource access denied")
+	ErrInheritedGrant = errors.New("access is inherited from meal plan")
 	ErrLastOwner      = errors.New("cannot remove the last owner")
 	ErrSelfRoleChange = errors.New("cannot change own access role")
 )
@@ -116,4 +117,9 @@ type GrantRepository interface {
 	Delete(uuid.UUID, uuid.UUID) error
 	ListByResource(uuid.UUID) ([]*Grant, error)
 	ListByUser(uuid.UUID) ([]*Grant, error)
+	GetEffective(uuid.UUID, uuid.UUID) (*Grant, error)
+	ListEffectiveByResource(uuid.UUID) ([]*Grant, error)
+	ListEffectiveByUser(uuid.UUID) ([]*Grant, error)
+	ApplyPlanAccess(PlanAccessSnapshot) error
+	RemovePlanAuthorization(uuid.UUID, uuid.UUID) error
 }

@@ -7,13 +7,13 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/distributed-programming-2026/go-sdk/pkg/event"
+	"github.com/stretchr/testify/require"
+
 	inventoryevents "inventory/api/events"
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
 	inventorymysql "inventory/internal/inventory/infra/mysql"
-
-	"github.com/distributed-programming-2026/go-sdk/pkg/event"
-	"github.com/stretchr/testify/require"
 )
 
 func TestWeeklyAllocationPurchaseAndTerminalRoutes(t *testing.T) {
@@ -140,7 +140,6 @@ func assertWeeklyAllocationEvents(t *testing.T, request app.MealAllocation) {
 func TestLegacyAllocationIdentityHashesRemainCompatible(t *testing.T) {
 	_, unit := newOutboxService(t)
 	ctx := t.Context()
-	// This reproduces the exact pre-WeekStart serialized fields and field order.
 	type oldIdentity struct {
 		Revision       uuid.UUID
 		ActorID        uuid.UUID

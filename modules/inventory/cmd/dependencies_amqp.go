@@ -35,6 +35,7 @@ func eventBinding(conf config.Env) *amqp.BindConfig {
 		QueueName:    conf.AMQP.Queue,
 		ExchangeName: event.DomainExchange().Name,
 		RoutingKeys: []string{
+			"mealplanner.MealPlanAccessChanged",
 			"mealplanner.MealPlanningRequested",
 			"mealplanner.MealCancellationRequested",
 			"mealplanner.MealCompletionRequested",

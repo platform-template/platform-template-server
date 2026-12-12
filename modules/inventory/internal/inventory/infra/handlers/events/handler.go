@@ -39,6 +39,7 @@ func NewHandler(_ *slog.Logger, allocator allocator) event.Handler {
 		allocator: allocator,
 	}
 }
+
 func eventID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil || id == uuid.Nil() {
@@ -46,7 +47,11 @@ func eventID(raw string) (uuid.UUID, error) {
 	}
 	return id, nil
 }
+
 func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
+	if envelope.Producer() == mealPlannerProducer && envelope.Type() == "MealPlanAccessChanged" {
+		return h.applyPlanAccess(ctx, envelope)
+	}
 	if envelope.Producer() == mealPlannerProducer && envelope.Type() == "MealCancellationRequested" {
 		return h.cancel(ctx, envelope)
 	}

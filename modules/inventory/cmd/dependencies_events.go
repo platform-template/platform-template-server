@@ -2,8 +2,6 @@ package main
 
 import (
 	"log/slog"
-	mealplannerevents "mealplanner/api/events"
-	shoppingevents "shopping/api/events"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
@@ -12,6 +10,9 @@ import (
 	"github.com/distributed-programming-2026/go-sdk/pkg/uow"
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
+
+	mealplannerevents "mealplanner/api/events"
+	shoppingevents "shopping/api/events"
 
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/config"
@@ -72,6 +73,7 @@ func newMessageHandler(
 
 	handler = domainevent.WithRequestID(
 		handler,
+		&mealplannerevents.MealPlanAccessChanged{},
 		&mealplannerevents.MealPlanningRequested{},
 		&mealplannerevents.MealCancellationRequested{},
 		&mealplannerevents.MealCompletionRequested{},

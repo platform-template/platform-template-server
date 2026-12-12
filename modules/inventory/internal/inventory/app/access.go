@@ -3,9 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"uuid"
+
 	"inventory/internal/inventory/domain"
 	"inventory/internal/inventory/infra/mysql"
-	"uuid"
 )
 
 func (s *Service) ListAccessibleInventoriesWithRoles(
@@ -18,7 +19,7 @@ func (s *Service) ListAccessibleInventoriesWithRoles(
 	roles := make(map[uuid.UUID]string)
 	inventories := make([]*domain.Inventory, 0)
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
-		grants, err := p.Grant(ctx).ListByUser(userID)
+		grants, err := p.Grant(ctx).ListEffectiveByUser(userID)
 		if err != nil {
 			return err
 		}
@@ -38,9 +39,11 @@ func (s *Service) ListAccessibleInventoriesWithRoles(
 	}
 	return inventories, roles, nil
 }
+
 func (s *Service) CanViewInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
 	return s.Check(ctx, userID, inventoryID, domain.Viewer)
 }
+
 func (s *Service) CanEditInventory(ctx context.Context, userID, inventoryID uuid.UUID) (bool, error) {
 	return s.Check(ctx, userID, inventoryID, domain.Editor)
 }

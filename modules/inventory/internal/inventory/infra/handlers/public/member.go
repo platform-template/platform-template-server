@@ -3,11 +3,12 @@ package public
 import (
 	"context"
 	"errors"
-	publicapi "inventory/api/server/publicapi"
-	"inventory/internal/inventory/domain"
 	"uuid"
 
 	openapitypes "github.com/oapi-codegen/runtime/types"
+
+	publicapi "inventory/api/server/publicapi"
+	"inventory/internal/inventory/domain"
 )
 
 func (h handler) ListMembers(
@@ -112,12 +113,14 @@ func parseResourceAndRole(resourceID uuid.UUID, rawRole string) (uuid.UUID, doma
 	role, err := domain.NewRole(rawRole)
 	return resource, role, err
 }
+
 func parseResource(resourceID uuid.UUID) (uuid.UUID, error) {
 	if resourceID == uuid.Nil() {
 		return uuid.Nil(), domain.ErrInvalidGrant
 	}
 	return resourceID, nil
 }
+
 func grantOperationError(err error) publicapi.GrantMemberResponseObject {
 	if isAccessError(err) {
 		return publicapi.GrantMember403Response{}
@@ -150,6 +153,7 @@ func revokeOperationError(err error) publicapi.RevokeMemberResponseObject {
 
 func isAccessError(err error) bool {
 	return errors.Is(err, domain.ErrAccessDenied) ||
+		errors.Is(err, domain.ErrInheritedGrant) ||
 		errors.Is(err, domain.ErrLastOwner) ||
 		errors.Is(err, domain.ErrSelfRoleChange)
 }

@@ -9,12 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"uuid"
 
-	"inventory/internal/inventory/domain"
+	"uuid"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/mysql"
 	driver "github.com/go-sql-driver/mysql"
+
+	"inventory/internal/inventory/domain"
 )
 
 type allocationRepository struct {
@@ -30,8 +31,6 @@ func NewAllocationRepository(ctx context.Context, client mysql.ClientContext) do
 }
 
 func (r *allocationRepository) BindIdentity(identity domain.AllocationIdentity) error {
-	// Weekly identity is bound before Shopping creates a list. A purchase retry
-	// supplies the real list for provenance checks, but it is not part of this hash.
 	if identity.WeekStart != "" {
 		identity.ShoppingListID = uuid.Nil()
 	}
@@ -246,8 +245,13 @@ func (r *allocationRepository) Allocate(
 func (r *allocationRepository) existing(id uuid.UUID, expected []byte) (domain.AllocationResult, bool, error) {
 	var hash, payload []byte
 	var cancelled, consumed bool
-	err := r.client.QueryRowContext(r.ctx, "allocation.existing", `SELECT request_hash, result, cancelled, consumed FROM allocation_operations WHERE id = ? FOR UPDATE`, id[:]).
-		Scan(&hash, &payload, &cancelled, &consumed)
+	err := r.client.QueryRowContext(
+		r.ctx,
+		"allocation.existing",
+		`SELECT request_hash, result, cancelled, consumed
+		FROM allocation_operations WHERE id = ? FOR UPDATE`,
+		id[:],
+	).Scan(&hash, &payload, &cancelled, &consumed)
 	if err != nil {
 		return domain.AllocationResult{}, false, fmt.Errorf("get allocation: %w", err)
 	}
@@ -318,8 +322,13 @@ func (r *allocationRepository) Cancel(operationID uuid.UUID) (bool, error) {
 	}
 	var payload []byte
 	var cancelled, consumed bool
-	err = r.client.QueryRowContext(r.ctx, "allocation.lock_for_cancel", `SELECT result, cancelled, consumed FROM allocation_operations WHERE id = ? FOR UPDATE`, operationID[:]).
-		Scan(&payload, &cancelled, &consumed)
+	err = r.client.QueryRowContext(
+		r.ctx,
+		"allocation.lock_for_cancel",
+		`SELECT result, cancelled, consumed
+		FROM allocation_operations WHERE id = ? FOR UPDATE`,
+		operationID[:],
+	).Scan(&payload, &cancelled, &consumed)
 	if err != nil {
 		return false, fmt.Errorf("lock allocation for cancellation: %w", err)
 	}
@@ -365,8 +374,13 @@ func (r *allocationRepository) Consume(operationID uuid.UUID) (bool, error) {
 	}
 	var payload []byte
 	var cancelled, consumed bool
-	err := r.client.QueryRowContext(r.ctx, "allocation.lock_for_consumption", `SELECT result, cancelled, consumed FROM allocation_operations WHERE id = ? FOR UPDATE`, operationID[:]).
-		Scan(&payload, &cancelled, &consumed)
+	err := r.client.QueryRowContext(
+		r.ctx,
+		"allocation.lock_for_consumption",
+		`SELECT result, cancelled, consumed
+		FROM allocation_operations WHERE id = ? FOR UPDATE`,
+		operationID[:],
+	).Scan(&payload, &cancelled, &consumed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, domain.ErrAllocationCancelled
 	}

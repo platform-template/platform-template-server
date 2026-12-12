@@ -124,8 +124,6 @@ type AllocationIdentity struct {
 	WeekStart      string `json:",omitempty"`
 }
 
-// ValidAllocationRoute requires an explicit list for legacy allocations. A
-// weekly allocation carries the actual list only when attributing a purchase.
 func ValidAllocationRoute(listID uuid.UUID, weekStart string, purchase bool) bool {
 	if weekStart == "" {
 		return listID != uuid.Nil()

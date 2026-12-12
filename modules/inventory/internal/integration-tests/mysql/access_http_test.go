@@ -12,12 +12,12 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
+
 	"inventory/internal/inventory/app"
 	"inventory/internal/inventory/domain"
 	"inventory/internal/inventory/infra/handlers/public"
-
-	"github.com/go-chi/chi/v5"
-	"github.com/stretchr/testify/require"
 )
 
 type knownUsers struct{ ids map[uuid.UUID]bool }
@@ -69,6 +69,25 @@ func TestSharedInventoryHTTP(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, request(http.MethodPost, membersPath, "admin", grant(uuid.New())).Code)
 	response := request(http.MethodPost, membersPath, "admin", grant(httpUserID))
 	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	inheritedViewer := uuid.New()
+	require.NoError(t, svc.ApplyPlanAccess(t.Context(), domain.PlanAccessSnapshot{
+		PlanID:       uuid.New(),
+		Version:      1,
+		AuthorizerID: httpAdminID,
+		InventoryIDs: []uuid.UUID{shared.ID()},
+		Members: []domain.PlanAccessMember{
+			{
+				UserID: httpAdminID,
+				Role:   domain.Owner,
+			},
+			{
+				UserID: inheritedViewer,
+				Role:   domain.Viewer,
+			},
+		},
+	}))
+	require.Equal(t, http.StatusForbidden,
+		request(http.MethodDelete, membersPath+"/"+inheritedViewer.String(), "admin", "").Code)
 
 	t.Run("viewer sees only accessible inventory", func(t *testing.T) {
 		response := request(http.MethodGet, base, "user", "")
