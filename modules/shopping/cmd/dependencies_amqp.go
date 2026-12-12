@@ -39,6 +39,7 @@ func eventBinding(conf config.Env) *amqp.BindConfig {
 			"inventory.StockReplenished",
 			"inventory.PurchaseAllocationResolved",
 			"mealplanner.MealCancellationRequested",
+			"mealplanner.MealPlanAccessChanged",
 		},
 	}
 }

@@ -22,7 +22,7 @@ func lockMembers(ctx context.Context, p *mysql.RepositoryProvider, resourceID uu
 	if !exists {
 		return nil, domain.ErrAccessDenied
 	}
-	return repo.ListByResource(resourceID)
+	return repo.ListEffectiveByResource(resourceID)
 }
 
 func (s *Service) createOwner(ctx context.Context, p *mysql.RepositoryProvider, resourceID, ownerID uuid.UUID) error {
@@ -69,31 +69,49 @@ func (s *Service) Grant(ctx context.Context, actorID, resourceID, userID uuid.UU
 		if err != nil {
 			return err
 		}
-		actor, target, owners := findGrants(grants, actorID, userID)
+		actor, _, owners := findGrants(grants, actorID, userID)
 		if actor == nil || actor.Role() != domain.Owner {
 			return domain.ErrAccessDenied
 		}
-		if target == nil {
-			grant, err := domain.NewGrant(resourceID, userID, role, actorID, time.Now())
-			if err != nil {
-				return err
-			}
-			if err := provider.Grant(ctx).Create(grant); err != nil {
-				return err
-			}
-			return s.recordAccessChange(ctx, actorID, "access.granted", resourceID, grant)
-		}
-		if target.Role() == role {
-			return nil
-		}
-		if err := target.ChangeRole(actorID, role, owners); err != nil {
-			return err
-		}
-		if err := provider.Grant(ctx).Update(target); err != nil {
-			return err
-		}
-		return s.recordAccessChange(ctx, actorID, "access.role_changed", resourceID, target)
+		return s.grantDirect(ctx, provider, actorID, resourceID, userID, role, owners)
 	})
+}
+
+func (s *Service) grantDirect(
+	ctx context.Context,
+	provider *mysql.RepositoryProvider,
+	actorID, resourceID, userID uuid.UUID,
+	role domain.Role,
+	owners int64,
+) error {
+	repo := provider.Grant(ctx)
+	target, err := repo.Get(resourceID, userID)
+	if err != nil {
+		return err
+	}
+	if target == nil {
+		if actorID == userID {
+			return domain.ErrSelfRoleChange
+		}
+		grant, err := domain.NewGrant(resourceID, userID, role, actorID, time.Now())
+		if err != nil {
+			return err
+		}
+		if err := repo.Create(grant); err != nil {
+			return err
+		}
+		return s.recordAccessChange(ctx, actorID, "access.granted", resourceID, grant)
+	}
+	if target.Role() == role {
+		return nil
+	}
+	if err := target.ChangeRole(actorID, role, owners); err != nil {
+		return err
+	}
+	if err := repo.Update(target); err != nil {
+		return err
+	}
+	return s.recordAccessChange(ctx, actorID, "access.role_changed", resourceID, target)
 }
 
 func (s *Service) Revoke(ctx context.Context, actorID, resourceID, userID uuid.UUID) error {
@@ -105,11 +123,18 @@ func (s *Service) Revoke(ctx context.Context, actorID, resourceID, userID uuid.U
 		if err != nil {
 			return err
 		}
-		actor, target, owners := findGrants(grants, actorID, userID)
+		actor, effective, owners := findGrants(grants, actorID, userID)
 		if actor == nil || actor.Role() != domain.Owner {
 			return domain.ErrAccessDenied
 		}
+		target, err := provider.Grant(ctx).Get(resourceID, userID)
+		if err != nil {
+			return err
+		}
 		if target == nil {
+			if effective != nil {
+				return domain.ErrInheritedGrant
+			}
 			return nil
 		}
 		if err := target.Remove(actorID, owners); err != nil {
@@ -133,7 +158,7 @@ func (s *Service) Check(
 	}
 	var allowed bool
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		grant, err := provider.Grant(ctx).Get(resourceID, userID)
+		grant, err := provider.Grant(ctx).GetEffective(resourceID, userID)
 		if err != nil {
 			return err
 		}

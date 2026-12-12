@@ -46,8 +46,6 @@ func (r *demandRepository) CreateManual(demand *domain.Demand) error {
 	return nil
 }
 
-// The caller holds the shopping list lock. Existing legacy duplicates remain intact;
-// prefer an outstanding manual demand and otherwise reuse a completed one.
 func (r *demandRepository) LockManualByProduct(listID, productID uuid.UUID) (*domain.Demand, error) {
 	var rawID []byte
 	err := r.client.QueryRowContext(
@@ -266,7 +264,9 @@ func (r *demandRepository) Update(demand *domain.Demand) error {
 	_, err := r.client.ExecContext(
 		r.ctx,
 		"demand.update",
-		`UPDATE shopping_demands SET required = ?, purchased = ?, cancelled = ?, allocation_shortage = ? WHERE id = ? AND list_id = ?`,
+		`UPDATE shopping_demands
+		SET required = ?, purchased = ?, cancelled = ?, allocation_shortage = ?
+		WHERE id = ? AND list_id = ?`,
 		data.Required,
 		data.Purchased,
 		data.Cancelled,
@@ -316,7 +316,9 @@ func (r *demandRepository) cancelBoundDemands(listID uuid.UUID, source domain.So
 	_, err := r.client.ExecContext(
 		r.ctx,
 		"demand.cancel_source",
-		`UPDATE shopping_demands SET cancelled = TRUE WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ? AND cancelled = FALSE`,
+		`UPDATE shopping_demands SET cancelled = TRUE
+		WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ?
+		AND revision = ? AND cancelled = FALSE`,
 		listID[:],
 		source.MealPlanID[:],
 		source.MealItemID[:],
@@ -390,7 +392,10 @@ func (r *demandRepository) CreateAutomatic(demand *domain.Demand) (bool, error) 
 	_, err := r.client.ExecContext(
 		r.ctx,
 		"demand.create",
-		`INSERT INTO shopping_demands (id,list_id,product_id,meal_plan_id,meal_item_id,revision,required,purchased,cancelled,allocation_shortage) VALUES (?, ?, ?, ?, ?, ?, ?, 0, FALSE, ?)`,
+		`INSERT INTO shopping_demands (
+			id,list_id,product_id,meal_plan_id,meal_item_id,revision,
+			required,purchased,cancelled,allocation_shortage
+		) VALUES (?, ?, ?, ?, ?, ?, ?, 0, FALSE, ?)`,
 		data.ID[:],
 		data.ListID[:],
 		data.ProductID[:],
@@ -403,8 +408,18 @@ func (r *demandRepository) CreateAutomatic(demand *domain.Demand) (bool, error) 
 	var mysqlErr *driver.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 {
 		var quantity int64
-		queryErr := r.client.QueryRowContext(r.ctx, "demand.existing", `SELECT required FROM shopping_demands WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ? AND product_id = ? FOR UPDATE`, data.ListID[:], source.MealPlanID[:], source.MealItemID[:], source.Revision[:], data.ProductID[:]).
-			Scan(&quantity)
+		queryErr := r.client.QueryRowContext(
+			r.ctx,
+			"demand.existing",
+			`SELECT required FROM shopping_demands
+				WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ?
+				AND revision = ? AND product_id = ? FOR UPDATE`,
+			data.ListID[:],
+			source.MealPlanID[:],
+			source.MealItemID[:],
+			source.Revision[:],
+			data.ProductID[:],
+		).Scan(&quantity)
 		if queryErr != nil {
 			return false, fmt.Errorf("get duplicate demand: %w", queryErr)
 		}
@@ -430,7 +445,10 @@ func (r *demandRepository) listBySource(listID uuid.UUID, source domain.Source, 
 	rows, err := r.client.QueryContext(
 		r.ctx,
 		"demand.list_source",
-		`SELECT id, product_id, required, purchased, cancelled, allocation_shortage FROM shopping_demands WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ? ORDER BY product_id`+lock,
+		`SELECT id, product_id, required, purchased, cancelled, allocation_shortage
+		FROM shopping_demands
+		WHERE list_id = ? AND meal_plan_id = ? AND meal_item_id = ? AND revision = ?
+		ORDER BY product_id`+lock,
 		listID[:],
 		source.MealPlanID[:],
 		source.MealItemID[:],

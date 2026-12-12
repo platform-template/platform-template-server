@@ -69,7 +69,7 @@ func (s *Service) ListListsWithRoles(
 	plans := make([]*domain.List, 0)
 	roles := make(map[uuid.UUID]string)
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(provider *mysql.RepositoryProvider) error {
-		grants, err := provider.Grant(ctx).ListByUser(owner)
+		grants, err := provider.Grant(ctx).ListEffectiveByUser(owner)
 		if err != nil {
 			return err
 		}
@@ -138,4 +138,17 @@ func (s *Service) RenameList(ctx context.Context, owner, planID uuid.UUID, name 
 		return fmt.Errorf("rename shopping list: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) ListWeeklyLists(ctx context.Context, planID uuid.UUID) ([]*domain.List, error) {
+	if planID == uuid.Nil() {
+		return nil, domain.ErrInvalidList
+	}
+	var lists []*domain.List
+	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
+		var err error
+		lists, err = p.List(ctx).ListWeeklyLists(planID)
+		return err
+	})
+	return lists, err
 }

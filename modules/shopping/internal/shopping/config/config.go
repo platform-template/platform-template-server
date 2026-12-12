@@ -6,18 +6,23 @@ import (
 )
 
 type Env struct {
-	App       App       `envconfig:"app"`
-	GRPC      GRPC      `envconfig:"grpc"`
-	HTTP      HTTP      `envconfig:"http"`
-	MySQL     MySQL     `envconfig:"mysql"`
-	AMQP      AMQP      `envconfig:"amqp"`
-	Relay     Relay     `envconfig:"relay"`
-	Inventory Inventory `envconfig:"inventory"`
-	Identity  Identity  `envconfig:"identity"`
+	App         App         `envconfig:"app"`
+	GRPC        GRPC        `envconfig:"grpc"`
+	HTTP        HTTP        `envconfig:"http"`
+	MySQL       MySQL       `envconfig:"mysql"`
+	AMQP        AMQP        `envconfig:"amqp"`
+	Relay       Relay       `envconfig:"relay"`
+	Inventory   Inventory   `envconfig:"inventory"`
+	Identity    Identity    `envconfig:"identity"`
+	MealPlanner MealPlanner `envconfig:"mealplanner"`
 }
 
 type Inventory struct {
 	Address string `envconfig:"address" default:"inventory-service:8081"`
+}
+
+type MealPlanner struct {
+	Address string `envconfig:"address" default:"mealplanner-service:8081"`
 }
 
 type Identity struct {
@@ -90,7 +95,7 @@ func (c Env) Validate() error {
 	if c.MySQL.Address == "" || c.MySQL.Database == "" || c.MySQL.User == "" || c.AMQP.URL == "" ||
 		c.AMQP.Queue == "" ||
 		c.HTTP.Address == "" ||
-		c.GRPC.Address == "" || c.Inventory.Address == "" || c.Identity.Address == "" {
+		c.GRPC.Address == "" || c.Inventory.Address == "" || c.Identity.Address == "" || c.MealPlanner.Address == "" {
 		return errors.New("database, broker and server configuration must not be empty")
 	}
 	return nil

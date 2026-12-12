@@ -96,7 +96,6 @@ func addManualQuantity(
 	if demand != nil && demand.Remaining() == 0 {
 		data := demand.Data()
 		if max(data.Required, data.Purchased) > domain.MaxQuantity-quantity {
-			// A completed line can remain in history when its cumulative total no longer fits.
 			demand = nil
 		}
 	}

@@ -19,10 +19,15 @@ func authenticatedUser(ctx context.Context) (uuid.UUID, error) {
 	return user, nil
 }
 func listOutput(list *domain.List) publicapi.ShoppingList {
-	return publicapi.ShoppingList{
+	output := publicapi.ShoppingList{
 		Id:   list.ID().String(),
 		Name: list.Name(),
 	}
+	if planID := list.WeeklyPlanID(); planID != uuid.Nil() {
+		value := planID.String()
+		output.WeeklyPlanId = &value
+	}
+	return output
 }
 
 func demandOutput(demand *domain.Demand) (publicapi.ShoppingDemand, error) {

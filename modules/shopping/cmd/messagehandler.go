@@ -3,17 +3,24 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/amqp"
 	"github.com/urfave/cli/v3"
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
+	runtimegrpc "github.com/distributed-programming-2026/lib/runtime/grpc"
 	"github.com/distributed-programming-2026/lib/runtime/http"
 
+	mealplannerapi "mealplanner/api/server/internalapi"
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/config"
 	eventinfra "shopping/internal/shopping/infra/event"
+	mealplannerclient "shopping/internal/shopping/infra/grpc/mealplanner"
 )
 
 func (a *application) messageHandlerCmd() *cli.Command {
@@ -43,6 +50,18 @@ func messageHandler(ctx context.Context, logger *slog.Logger, conf config.Env) (
 		return err
 	}
 	svc := app.NewService(db.unit, eventinfra.NewDispatcherFactory(appID, dispatcher))
+	mealplannerConn, err := runtimegrpc.NewClient(
+		conf.MealPlanner.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("create meal planner client: %w", err)
+	}
+	defer func() { err = errors.Join(err, mealplannerConn.Close()) }()
+	svc = app.NewPlanAccessCheckingService(svc, mealplannerclient.NewClient(
+		mealplannerapi.NewMealPlannerServiceClient(mealplannerConn),
+	))
+
 	handler, err := newMessageHandler(logger, conf, db, svc)
 	if err != nil {
 		return err

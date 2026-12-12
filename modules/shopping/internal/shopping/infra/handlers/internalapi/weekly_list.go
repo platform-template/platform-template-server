@@ -43,3 +43,28 @@ func (h handler) EnsureWeeklyList(
 		return nil, status.Error(codes.Internal, "ensure weekly shopping list failed")
 	}
 }
+
+func (h handler) ListWeeklyLists(
+	ctx context.Context,
+	req *shoppinginternalapi.ListWeeklyListsRequest,
+) (*shoppinginternalapi.ListWeeklyListsResponse, error) {
+	plan, err := uuid.Parse(req.GetPlanId())
+	if err != nil || plan == uuid.Nil() {
+		return nil, status.Error(codes.InvalidArgument, "invalid plan ID")
+	}
+	lists, err := h.svc.ListWeeklyLists(ctx, plan)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "list weekly shopping lists failed", logging.Error(err))
+		return nil, status.Error(codes.Internal, "list weekly shopping lists failed")
+	}
+	response := &shoppinginternalapi.ListWeeklyListsResponse{
+		Lists: make([]*shoppinginternalapi.WeeklyList, 0, len(lists)),
+	}
+	for _, list := range lists {
+		response.Lists = append(response.Lists, &shoppinginternalapi.WeeklyList{
+			Id:   list.ID().String(),
+			Name: list.Name(),
+		})
+	}
+	return response, nil
+}

@@ -8,6 +8,7 @@ import (
 )
 
 var (
+	ErrInheritedGrant = errors.New("access is inherited from meal plan")
 	ErrInvalidRole    = errors.New("invalid access role")
 	ErrInvalidGrant   = errors.New("invalid resource grant")
 	ErrAccessDenied   = errors.New("resource access denied")
@@ -116,4 +117,9 @@ type GrantRepository interface {
 	Delete(uuid.UUID, uuid.UUID) error
 	ListByResource(uuid.UUID) ([]*Grant, error)
 	ListByUser(uuid.UUID) ([]*Grant, error)
+	ListEffectiveByResource(uuid.UUID) ([]*Grant, error)
+	ListEffectiveByUser(uuid.UUID) ([]*Grant, error)
+	GetEffective(uuid.UUID, uuid.UUID) (*Grant, error)
+	ApplyPlanAccess(PlanAccessSnapshot) error
+	PlanRole(uuid.UUID, uuid.UUID) (Role, error)
 }

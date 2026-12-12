@@ -28,6 +28,7 @@ func TestWeeklyListReusedAfterRenameAndCompletion(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, planID := uuid.New(), uuid.New()
+	f.setPlanAccess(planID, owner, 1)
 	const defaultName = "Покупки на 07.12–13.12.2026"
 	manual, err := f.service.CreateList(ctx, owner, defaultName)
 	require.NoError(t, err)
@@ -70,6 +71,8 @@ func TestWeeklyListIsUniquePerPlanAndWeek(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, firstPlan, secondPlan := uuid.New(), uuid.New(), uuid.New()
+	f.setPlanAccess(firstPlan, owner, 1)
+	f.setPlanAccess(secondPlan, owner, 1)
 	first, err := f.service.GetOrCreateWeeklyList(ctx, owner, firstPlan, weeklyStart)
 	require.NoError(t, err)
 	otherWeek, err := f.service.GetOrCreateWeeklyList(ctx, owner, firstPlan, "2026-12-14")
@@ -89,6 +92,7 @@ func TestWeeklyListConcurrentRetriesCreateOneList(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, planID := uuid.New(), uuid.New()
+	f.setPlanAccess(planID, owner, 1)
 	const count = 6
 	type result struct {
 		id  uuid.UUID
@@ -133,13 +137,14 @@ func TestWeeklyListConcurrentRetriesCreateOneList(t *testing.T) {
 	require.NoError(t, f.client.QueryRowContext(
 		ctx, "test.audit.count", "SELECT COUNT(*) FROM event_outbox",
 	).Scan(&auditCount))
-	require.Equal(t, 2, auditCount)
+	require.Equal(t, 1, auditCount)
 }
 
 func TestWeeklyListConcurrentActorsDoNotReceiveHiddenGrants(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	first, second, planID := uuid.New(), uuid.New(), uuid.New()
+	f.setPlanAccess(planID, first, 1)
 	type result struct {
 		actor uuid.UUID
 		id    uuid.UUID
@@ -190,6 +195,7 @@ func TestWeeklyListRollbackIncludesLinkAndAudit(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, planID := uuid.New(), uuid.New()
+	f.setPlanAccess(planID, owner, 1)
 	failure := errors.New("rollback")
 	var rolledBack uuid.UUID
 	err := f.unit.ExecuteWithRepositoryProvider(ctx, func(_ *shoppingdb.RepositoryProvider) error {
@@ -214,10 +220,20 @@ func TestWeeklyListRollbackIncludesLinkAndAudit(t *testing.T) {
 	require.NotEqual(t, rolledBack, created)
 }
 
-func TestEnsureWeeklyListGRPCRequiresLocalEditor(t *testing.T) {
+func TestEnsureWeeklyListGRPCRequiresPlanEditor(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, editor, viewer, stranger, planID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	f.setPlanAccess(planID, owner, 1,
+		domain.PlanAccessMember{
+			UserID: editor,
+			Role:   domain.Editor,
+		},
+		domain.PlanAccessMember{
+			UserID: viewer,
+			Role:   domain.Viewer,
+		},
+	)
 	listener := bufconn.Listen(1024 * 1024)
 	server := grpc.NewServer()
 	shoppingapi.RegisterShoppingServiceServer(server, handler.NewHandler(f.service, slog.Default()))
@@ -240,8 +256,7 @@ func TestEnsureWeeklyListGRPCRequiresLocalEditor(t *testing.T) {
 	require.NoError(t, err)
 	listID, err := uuid.Parse(created.GetListId())
 	require.NoError(t, err)
-	require.NoError(t, f.service.Grant(ctx, owner, listID, editor, domain.Editor))
-	require.NoError(t, f.service.Grant(ctx, owner, listID, viewer, domain.Viewer))
+	require.NoError(t, f.service.Grant(ctx, owner, listID, stranger, domain.Editor))
 
 	for _, actor := range []uuid.UUID{owner, editor} {
 		request.UserId = actor.String()
@@ -255,7 +270,7 @@ func TestEnsureWeeklyListGRPCRequiresLocalEditor(t *testing.T) {
 		require.Equal(t, codes.PermissionDenied, status.Code(err))
 		require.Nil(t, reused)
 	}
-	require.NoError(t, f.service.Revoke(ctx, owner, listID, editor))
+	f.setPlanAccess(planID, owner, 2)
 	request.UserId = editor.String()
 	_, err = client.EnsureWeeklyList(ctx, request)
 	require.Equal(t, codes.PermissionDenied, status.Code(err))

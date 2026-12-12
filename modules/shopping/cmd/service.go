@@ -16,11 +16,13 @@ import (
 	"github.com/urfave/cli/v3"
 	"golang.org/x/sync/errgroup"
 
+	mealplannerapi "mealplanner/api/server/internalapi"
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/config"
 	eventinfra "shopping/internal/shopping/infra/event"
 	identityclient "shopping/internal/shopping/infra/grpc/identity"
 	inventoryclient "shopping/internal/shopping/infra/grpc/inventory"
+	mealplannerclient "shopping/internal/shopping/infra/grpc/mealplanner"
 )
 
 func (a *application) serviceCmd() *cli.Command {
@@ -58,6 +60,18 @@ func service(ctx context.Context, logger *slog.Logger, conf config.Env) (err err
 
 	dispatcherFactory := eventinfra.NewDispatcherFactory(appID, dispatcher)
 	svc := app.NewService(db.unit, dispatcherFactory)
+	mealplannerConn, err := runtimegrpc.NewClient(
+		conf.MealPlanner.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("create meal planner client: %w", err)
+	}
+	defer func() { err = errors.Join(err, mealplannerConn.Close()) }()
+	svc = app.NewPlanAccessCheckingService(svc, mealplannerclient.NewClient(
+		mealplannerapi.NewMealPlannerServiceClient(mealplannerConn),
+	))
+
 	inventoryConn, err := runtimegrpc.NewClient(
 		conf.Inventory.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),

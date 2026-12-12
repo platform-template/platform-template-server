@@ -237,6 +237,7 @@ components:
         id: {type: string}
         name: {type: string}
         role: {type: string, description: "Caller's resource role in list responses."}
+        weeklyPlanId: {type: string, description: "Meal plan associated with an automatically generated weekly list."}
         completed: {type: boolean, description: "Derived completion state in list responses; empty lists remain current."}
     listInput:
       type: object

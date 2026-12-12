@@ -10,6 +10,7 @@ import (
 	mealplannerevents "mealplanner/api/events"
 	"shopping/internal/shopping/app"
 	"shopping/internal/shopping/domain"
+	"shopping/internal/shopping/infra/planaccess"
 
 	"github.com/distributed-programming-2026/go-sdk/pkg/event"
 )
@@ -17,6 +18,7 @@ import (
 const inventoryProducer = "inventory"
 
 type shortageRecorder interface {
+	ApplyPlanAccess(context.Context, domain.PlanAccessSnapshot) error
 	RecordShortages(context.Context, app.AllocationResult) error
 	CancelShortages(context.Context, uuid.UUID, uuid.UUID, domain.Source) error
 	CancelWeeklyShortages(context.Context, uuid.UUID, string, domain.Source) error
@@ -50,6 +52,9 @@ func parseListRoute(listID, weekStart string) (uuid.UUID, error) {
 	return uuid.Nil(), nil
 }
 func (h *handler) Handle(ctx context.Context, envelope event.Envelope) error {
+	if envelope.Producer() == "mealplanner" && envelope.Type() == "MealPlanAccessChanged" {
+		return h.applyPlanAccess(ctx, envelope)
+	}
 	if envelope.Producer() == "mealplanner" && envelope.Type() == "MealCancellationRequested" {
 		return h.cancel(ctx, envelope)
 	}
@@ -147,4 +152,16 @@ func (h *handler) cancel(ctx context.Context, envelope event.Envelope) error {
 		return h.service.CancelWeeklyShortages(ctx, actor, payload.WeekStart, source)
 	}
 	return h.service.CancelShortages(ctx, actor, list, source)
+}
+
+func (h *handler) applyPlanAccess(ctx context.Context, envelope event.Envelope) error {
+	var payload mealplannerevents.MealPlanAccessChanged
+	if err := envelope.UnmarshalPayload(&payload); err != nil {
+		return err
+	}
+	snapshot, err := planaccess.Decode(&payload)
+	if err != nil {
+		return err
+	}
+	return h.service.ApplyPlanAccess(ctx, snapshot)
 }

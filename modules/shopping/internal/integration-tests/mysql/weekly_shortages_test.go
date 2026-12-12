@@ -190,6 +190,7 @@ func TestWeeklyShortagesFirstPositiveBindingAndReuse(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, plan := uuid.New(), uuid.New()
+	f.setPlanAccess(plan, owner, 1)
 	first := weeklyResult(owner, plan, 0)
 	require.NoError(t, f.service.RecordShortages(ctx, first))
 	first.Version++
@@ -272,9 +273,13 @@ func TestWeeklyShortagesRejectedSourceNeverBindsAfterGrant(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, actor, plan := uuid.New(), uuid.New(), uuid.New()
+	f.setPlanAccess(plan, owner, 1)
 	listID, err := f.service.GetOrCreateWeeklyList(ctx, owner, plan, shortageWeek)
 	require.NoError(t, err)
-	require.NoError(t, f.service.Grant(ctx, owner, listID, actor, domain.Viewer))
+	f.setPlanAccess(plan, owner, 2, domain.PlanAccessMember{
+		UserID: actor,
+		Role:   domain.Viewer,
+	})
 	result := weeklyResult(actor, plan, 5)
 	require.NoError(t, f.service.RecordShortages(ctx, result))
 	require.NoError(t, f.service.RecordShortages(ctx, result))
@@ -293,7 +298,10 @@ func TestWeeklyShortagesRejectedSourceNeverBindsAfterGrant(t *testing.T) {
 	require.Equal(t, result.Source.MealItemID.String(), rejected.ItemId)
 	require.Equal(t, shortageWeek, rejected.WeekStart)
 
-	require.NoError(t, f.service.Grant(ctx, owner, listID, actor, domain.Editor))
+	f.setPlanAccess(plan, owner, 3, domain.PlanAccessMember{
+		UserID: actor,
+		Role:   domain.Editor,
+	})
 	result.Version++
 	require.NoError(t, f.service.RecordShortages(ctx, result))
 	require.NoError(t, f.service.CancelWeeklyShortages(ctx, actor, shortageWeek, result.Source))
@@ -310,12 +318,16 @@ func TestWeeklyShortagesBoundSourceReconcilesAfterRevocation(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	owner, actor, plan := uuid.New(), uuid.New(), uuid.New()
+	f.setPlanAccess(plan, owner, 1)
 	listID, err := f.service.GetOrCreateWeeklyList(ctx, owner, plan, shortageWeek)
 	require.NoError(t, err)
-	require.NoError(t, f.service.Grant(ctx, owner, listID, actor, domain.Editor))
+	f.setPlanAccess(plan, owner, 3, domain.PlanAccessMember{
+		UserID: actor,
+		Role:   domain.Editor,
+	})
 	result := weeklyResult(actor, plan, 5)
 	require.NoError(t, f.service.RecordShortages(ctx, result))
-	require.NoError(t, f.service.Revoke(ctx, owner, listID, actor))
+	require.NoError(t, f.service.ApplyPlanAccess(ctx, f.setPlanAccess(plan, owner, 4)))
 
 	result.Version++
 	result.Shortages[0].Quantity = 2
@@ -341,6 +353,7 @@ func TestWeeklyShortagesConcurrentCreatorsRejectNonmember(t *testing.T) {
 	ctx := t.Context()
 	plan := uuid.New()
 	first, second := weeklyResult(uuid.New(), plan, 5), weeklyResult(uuid.New(), plan, 7)
+	f.setPlanAccess(plan, first.ActorID, 1)
 	start := make(chan struct{})
 	failures := make(chan error, 2)
 	var group sync.WaitGroup

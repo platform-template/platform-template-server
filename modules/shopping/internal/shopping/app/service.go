@@ -8,6 +8,7 @@ import (
 
 	domainevent "github.com/distributed-programming-2026/lib/event"
 
+	"shopping/internal/shopping/domain"
 	"shopping/internal/shopping/infra/mysql"
 )
 
@@ -27,12 +28,22 @@ type UserChecker interface {
 	UserExists(context.Context, uuid.UUID) (bool, error)
 }
 
+type PlanAccessReader interface {
+	GetPlanAccess(context.Context, uuid.UUID) (domain.PlanAccessSnapshot, error)
+}
+
 type Service struct {
 	unit              uow.UnitOfWorkWithRepositoryProvider[*mysql.RepositoryProvider]
 	dispatcherFactory DispatcherFactory
 	products          ProductChecker
 	inventoryAccess   InventoryAccessChecker
 	users             UserChecker
+	planAccess        PlanAccessReader
+}
+
+func NewPlanAccessCheckingService(svc *Service, reader PlanAccessReader) *Service {
+	svc.planAccess = reader
+	return svc
 }
 
 func NewInventoryAccessCheckingService(svc *Service, inventoryAccess InventoryAccessChecker) *Service {

@@ -40,7 +40,6 @@ func (v *version1796986743) Up(ctx context.Context) error {
 		return nil
 	}
 
-	// MySQL 8 applies this single DDL statement atomically. Existing manual lists retain NULL links.
 	_, err = v.client.ExecContext(
 		ctx, "shopping.weekly_link.add",
 		`ALTER TABLE shopping_lists

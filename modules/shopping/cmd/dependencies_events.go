@@ -65,6 +65,7 @@ func newMessageHandler(
 		&inventoryevents.StockReplenished{},
 		&inventoryevents.PurchaseAllocationResolved{},
 		&mealplannerevents.MealCancellationRequested{},
+		&mealplannerevents.MealPlanAccessChanged{},
 	)
 	return eventamqp.NewHandler(event.ChainHandler(handler, event.HandlerLogging(logger)))
 }

@@ -6,6 +6,7 @@ option go_package = "/.;shoppinginternalapi";
 service ShoppingService {
   rpc CheckShoppingListAccess(CheckShoppingListAccessRequest) returns (CheckShoppingListAccessResponse);
   rpc EnsureWeeklyList(EnsureWeeklyListRequest) returns (EnsureWeeklyListResponse);
+  rpc ListWeeklyLists(ListWeeklyListsRequest) returns (ListWeeklyListsResponse);
 }
 
 message CheckShoppingListAccessRequest { string user_id = 1; string list_id = 2; string required_role = 3; }
@@ -14,10 +15,13 @@ message CheckShoppingListAccessResponse { bool allowed = 1; }
 message EnsureWeeklyListRequest {
   string user_id = 1;
   string plan_id = 2;
-  // Calendar date in YYYY-MM-DD format; must be a Monday.
   string week_start = 3;
 }
 
 message EnsureWeeklyListResponse {
   string list_id = 1;
 }
+
+message ListWeeklyListsRequest { string plan_id = 1; }
+message WeeklyList { string id = 1; string name = 2; }
+message ListWeeklyListsResponse { repeated WeeklyList lists = 1; }

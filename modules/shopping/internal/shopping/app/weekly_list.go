@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"uuid"
 
@@ -15,13 +16,21 @@ func (s *Service) GetOrCreateWeeklyList(
 	weekStart string,
 ) (uuid.UUID, error) {
 	var listID uuid.UUID
+	var denied bool
 	err := s.unit.ExecuteWithRepositoryProvider(ctx, func(p *mysql.RepositoryProvider) error {
 		var err error
 		listID, err = s.ensureWeeklyList(ctx, p, actorID, planID, weekStart)
+		if errors.Is(err, domain.ErrAccessDenied) {
+			denied = true
+			return nil
+		}
 		return err
 	})
 	if err != nil {
 		return uuid.Nil(), fmt.Errorf("get or create weekly shopping list: %w", err)
+	}
+	if denied {
+		return uuid.Nil(), domain.ErrAccessDenied
 	}
 	return listID, nil
 }
@@ -44,28 +53,17 @@ func (s *Service) ensureWeeklyList(
 		return uuid.Nil(), err
 	}
 
+	if err := s.refreshPlanAccess(ctx, p, planID, actorID); err != nil {
+		return uuid.Nil(), err
+	}
 	listID, err := p.List(ctx).EnsureWeekly(candidate, planID, weekStart)
 	if err != nil {
 		return uuid.Nil(), err
 	}
 	if listID == candidate.ID() {
-		if err := s.createOwner(ctx, p, listID, actorID); err != nil {
-			return uuid.Nil(), err
-		}
 		if err := s.recordListAudit(ctx, actorID, candidate, "shopping_list.created"); err != nil {
 			return uuid.Nil(), err
 		}
-		return listID, nil
-	}
-
-	// Check the local ACL while holding the same resource lock used by membership changes.
-	grants, err := lockMembers(ctx, p, listID)
-	if err != nil {
-		return uuid.Nil(), err
-	}
-	actor, _, _ := findGrants(grants, actorID, uuid.Nil())
-	if actor == nil || !actor.Role().Allows(domain.Editor) {
-		return uuid.Nil(), domain.ErrAccessDenied
 	}
 	return listID, nil
 }

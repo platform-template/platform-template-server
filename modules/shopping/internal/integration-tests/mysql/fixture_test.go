@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"shopping/internal/shopping/app"
+	"shopping/internal/shopping/domain"
 	eventfactory "shopping/internal/shopping/infra/event"
 	shoppingdb "shopping/internal/shopping/infra/mysql"
 	"shopping/internal/shopping/infra/mysql/migrations"
@@ -105,6 +106,7 @@ type fixture struct {
 	unit       uow.UnitOfWorkWithRepositoryProvider[*shoppingdb.RepositoryProvider]
 	dispatcher event.Dispatcher
 	service    *app.Service
+	plans      testPlanAccess
 }
 
 func newFixture(t *testing.T) fixture {
@@ -113,6 +115,8 @@ func newFixture(t *testing.T) fixture {
 		"DELETE FROM event_inbox",
 		"DELETE FROM event_outbox",
 		"DELETE FROM shopping_list_members",
+		"DELETE FROM shopping_plan_members",
+		"DELETE FROM shopping_plan_access",
 		"DELETE FROM shopping_purchases",
 		"DELETE FROM shopping_manual_additions",
 		"DELETE FROM shopping_demands",
@@ -137,12 +141,15 @@ func newFixture(t *testing.T) fixture {
 	app.NewProductCheckingService(service, existingProduct{})
 	app.NewUserCheckingService(service, existingUser{})
 	app.NewInventoryAccessCheckingService(service, allowedInventory{})
+	plans := make(testPlanAccess)
+	app.NewPlanAccessCheckingService(service, plans)
 
 	return fixture{
 		client:     testClient,
 		unit:       unit,
 		dispatcher: dispatcher,
 		service:    service,
+		plans:      plans,
 	}
 }
 
@@ -151,4 +158,34 @@ func (f fixture) createList(t *testing.T, owner uuid.UUID) uuid.UUID {
 	list, err := f.service.CreateList(t.Context(), owner, "Test list")
 	require.NoError(t, err)
 	return list.ID()
+}
+
+type testPlanAccess map[uuid.UUID]domain.PlanAccessSnapshot
+
+func (p testPlanAccess) GetPlanAccess(_ context.Context, planID uuid.UUID) (domain.PlanAccessSnapshot, error) {
+	snapshot, ok := p[planID]
+	if !ok {
+		return domain.PlanAccessSnapshot{}, domain.ErrAccessDenied
+	}
+	return snapshot, nil
+}
+
+func (f fixture) setPlanAccess(
+	planID, ownerID uuid.UUID,
+	version uint64,
+	members ...domain.PlanAccessMember,
+) domain.PlanAccessSnapshot {
+	snapshot := domain.PlanAccessSnapshot{
+		PlanID:  planID,
+		OwnerID: ownerID,
+		Version: version,
+		Members: append([]domain.PlanAccessMember{
+			{
+				UserID: ownerID,
+				Role:   domain.Owner,
+			},
+		}, members...),
+	}
+	f.plans[planID] = snapshot
+	return snapshot
 }

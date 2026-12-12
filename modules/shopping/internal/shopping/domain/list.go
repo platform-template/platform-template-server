@@ -12,9 +12,10 @@ var (
 )
 
 type List struct {
-	id        uuid.UUID
-	name      string
-	completed bool
+	id           uuid.UUID
+	name         string
+	completed    bool
+	weeklyPlanID uuid.UUID
 }
 
 func NewList(id uuid.UUID, name string) (*List, error) {
@@ -33,6 +34,14 @@ func RestoreList(id uuid.UUID, name string, completed bool) (*List, error) {
 	}
 	list.completed = completed
 	return list, nil
+}
+
+func (l *List) WeeklyPlanID() uuid.UUID {
+	return l.weeklyPlanID
+}
+
+func (l *List) BindWeeklyPlan(planID uuid.UUID) {
+	l.weeklyPlanID = planID
 }
 
 func (l *List) Completed() bool {
@@ -54,5 +63,6 @@ type ListRepository interface {
 	EnsureWeekly(candidate *List, planID uuid.UUID, weekStart string) (uuid.UUID, error)
 	GetByID(listID uuid.UUID) (*List, error)
 	ListByIDs([]uuid.UUID) ([]*List, error)
+	ListWeeklyLists(uuid.UUID) ([]*List, error)
 	Update(*List) error
 }
