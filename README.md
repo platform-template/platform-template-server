@@ -118,6 +118,260 @@ MealPlanner — источник истины для ACL плана и публ�
 состава инвентарей плана публикует тот же полный снимок, что и изменение
 участников. Устаревшие версии снимка не применяются.
 
+### Управление участниками MealPlanner
+
+```mermaid
+sequenceDiagram
+    actor O as Owner плана
+    participant G as Gateway
+    participant M as MealPlanner
+    participant ID as Identity
+    participant DB as MySQL
+    participant Q as RabbitMQ
+    participant I as Inventory
+    participant S as Shopping
+    alt Grant
+        O->>G: POST /api/public/v1/meal-plans/{planId}/members
+        G->>M: Grant member
+    else ChangeRole
+        O->>G: PUT /api/public/v1/meal-plans/{planId}/members/{userId}
+        G->>M: ChangeRole
+    else Revoke
+        O->>G: DELETE /api/public/v1/meal-plans/{planId}/members/{userId}
+        G->>M: Revoke
+    end
+    M->>M: Предварительно проверить роль actor = Owner
+    opt Grant или ChangeRole
+        M->>ID: UserExists(user_id)
+        ID-->>M: Пользователь найден
+    end
+    M->>DB: Begin UOW и LockResource(plan_id)
+    DB-->>M: Прямые участники плана
+    M->>M: Повторно проверить роль actor = Owner
+    alt Self role change или отзыв последнего Owner
+        M-->>G: 403
+    else Повторная выдача той же роли или отзыв отсутствующего участника
+        M-->>G: 204 без изменений
+    else Изменение действительно требуется
+        alt Новый участник
+            M->>DB: INSERT meal_plan_members
+        else Изменение роли
+            M->>DB: UPDATE meal_plan_members
+        else Отзыв существующего участника
+            M->>DB: DELETE meal_plan_members
+        end
+        M->>Q: AuditRecordRequested и NotificationRequested
+        M->>DB: Увеличить access_version и записать полный Outbox snapshot
+        M-->>G: 204
+        Q->>I: MealPlanAccessChanged
+        Q->>S: MealPlanAccessChanged
+    end
+```
+
+### Изменение инвентарей плана с несколькими владельцами
+
+```mermaid
+sequenceDiagram
+    actor O as Owner плана
+    participant G as Gateway
+    participant M as MealPlanner
+    participant I as Inventory
+    participant DB as MySQL
+    participant Q as RabbitMQ
+    O->>G: PUT /api/public/v1/meal-plans/{id}/inventories
+    G->>M: UpdatePlanInventories(selected_ids)
+    M->>DB: Загрузить план и проверить Owner
+    DB-->>M: Текущий список inventory_ids
+    M->>M: Вычислить только newly linked IDs
+    alt Добавлены новые инвентари
+        M->>I: CheckOwners(actor, newly_linked_ids)
+        I->>I: Проверить прямую роль Owner для actor на каждом новом Inventory
+        I-->>M: Все новые привязки разрешены или отказ
+    else Только сохранение или удаление существующих привязок
+        Note over M: Повторно проверять владение уже связанными Inventory не требуется
+    end
+    alt Новый Inventory не принадлежит actor
+        M-->>G: 403
+    else Изменение разрешено
+        M->>DB: Сохранить inventory_ids, включая пустой список
+        M->>Q: AuditRecordRequested
+        M->>DB: Увеличить access_version и записать полный snapshot в Outbox
+        M-->>G: 204
+        Q->>I: MealPlanAccessChanged с inventory_ids и всеми owners плана
+    end
+```
+
+### Локальные права Inventory и Recipes
+
+```mermaid
+sequenceDiagram
+    actor O as Owner ресурса
+    participant G as Gateway
+    participant R as Inventory или Recipes
+    participant ID as Identity
+    participant DB as MySQL
+    participant Q as RabbitMQ
+    O->>G: Создать Inventory или Recipe
+    G->>R: Create resource
+    R->>DB: Begin UOW, INSERT resource
+    R->>DB: INSERT direct member с ролью Owner
+    R->>Q: Outbox события создания и аудита
+    R-->>G: 201
+    O->>G: Grant или ChangeRole участника
+    G->>R: POST /inventories/{inventoryId}/members или /recipes/{id}/members
+    R->>R: Предварительно проверить прямую роль Owner
+    R->>ID: UserExists(user_id)
+    ID-->>R: Пользователь найден
+    R->>DB: Begin UOW и LockResource(resource_id)
+    DB-->>R: Direct members
+    R->>R: Повторно проверить прямую роль Owner
+    alt Self role change или удаление последнего Owner
+        R-->>G: 403
+    else Новый участник или изменение роли
+        R->>DB: INSERT или UPDATE direct member
+        R->>Q: AuditRecordRequested и NotificationRequested
+        R-->>G: 204
+    end
+    O->>G: DELETE /inventories/{inventoryId}/members/{userId} или /recipes/{id}/members/{userId}
+    G->>R: Revoke
+    R->>DB: LockResource и повторно проверить Owner
+    alt Прямой grant существует и отзыв допустим
+        R->>DB: DELETE direct member
+        R->>Q: AuditRecordRequested и NotificationRequested
+        R-->>G: 204
+    else Отзыв последнего Owner или самого себя
+        R-->>G: 403
+    end
+    Note over R: Recipes использует только direct ACL. Inventory дополнительно объединяет direct и унаследованные права плана
+```
+
+### Прямые и унаследованные права Inventory
+
+```mermaid
+sequenceDiagram
+    actor O as Direct Owner Inventory
+    participant G as Gateway
+    participant I as Inventory
+    participant ID as Identity
+    participant DB as MySQL
+    participant Q as RabbitMQ
+    O->>G: POST /inventories/{inventoryId}/members или PUT/DELETE /inventories/{inventoryId}/members/{userId}
+    G->>I: Grant ChangeRole или Revoke
+    I->>DB: Begin UOW, LockResource и загрузить direct members
+    I->>I: Проверить, что actor имеет прямую роль Owner
+    alt Grant или ChangeRole
+        I->>ID: UserExists(user_id)
+        ID-->>I: Пользователь найден
+        alt Direct grant существует
+            alt Роль уже совпадает
+                I-->>G: 204 no-op
+            else Роль действительно меняется
+                I->>I: Проверить self role change и запрет понижения последнего Owner
+                I->>DB: UPDATE direct member
+                opt Прежняя роль была Owner, новая роль не Owner
+                    I->>DB: Найти другого plan Owner с direct Owner на Inventory
+                    alt Найден другой авторизатор
+                        I->>DB: Переназначить granted_by на нового автора
+                    else Другого автора нет
+                        I->>DB: Удалить унаследованную авторизацию плана для Inventory
+                    end
+                end
+                I->>Q: AuditRecordRequested и NotificationRequested
+                I-->>G: 204
+            end
+        else Direct grant отсутствует
+            I->>DB: INSERT direct grant, даже если у target есть inherited grant
+            I->>Q: AuditRecordRequested и NotificationRequested
+            I-->>G: 204
+        end
+    else Revoke
+        alt Direct grant существует
+            I->>I: Проверить запрет self revoke и последнего Owner
+            I->>DB: DELETE direct grant
+            opt Удалённый direct grant был Owner
+                I->>DB: Найти другого plan Owner с direct Owner на Inventory
+                alt Найден другой авторизатор
+                    I->>DB: Переназначить granted_by на нового автора
+                else Другого автора нет
+                    I->>DB: Удалить унаследованную авторизацию плана для Inventory
+                end
+            end
+            I->>Q: AuditRecordRequested и NotificationRequested
+            I-->>G: 204
+        else Direct grant отсутствует
+            I->>DB: GetEffective(direct + inherited)
+            alt Найден только унаследованный grant
+                I-->>G: 403 ErrInheritedGrant
+            else Эффективного grant нет
+                I-->>G: 204 no-op
+            end
+        end
+    end
+```
+
+### Применение snapshot прав в Inventory
+
+```mermaid
+sequenceDiagram
+    participant Q as RabbitMQ
+    participant I as Inventory
+    participant DB as MySQL
+    Q->>I: MealPlanAccessChanged(plan, owner, version, inventory_ids, members)
+    I->>I: Validate snapshot и проверить, что AuthorizerID является Owner
+    alt Snapshot некорректен
+        I-->>Q: Ошибка обработки события
+    else Snapshot корректен
+        I->>DB: Ensure version row и SELECT version FOR UPDATE
+        alt Snapshot version не новее текущей
+            I->>I: Игнорировать stale snapshot
+        else Snapshot новее
+            I->>DB: Получить старые и новые Inventory IDs
+            I->>DB: Заблокировать ресурсы в отсортированном порядке ID
+            loop Для каждого нового Inventory
+                I->>DB: Прочитать direct members
+                alt Хотя бы один plan Owner является direct Owner Inventory
+                    I->>I: Выбрать детерминированного authorizer
+                else Ни один plan Owner не владеет Inventory
+                    I->>I: Не выдавать наследуемый доступ к Inventory
+                end
+            end
+            I->>DB: Удалить старые inherited grants этого плана
+            loop Для каждого авторизованного Inventory
+                I->>DB: Записать всех plan members как inherited grants
+                Note over I: Роль Owner плана преобразуется в Editor Inventory
+            end
+            I->>DB: Сохранить новую version
+        end
+    end
+```
+
+### Применение snapshot прав в Shopping
+
+```mermaid
+sequenceDiagram
+    participant Q as RabbitMQ
+    participant S as Shopping
+    participant DB as MySQL
+    Q->>S: MealPlanAccessChanged(plan, owner, version, members)
+    S->>S: Validate snapshot и проверить Owner в members
+    S->>DB: Получить weekly list IDs плана в порядке ID
+    loop Для каждого weekly list
+        S->>DB: SELECT list FOR UPDATE
+    end
+    S->>DB: Ensure shopping_plan_access и SELECT version FOR UPDATE
+    alt Snapshot version не новее текущей
+        S->>S: Игнорировать stale snapshot
+    else Snapshot новее
+        S->>DB: DELETE только shopping_plan_members для плана
+        loop Для каждого участника плана
+            S->>DB: INSERT inherited member с исходной ролью
+        end
+        S->>DB: Обновить version и owner_id в shopping_plan_access
+    end
+    Note over S,DB: shopping_list_members не изменяется. Прямые grants остаются независимыми от проекции плана
+    Note over S: GetEffective объединяет direct и inherited grants и выбирает более сильную роль
+```
+
 Схема ACL рассчитана на чистые базы. Старые миграции и таблицы централизованных
 прав не используются; автоматический перенос прежних прав не предусмотрен.
 Не запускайте новую версию поверх существующих данных без отдельного плана
@@ -210,7 +464,7 @@ sequenceDiagram
         M->>M: ready или missing
     and Список покупок
         Q->>S: AllocationCompleted
-        S->>S: Заблокировать источник; проверить tombstone и идемпотентность результата
+        S->>S: Заблокировать источник, проверить tombstone и идемпотентность результата
         alt Legacy-маршрут с явным shopping_list_id
             S->>S: Согласовать потребности указанного списка
         else Недельный маршрут
@@ -260,7 +514,7 @@ sequenceDiagram
             S->>S: RejectWeeklySource: tombstone, не привязывать источник и не создавать потребности
             S->>Q: WeeklyShortagesRejected(plan, item, revision, actor, week_start)
             Q->>M: WeeklyShortagesRejected
-            M->>M: Проверить текущую revision; cancelling + уведомление
+            M->>M: Проверить текущую revision, перевести в cancelling и отправить уведомление
             M->>Q: MealCancellationRequested(week_start, shopping_list_id пуст)
             par Освобождение резервов
                 Q->>I: MealCancellationRequested
@@ -298,21 +552,21 @@ sequenceDiagram
     M->>Q: MealPlanAccessChanged (plan, owner, version, inventoryIds, members)
     par Проекция Inventory
         Q->>I: MealPlanAccessChanged
-        I->>I: Inbox; заблокировать версию, пропустить stale snapshot
+        I->>I: Inbox, заблокировать версию, пропустить stale snapshot
         I->>I: Заблокировать старые и новые инвентари в порядке ID
         alt Среди owners плана есть direct owner инвентаря
-            I->>I: Заменить inherited grants; owner плана → editor инвентаря
+            I->>I: Заменить inherited grants, owner плана → editor инвентаря
         else Нет owner плана с прямым владением инвентарём
             I->>I: Не создавать inherited grants для этого инвентаря
         end
     and Проекция Shopping
         Q->>S: MealPlanAccessChanged
-        S->>S: Inbox; заблокировать weekly lists по ID, затем plan_access
-        S->>S: Пропустить stale snapshot; заменить inherited members и версию
-        S->>S: Сохранить direct list grants; owner плана → owner списка
+        S->>S: Inbox, заблокировать weekly lists по ID, затем plan_access
+        S->>S: Пропустить stale snapshot, заменить inherited members и версию
+        S->>S: Сохранить direct list grants, owner плана → owner списка
     end
     Note over I,S: Каждая проекция хранит версию и игнорирует снимки с версией не новее текущей
-    Note over I: При отзыве direct owner инвентаря Inventory ищет другого owner плана с direct owner; если его нет, снимает авторизацию этого плана на инвентарь
+    Note over I: При отзыве direct owner инвентаря Inventory ищет другого owner плана с direct owner. Если его нет, снимает авторизацию этого плана на инвентарь
 ```
 
 ### Сериализация прямых и унаследованных прав Shopping
@@ -335,7 +589,7 @@ sequenceDiagram
             S->>S: Создать или изменить только direct grant
             S-->>C: 204
         else Revoke с direct grant
-            S->>S: Удалить direct grant; inherited grant остаётся
+            S->>S: Удалить direct grant, inherited grant остаётся
             S-->>C: 204
         else Revoke только inherited grant
             S-->>C: 403 ErrInheritedGrant (унаследованное право нельзя отозвать напрямую)
@@ -422,9 +676,9 @@ sequenceDiagram
     M->>Q: MealCompletionRequested (revision + route)
     Q->>I: MealCompletionRequested
     I->>I: Проверить revision/route и списать резервы из физических запасов
-    I->>Q: AllocationConsumed (weekly: week_start + пустой list_id; legacy: explicit list_id)
+    I->>Q: AllocationConsumed (weekly: week_start + пустой list_id, legacy: explicit list_id)
     Q->>M: AllocationConsumed
-    M->>M: Подтвердить только совпадающую revision/route; completing → completed
+    M->>M: Подтвердить только совпадающую revision/route, completing → completed
 ```
 
 ### Отмена блюда
@@ -448,7 +702,7 @@ sequenceDiagram
     and Отмена потребностей
         Q->>S: MealCancellationRequested
         alt Weekly route (week_start задан)
-            S->>S: Поставить tombstone по plan/item/revision/week; list может ещё не существовать
+            S->>S: Поставить tombstone по plan/item/revision/week, list может ещё не существовать
             S->>S: Отменить потребности, если weekly source уже привязан
         else Legacy explicit list route
             S->>S: Поставить tombstone и отменить потребности в указанном list_id
@@ -456,7 +710,7 @@ sequenceDiagram
         S->>Q: ShortagesCancelled (тот же route, даже если weekly list ещё не создан)
         Q->>M: ShortagesCancelled
     end
-    M->>M: Проверить revision; после обоих подтверждений — cancelled
+    M->>M: Проверить revision, после обоих подтверждений — cancelled
 ```
 
 ### Замена ревизии и перенос между неделями
@@ -470,7 +724,7 @@ sequenceDiagram
     participant S as Shopping
     C->>M: PUT или PATCH /mealplanner/api/public/v1/meal-plans/{planId}/items/{itemId}
     alt Та же неделя и SameDefinition
-        M->>M: Изменить время; сохранить revision, route и резервы
+        M->>M: Изменить время, сохранить revision, route и резервы
         M-->>C: PATCH 204 / PUT 202
     else Изменение определения или перенос в другую неделю
         M->>M: Сохранить pending replacement, cancelling
@@ -483,7 +737,7 @@ sequenceDiagram
             Q->>M: AllocationCancelled
         and Shopping
             Q->>S: MealCancellationRequested
-            S->>S: Tombstone старого source; отменить его потребности
+            S->>S: Tombstone старого source, отменить его потребности
             S->>Q: ShortagesCancelled
             Q->>M: ShortagesCancelled
         end
